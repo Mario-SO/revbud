@@ -62,7 +62,7 @@
       "specular": true,
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.5
+        "opacity": 0.7
       },
       "translucency": {
         "enabled": true,
@@ -75,7 +75,7 @@
         {
           "name": "New half",
           "image-name": "New half.svg",
-          "glass": false,
+          "glass": true,
           "fill-specializations": [
             {
               "value": {
@@ -97,13 +97,13 @@
           ]
         }
       ],
-      "specular": false,
+      "specular": true,
       "shadow": {
-        "kind": "none",
-        "opacity": 0.5
+        "kind": "neutral",
+        "opacity": 0.8
       },
       "translucency": {
-        "enabled": true,
+        "enabled": false,
         "value": 0
       }
     }
