@@ -38,7 +38,7 @@ struct ReviewView: View {
             WithConversation(review: review) {
                 PaneGrid(review: review)
                     .environment(\.bottomInset, bottomHeight)
-                    .overlay(alignment: .bottom) { bottom }
+                    .overlay(alignment: .bottom) { bottom.staysAmidPanes() }
             }
             .overlay { panel }
         } tools: {

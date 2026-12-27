@@ -13,6 +13,7 @@ struct FileList: View {
     @Environment(Reader.self) private var reader
     @Environment(ReadingSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.isEnabled) private var isEnabled
 
     @State private var closedFolders: Set<String> = []
     /// While searching every folder starts open, without forgetting which ones were not.
@@ -40,7 +41,11 @@ struct FileList: View {
                 }
                 .padding(.horizontal, WindowLayout.margin)
                 .slimScrollBar()
+                .disabled(!isEnabled)
             }
+            // Out of sight only the rows are disabled. A scroll view would come back from it with
+            // another scroll bar.
+            .environment(\.isEnabled, true)
             .contentMargins(.vertical, 4, for: .scrollContent)
             .onChange(of: current, initial: true) { if let current { scroll.scrollTo(current) } }
             .onChange(of: highlighted) { if let highlighted { scroll.scrollTo(highlighted) } }

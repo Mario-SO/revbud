@@ -34,7 +34,7 @@ struct PaneGrid: View {
                             if reader.carried == .pane(pane.id) { Rectangle().fill(.palette(\.background).opacity(0.6)) }
                         }
                         .modifier(PaneFrame(
-                            frame: frame, size: frame.size,
+                            frame: frame, size: frame.size, room: bounds.width,
                             isFocused: !isAlone && isFocused && !reader.isInFileList && reader.carried == nil
                         ))
                         .opacity(reader.isZoomed && !isFocused ? 0 : 1)
@@ -63,7 +63,11 @@ struct PaneGrid: View {
 struct PaneFrame: ViewModifier, Animatable {
     var frame: CGRect
     let size: CGSize
+    /// How wide all panes are together, for them to share what the sidebar takes or gives.
+    var room: CGFloat = 0
     let isFocused: Bool
+
+    @Environment(\.sidebarSlide) private var slide
 
     nonisolated var animatableData: CGRect.AnimatableData {
         get { frame.animatableData }
@@ -71,12 +75,25 @@ struct PaneFrame: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
+        let frame = room > 0 ? frame.shifted(by: slide.panesShift, in: room) : frame
+
         content
+            .environment(\.spareWidth, frame.width - size.width)
             .frame(width: size.width, height: size.height)
             .transaction(value: size) { $0.animation = nil }
             .frame(width: max(0, frame.width), height: max(0, frame.height), alignment: .topLeading)
             .floatingPane(isFocused: isFocused)
             .offset(x: frame.minX, y: frame.minY)
+    }
+}
+
+private extension CGRect {
+    /// Its place while the left edge of all panes is `shift` away from where it is going to be, and
+    /// their right edge already there.
+    func shifted(by shift: CGFloat, in room: CGFloat) -> CGRect {
+        let left = minX + shift * (1 - minX / room)
+        let right = maxX + shift * (1 - maxX / room)
+        return CGRect(x: left, y: minY, width: right - left, height: height)
     }
 }
 

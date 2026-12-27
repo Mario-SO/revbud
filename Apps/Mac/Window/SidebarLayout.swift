@@ -7,6 +7,9 @@ import SwiftUI
 /// The sidebar holds every control of the window, its own button included. Hidden, it takes them
 /// all along and the panes have the window to themselves. Pointing at the window's left edge
 /// slides it over them for as long as the pointer stays.
+///
+/// However it is shown or hidden, by its button, a key, a menu or the palette, only the preference
+/// changes. The motion is here, so it is the same for all of them.
 struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
     /// Keeps a sidebar that was only pointed at from leaving, as while someone types in it.
     let isInUse: Bool
@@ -31,21 +34,32 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
             pane
                 .padding(WindowLayout.margin)
                 .padding(.leading, isSidebarShown ? width - WindowLayout.margin : 0)
-            if isSidebarShown || isPeeking {
-                column.transition(.move(edge: .leading).combined(with: .opacity))
-            }
+            // Always there, only out of sight: making the whole list of files would hold up the
+            // start of the motion.
+            column
+                .disabled(!isInSight)
+                .accessibilityHidden(!isInSight)
+                .slidesWithSidebar(width: width)
         }
-        .coversWindowButtons(!isSidebarShown && !isPeeking)
+        .modifier(SlidesSidebar(panesEdge: isSidebarShown ? width : WindowLayout.margin, isSidebarInSight: isInSight))
+        .animation(motion, value: [isSidebarShown, isPeeking])
+        .coversWindowButtons(!isInSight)
         .onContinuousHover { phase in
             let reach = isPeeking ? width + WindowLayout.margin : WindowLayout.margin
             let isPointedAt = if case .active(let point) = phase { point.x <= reach } else { false }
             if self.isPointedAt != isPointedAt { self.isPointedAt = isPointedAt }
         }
-        .onChange(of: isSidebarShown) { isPeeking = false }
+        .onChange(of: isSidebarShown) {
+            isPeeking = false
+            // Hidden with a key, it stays away until the pointer moves to the edge.
+            isPointedAt = false
+        }
         .task(id: shouldPeek) { await peek(shouldPeek) }
         .onReceive(Self.notifications(NSPopover.willShowNotification, NSMenu.didBeginTrackingNotification)) { _ in isMenuOpen = true }
         .onReceive(Self.notifications(NSPopover.didCloseNotification, NSMenu.didEndTrackingNotification)) { _ in isMenuOpen = false }
     }
+
+    private var isInSight: Bool { isSidebarShown || isPeeking }
 
     private var column: some View {
         sidebar
@@ -59,7 +73,12 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
                 .padding(.trailing, WindowLayout.margin)
                 .frame(height: WindowLayout.topRowMiddle * 2)
             }
-            .background { if !isSidebarShown { overPanes } }
+            .background {
+                if isPeeking {
+                    // Kept open or let go, it hides the panes until they are out from under it.
+                    overPanes.transition(.asymmetric(insertion: .identity, removal: .opacity.animation(motion?.delay(0.2))))
+                }
+            }
             .overlay(alignment: .trailing) { resizeHandle }
     }
 
@@ -79,13 +98,15 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
             isSidebarShown ? "Hide sidebar (\(keys)). Point at the left edge to see it." : "Keep sidebar open (\(keys))",
             systemImage: "sidebar.leading"
         ) {
-            withAnimation(motion) { isSidebarShown.toggle() }
+            SidebarPreference.toggle()
         }
     }
 
     private var keys: String { WindowCommand.toggleSidebar.shortcut.text }
 
-    private var motion: Animation? { reducesMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.18) }
+    /// A spring, because it turns around from where it is, at the speed it has. Without a bounce, and
+    /// 96% there after 200 ms, so whoever pressed the key is not kept waiting.
+    private var motion: Animation? { reducesMotion ? nil : .smooth(duration: 0.25) }
 
     // MARK: Pointing at the edge
 
@@ -97,7 +118,7 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
             self.isPeeking != isPeeking,
             (try? await Task.sleep(for: .milliseconds(isPeeking ? 60 : 250))) != nil
         else { return }
-        withAnimation(motion) { self.isPeeking = isPeeking }
+        self.isPeeking = isPeeking
     }
 
     private static func notifications(_ one: Notification.Name, _ other: Notification.Name) -> some Publisher<Notification, Never> {

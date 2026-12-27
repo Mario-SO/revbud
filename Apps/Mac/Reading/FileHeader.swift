@@ -67,7 +67,9 @@ struct FileHeader: View {
                     .opacity(isHovered ? 1 : 0)
                 }
             if let viewed {
-                ViewedButton(words: viewed, isViewed: isViewed) { session.toggleViewed(file) }.layoutPriority(2)
+                ViewedButton(words: viewed, isViewed: isViewed) { session.toggleViewed(file) }
+                    .staysAtPaneEdge()
+                    .layoutPriority(2)
             }
         }
     }
