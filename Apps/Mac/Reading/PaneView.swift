@@ -21,7 +21,7 @@ struct PaneView: View {
             .environment(\.headerTrailingInset, buttons.width)
             .environment(\.isPaneNarrow, frame.width < 300)
             .overlay { if reader.files(in: pane).isEmpty { nothingHere } }
-            .overlay(alignment: .topTrailing) { buttons }
+            .overlay(alignment: .topTrailing) { buttons.staysAtPaneEdge() }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
             .carries(carried)
     }

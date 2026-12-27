@@ -55,8 +55,9 @@ private struct WindowButtons: NSViewRepresentable {
 
         /// Faded buttons still take clicks, so under something else they have to go altogether.
         var areCovered = false {
-            didSet { if areCovered != oldValue { buttons.forEach { $0.isHidden = areCovered } } }
+            didSet { if areCovered != oldValue { coverButtons() } }
         }
+        private var isPointerNear = false
 
         private var buttons: [NSButton] {
             [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window?.standardWindowButton($0) }
@@ -77,14 +78,35 @@ private struct WindowButtons: NSViewRepresentable {
             addTrackingArea(NSTrackingArea(rect: corner, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
         }
 
-        override func mouseEntered(with event: NSEvent) { fadeButtons(to: 1) }
+        override func mouseEntered(with event: NSEvent) {
+            isPointerNear = true
+            if !areCovered { fadeButtons(to: 1) }
+        }
 
-        override func mouseExited(with event: NSEvent) { fadeButtons(to: Self.unseen) }
+        override func mouseExited(with event: NSEvent) {
+            isPointerNear = false
+            fadeButtons(to: Self.unseen)
+        }
 
-        private func fadeButtons(to opacity: Double) {
+        /// Fades them while the sidebar leaves. Those nobody sees go at once.
+        private func coverButtons() {
+            guard areCovered, isPointerNear else {
+                buttons.forEach { $0.isHidden = areCovered }
+                return fadeButtons(to: isPointerNear ? 1 : Self.unseen)
+            }
+            fadeButtons(to: Self.unseen) { [weak self] in
+                // The sidebar may be back by now.
+                guard let self, areCovered else { return }
+                buttons.forEach { $0.isHidden = true }
+            }
+        }
+
+        private func fadeButtons(to opacity: Double, then finish: (@MainActor () -> Void)? = nil) {
             NSAnimationContext.runAnimationGroup { animation in
                 animation.duration = 0.15
                 buttons.forEach { $0.animator().alphaValue = opacity }
+            } completionHandler: {
+                MainActor.assumeIsolated { finish?() }
             }
         }
     }
