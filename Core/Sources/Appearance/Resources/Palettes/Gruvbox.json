@@ -1,0 +1,28 @@
+{
+  "name": "Gruvbox",
+  "isDark": true,
+  "surface": "#1d2021",
+  "background": "#282828",
+  "raised": "#3c3836",
+  "text": "#ebdbb2",
+  "secondaryText": "#bdae93",
+  "pen": "#83a598",
+  "onPen": "#1d2021",
+  "added": "#b8bb26",
+  "removed": "#fb4934",
+  "syntax": {
+    "comment": "#a89984",
+    "string": "#b8bb26",
+    "number": "#d3869b",
+    "keyword": "#fc6a59",
+    "operator": "#8ec07c",
+    "type": "#fabd2f",
+    "function": "#8ec07c",
+    "macro": "#fe8019",
+    "tag": "#8ec07c",
+    "attribute": "#fabd2f",
+    "property": "#83a598",
+    "constant": "#83a598",
+    "punctuation": "#a89984"
+  }
+}

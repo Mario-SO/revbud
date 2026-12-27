@@ -1,0 +1,28 @@
+{
+  "name": "Graphite",
+  "isDark": true,
+  "surface": "#121417",
+  "background": "#17191d",
+  "raised": "#1f2227",
+  "text": "#e3e6ea",
+  "secondaryText": "#949ba6",
+  "pen": "#8bd3f2",
+  "onPen": "#08212d",
+  "added": "#5fc48a",
+  "removed": "#f07f78",
+  "syntax": {
+    "comment": "#868e9b",
+    "string": "#a8d39a",
+    "number": "#e8b07c",
+    "keyword": "#b9a5f3",
+    "operator": "#9aa3b0",
+    "type": "#7fd1c7",
+    "function": "#86b9f7",
+    "macro": "#e59cbc",
+    "tag": "#86b9f7",
+    "attribute": "#c3b6f0",
+    "property": "#c9d3df",
+    "constant": "#e8cfa6",
+    "punctuation": "#89919d"
+  }
+}

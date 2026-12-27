@@ -1,0 +1,55 @@
+import PullRequests
+import Reviews
+
+/// How a line is marked, which decides what is drawn over it.
+public struct LineMark: Hashable, Sendable {
+    public enum Stage: Hashable, Sendable {
+        /// Part of the selection, or of the comment being written.
+        case current
+        /// Part of a comment that was saved.
+        case saved
+    }
+
+    public let stage: Stage
+    /// The bracket turns in at its top here.
+    public let opens: Bool
+    /// The bracket turns in at its bottom here, because no comment below it carries it on.
+    public let closes: Bool
+}
+
+/// Every mark in one file, gathered once so that drawing a line only looks its own up.
+public struct LineMarks {
+    private let marks: [LinePosition: LineMark]
+
+    /// - Parameter notesFollowLines: Whether this app writes comments under their lines, where
+    ///   the bracket runs on into the comment's number.
+    @MainActor
+    public init(in file: ChangedFile, of review: Review, markup: Markup, notesFollowLines: Bool) {
+        var marks: [LinePosition: LineMark] = [:]
+
+        for comment in review.comments(in: file) {
+            marks.draw(comment.passage, .saved, closes: !notesFollowLines)
+        }
+        if let current = markup.passage(in: file) {
+            marks.draw(current, .current, closes: !notesFollowLines || markup.draft == nil)
+        }
+        self.marks = marks
+    }
+
+    public subscript(line: DiffLine) -> LineMark? { marks[line.id] }
+}
+
+private extension [LinePosition: LineMark] {
+    /// Where two comments overlap, one bracket runs through both.
+    mutating func draw(_ passage: Passage, _ stage: LineMark.Stage, closes: Bool) {
+        for line in passage.lines {
+            let below = self[line.id].flatMap { $0.stage == stage ? $0 : nil }
+
+            self[line.id] = LineMark(
+                stage: stage,
+                opens: line.id == passage.lines.first?.id && below?.opens ?? true,
+                closes: closes && line.id == passage.lastPosition && below?.closes ?? true
+            )
+        }
+    }
+}

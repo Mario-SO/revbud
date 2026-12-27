@@ -1,0 +1,376 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		7E0000000000000000000001 /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = 7E0000000000000000000002 /* Core */; };
+		7E0000000000000000000003 /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = 7E0000000000000000000004 /* Core */; };
+		7E0000000000000000000005 /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = 7E0000000000000000000006 /* Core */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		7E0000000000000000000007 /* MacApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = revbud.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E0000000000000000000008 /* PhoneApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = revbud.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E0000000000000000000009 /* PadApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = revbud.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E000000000000000000000A /* Core */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Core; sourceTree = "<group>"; };
+		7E000000000000000000000B /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
+		7E000000000000000000000C /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		7E000000000000000000000D /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		7E000000000000000000000E /* Mac.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Mac.xcconfig; sourceTree = "<group>"; };
+		7E000000000000000000000F /* Phone.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Phone.xcconfig; sourceTree = "<group>"; };
+		7E0000000000000000000010 /* Pad.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Pad.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		7E0000000000000000000011 /* Mac */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Mac;
+			sourceTree = "<group>";
+		};
+		7E0000000000000000000012 /* Phone */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Phone;
+			sourceTree = "<group>";
+		};
+		7E0000000000000000000013 /* Pad */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Pad;
+			sourceTree = "<group>";
+		};
+		7E0000000000000000000014 /* docs */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = docs;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7E0000000000000000000015 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				7E0000000000000000000001 /* Core in Frameworks */,
+			);
+		};
+		7E0000000000000000000016 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				7E0000000000000000000003 /* Core in Frameworks */,
+			);
+		};
+		7E0000000000000000000017 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				7E0000000000000000000005 /* Core in Frameworks */,
+			);
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		7E0000000000000000000018 = {
+			isa = PBXGroup;
+			children = (
+				7E0000000000000000000019 /* Apps */,
+				7E000000000000000000000A /* Core */,
+				7E000000000000000000001A /* Config */,
+				7E0000000000000000000014 /* docs */,
+				7E000000000000000000001B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7E0000000000000000000019 /* Apps */ = {
+			isa = PBXGroup;
+			children = (
+				7E0000000000000000000011 /* Mac */,
+				7E0000000000000000000012 /* Phone */,
+				7E0000000000000000000013 /* Pad */,
+			);
+			path = Apps;
+			sourceTree = "<group>";
+		};
+		7E000000000000000000001A /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				7E000000000000000000000B /* Shared.xcconfig */,
+				7E000000000000000000000C /* Debug.xcconfig */,
+				7E000000000000000000000D /* Release.xcconfig */,
+				7E000000000000000000000E /* Mac.xcconfig */,
+				7E000000000000000000000F /* Phone.xcconfig */,
+				7E0000000000000000000010 /* Pad.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		7E000000000000000000001B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7E0000000000000000000007 /* MacApp.app */,
+				7E0000000000000000000008 /* PhoneApp.app */,
+				7E0000000000000000000009 /* PadApp.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7E000000000000000000001C /* MacApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E000000000000000000001D;
+			buildPhases = (
+				7E000000000000000000001E /* Sources */,
+				7E0000000000000000000015 /* Frameworks */,
+				7E000000000000000000001F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				7E0000000000000000000011 /* Mac */,
+			);
+			name = MacApp;
+			packageProductDependencies = (
+				7E0000000000000000000002 /* Core */,
+			);
+			productName = MacApp;
+			productReference = 7E0000000000000000000007 /* MacApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		7E0000000000000000000020 /* PhoneApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E0000000000000000000021;
+			buildPhases = (
+				7E0000000000000000000022 /* Sources */,
+				7E0000000000000000000016 /* Frameworks */,
+				7E0000000000000000000023 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				7E0000000000000000000012 /* Phone */,
+			);
+			name = PhoneApp;
+			packageProductDependencies = (
+				7E0000000000000000000004 /* Core */,
+			);
+			productName = PhoneApp;
+			productReference = 7E0000000000000000000008 /* PhoneApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		7E0000000000000000000024 /* PadApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E0000000000000000000025;
+			buildPhases = (
+				7E0000000000000000000026 /* Sources */,
+				7E0000000000000000000017 /* Frameworks */,
+				7E0000000000000000000027 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				7E0000000000000000000013 /* Pad */,
+			);
+			name = PadApp;
+			packageProductDependencies = (
+				7E0000000000000000000006 /* Core */,
+			);
+			productName = PadApp;
+			productReference = 7E0000000000000000000009 /* PadApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7E0000000000000000000028 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2730;
+				LastUpgradeCheck = 2730;
+			};
+			buildConfigurationList = 7E0000000000000000000029;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 7E0000000000000000000018;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				7E000000000000000000002A /* XCLocalSwiftPackageReference "Core" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 7E000000000000000000001B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7E000000000000000000001C /* MacApp */,
+				7E0000000000000000000020 /* PhoneApp */,
+				7E0000000000000000000024 /* PadApp */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7E000000000000000000001F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		7E0000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		7E0000000000000000000027 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7E000000000000000000001E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		7E0000000000000000000022 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		7E0000000000000000000026 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		7E000000000000000000002B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7E000000000000000000000C /* Debug.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		7E000000000000000000002C /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7E000000000000000000000D /* Release.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		7E000000000000000000002D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7E000000000000000000000E /* Mac.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		7E000000000000000000002E /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7E000000000000000000000E /* Mac.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		7E000000000000000000002F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7E000000000000000000000F /* Phone.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		7E0000000000000000000030 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7E000000000000000000000F /* Phone.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		7E0000000000000000000031 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7E0000000000000000000010 /* Pad.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		7E0000000000000000000032 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7E0000000000000000000010 /* Pad.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7E0000000000000000000029 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E000000000000000000002B /* Debug */,
+				7E000000000000000000002C /* Release */,
+			);
+			defaultConfigurationName = Release;
+		};
+		7E000000000000000000001D = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E000000000000000000002D /* Debug */,
+				7E000000000000000000002E /* Release */,
+			);
+			defaultConfigurationName = Release;
+		};
+		7E0000000000000000000021 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E000000000000000000002F /* Debug */,
+				7E0000000000000000000030 /* Release */,
+			);
+			defaultConfigurationName = Release;
+		};
+		7E0000000000000000000025 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E0000000000000000000031 /* Debug */,
+				7E0000000000000000000032 /* Release */,
+			);
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		7E000000000000000000002A /* XCLocalSwiftPackageReference "Core" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Core;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7E0000000000000000000002 /* Core */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Core;
+		};
+		7E0000000000000000000004 /* Core */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Core;
+		};
+		7E0000000000000000000006 /* Core */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Core;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 7E0000000000000000000028 /* Project object */;
+}
