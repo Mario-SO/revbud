@@ -20,6 +20,8 @@ public final class LineMap {
     /// Kept for lines that scroll away: one that comes back to the same place doesn't say so again.
     private var frames: [Place: CGRect] = [:]
     private var drawn: Set<Place> = []
+    /// Rows without a line, such as comments.
+    private var others: [DiffPlace: CGRect] = [:]
 
     public init() {}
 
@@ -46,6 +48,11 @@ public final class LineMap {
             .key
     }
 
+    /// Every row that is drawn. In a split diff the old line goes by the row it is in, if at all.
+    public var rows: [DiffPlace: CGRect] {
+        drawn.reduce(into: others) { $0[DiffPlace(path: $1.path, row: .line($1.position))] = frames[$1] }
+    }
+
     private var drawnFrames: [Place: CGRect] {
         drawn.reduce(into: [:]) { $0[$1] = frames[$1] }
     }
@@ -55,6 +62,8 @@ public final class LineMap {
     func appear(_ place: Place) { drawn.insert(place) }
 
     func disappear(_ place: Place) { drawn.remove(place) }
+
+    func set(_ frame: CGRect?, for place: DiffPlace) { others[place] = frame }
 }
 
 extension View {
@@ -69,6 +78,31 @@ extension View {
         return onGeometryChange(for: CGRect.self) { $0.frame(in: .named(LineMap.space)) } action: { map.set($0, for: place) }
             .onAppear { map.appear(place) }
             .onDisappear { map.disappear(place) }
+    }
+
+    /// Says where a row without a line is.
+    ///
+    /// - Parameter row: Nil for what a file has instead of rows.
+    public func row(_ row: DiffRow.ID?, of path: String, in map: LineMap) -> some View {
+        modifier(TrackedRow(place: DiffPlace(path: path, row: row), map: map))
+    }
+}
+
+/// Keeps the frame, because a row that comes back to the same place doesn't say so again.
+private struct TrackedRow: ViewModifier {
+    let place: DiffPlace
+    let map: LineMap
+
+    @State private var frame: CGRect?
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(LineMap.space)) } action: {
+                frame = $0
+                map.set($0, for: place)
+            }
+            .onAppear { map.set(frame, for: place) }
+            .onDisappear { map.set(nil, for: place) }
     }
 }
 

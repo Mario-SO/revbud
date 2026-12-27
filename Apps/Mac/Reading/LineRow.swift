@@ -49,6 +49,9 @@ extension EnvironmentValues {
 
 /// A line of code with its number on both sides of the diff.
 struct LineRow: View {
+    /// Above the code and below it.
+    static let margin: CGFloat = 2.5
+
     let line: DiffLine
     let look: LineLook
     let mark: LineMark?
@@ -64,7 +67,7 @@ struct LineRow: View {
             .padding(.leading, 4)
             LineCode(line: line, look: look)
         }
-        .padding(.vertical, 2.5)
+        .padding(.vertical, Self.margin)
         .background { LineBackground(line.kind, mark: mark) }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)

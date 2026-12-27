@@ -18,6 +18,7 @@ struct DiffView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var usesVoiceOver
 
     @State private var lines = LineMap()
+    @State private var bar = SteadyScrollBar()
     @State private var visible = CGRect.zero
     @State private var height: CGFloat = 0
     @State private var position = ScrollPosition()
@@ -38,11 +39,12 @@ struct DiffView: View {
                 .gesture(marking, isEnabled: reader.carried == nil)
                 // Reviews are read beside the agent, so the click that brings the window forward counts.
                 .allowsWindowActivationEvents(true)
-                .padding(.bottom, bottomInset + 22)
-                .slimScrollBar()
+                .padding(.bottom, bottomInset + DiffRuler.bottomMargin)
+                .slimScrollBar(bar.scroller)
             }
+            .modifier(SteadyScrolling(review: review, pane: pane, lines: lines, bar: bar, scroll: scroll, position: $position))
             .onScrollGeometryChange(for: CGRect.self) { geometry in
-                geometry.visibleRect
+                geometry.uncoveredRect
             } action: { old, rect in
                 visible = rect
                 if old.width > 0, old.width != rect.width { keepPlace(in: scroll) }
@@ -250,11 +252,4 @@ struct DiffView: View {
     private func side(at x: CGFloat?) -> Motion.Side {
         x.map { $0 < visible.width / 2 ? .old : .new } ?? .new
     }
-}
-
-/// Somewhere in the diff to scroll to.
-struct DiffPlace: Hashable {
-    let path: String
-    /// `nil` for the top of the file.
-    let row: DiffRow.ID?
 }

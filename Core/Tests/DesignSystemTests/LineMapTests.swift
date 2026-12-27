@@ -30,4 +30,14 @@ struct LineMapTests {
         lines.appear(first)
         #expect(lines.place(at: 5) == first)
     }
+
+    @Test func knowsEveryRowThatIsDrawn() {
+        let note = DiffPlace(path: "a.swift", row: .draft)
+        lines.set(CGRect(x: 0, y: 40, width: 100, height: 60), for: note)
+        lines.disappear(first)
+        #expect(Set(lines.rows.keys) == [DiffPlace(path: "a.swift", row: .line(.new(2))), note])
+
+        lines.set(nil, for: note)
+        #expect(lines.rows[note] == nil)
+    }
 }

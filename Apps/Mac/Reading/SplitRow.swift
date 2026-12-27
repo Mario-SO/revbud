@@ -31,7 +31,7 @@ struct SplitRow: View {
                 LineCode(line: line, look: look)
             }
         }
-        .padding(.vertical, 2.5)
+        .padding(.vertical, LineRow.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             if let line {

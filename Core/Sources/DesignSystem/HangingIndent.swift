@@ -2,14 +2,17 @@ import SwiftUI
 
 /// Puts code beside its indent, so a line that is too long goes on under its own start and not
 /// under the line numbers. In a narrow pane a deep indent gives way to the code.
-struct HangingIndent: Layout {
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+public struct HangingIndent: Layout {
+    /// The most of the width an indent may take up.
+    public static let largestShare = 0.4
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let indent = indentWidth(in: proposal.width, subviews: subviews)
         let code = subviews[1].sizeThatFits(codeProposal(in: proposal.width, after: indent))
         return CGSize(width: indent + code.width, height: code.height)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let indent = indentWidth(in: proposal.width, subviews: subviews)
         subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: indent, height: nil))
         subviews[1].place(
@@ -18,7 +21,7 @@ struct HangingIndent: Layout {
         )
     }
 
-    func explicitAlignment(
+    public func explicitAlignment(
         of guide: VerticalAlignment,
         in bounds: CGRect,
         proposal: ProposedViewSize,
@@ -31,7 +34,7 @@ struct HangingIndent: Layout {
 
     /// - Parameter width: What the line may take up, which is more than it does when it is short.
     private func indentWidth(in width: CGFloat?, subviews: Subviews) -> CGFloat {
-        min(subviews[0].sizeThatFits(.unspecified).width, (width ?? .infinity) * 0.4)
+        min(subviews[0].sizeThatFits(.unspecified).width, (width ?? .infinity) * Self.largestShare)
     }
 
     private func codeProposal(in width: CGFloat?, after indent: CGFloat) -> ProposedViewSize {

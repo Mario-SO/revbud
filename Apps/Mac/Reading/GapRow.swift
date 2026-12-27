@@ -14,6 +14,7 @@ struct GapRow: View {
     @Environment(\.codeStyle) private var codeStyle
     @State private var isHovered = false
 
+    static let height: CGFloat = 28
     /// Where showing a few says as much as showing all.
     private static let few = 24
 
@@ -46,7 +47,7 @@ struct GapRow: View {
                     Spacer(minLength: 0)
                     if session.arriving.contains(path) { ProgressView().controlSize(.mini) }
                 }
-                .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)

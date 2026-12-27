@@ -30,6 +30,7 @@ struct FileSection: View {
         } header: {
             FileHeader(file: file, pane: pane, isFolded: isFolded, isViewed: review.hasViewed(file))
                 .id(DiffPlace(path: file.path, row: nil))
+                .modifier(FoldedFile(isFolded: isFolded, path: file.path, lines: lines))
                 .task(id: file) { coloring = await Coloring(of: file, by: highlighter) }
                 .task(id: reader.isWhole(file.path) && !isFolded) { if !isFolded { session.fill(file.path) } }
         }
@@ -42,17 +43,19 @@ struct FileSection: View {
         let draft = session.writingPane == pane.id ? markup.draft : nil
         let discussions = showsDiscussions ? desk.conversation?.discussions(in: file).filter(\.isInDiff) ?? [] : []
 
+        // Named by their place here and not by `id` on each: to find one of those, the stack would
+        // have to make every row before it.
         ForEach(file.rows(
             comments: review.comments(in: file), draft: draft, discussions: discussions, isSplit: codeStyle.isSplit
-        )) { row in
+        ), id: \.[in: file.path]) { row in
             view(for: row, marks: marks)
                 .environment(\.gutter, gutter)
-                .id(DiffPlace(path: file.path, row: row.id))
         }
         if file.hunks.isEmpty {
             Text(file.explanationWithoutLines)
                 .foregroundStyle(.palette(\.secondaryText))
                 .padding(20)
+                .row(nil, of: file.path, in: lines)
         }
     }
 
@@ -61,6 +64,7 @@ struct FileSection: View {
         switch row {
         case .gap(let gap):
             GapRow(gap: gap, path: file.path)
+                .row(row.id, of: file.path, in: lines)
         case .line(let line):
             LineRow(line: line, look: look(of: line), mark: marks[line])
                 .line(line.id, of: file.path, in: lines)
@@ -70,10 +74,13 @@ struct FileSection: View {
                 .modifier(CursorLine(pane: pane, path: file.path, positions: [pair.old?.id, pair.new?.id].compactMap(\.self)))
         case .comment(let comment):
             CommentNote(comment: comment, number: markup.number(of: comment, in: review), pane: pane)
+                .row(row.id, of: file.path, in: lines)
         case .draft(let draft):
             Composer(draft: draft)
+                .row(row.id, of: file.path, in: lines)
         case .discussion(let discussion):
             DiscussionNote(discussion: discussion)
+                .row(row.id, of: file.path, in: lines)
         }
     }
 
@@ -83,6 +90,22 @@ struct FileSection: View {
             changes: codeStyle.showsWordChanges ? coloring.wordChanges[line.id] : [],
             matches: reader.matches?.ranges(at: line.id, in: file.path) ?? []
         )
+    }
+}
+
+private extension DiffRow {
+    subscript(in path: String) -> DiffPlace { DiffPlace(path: path, row: id) }
+}
+
+/// All there is of a folded file is its header. Any other header sticks to the top, and says
+/// nothing about where its file is.
+private struct FoldedFile: ViewModifier {
+    let isFolded: Bool
+    let path: String
+    let lines: LineMap
+
+    func body(content: Content) -> some View {
+        content.background { if isFolded { Color.clear.row(nil, of: path, in: lines) } }
     }
 }
 
