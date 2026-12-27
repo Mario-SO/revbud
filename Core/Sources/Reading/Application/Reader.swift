@@ -14,6 +14,8 @@ public final class Reader {
     private var original: PullRequest
     private var extent = Extent()
 
+    /// Whether every file opens in a tab of its own, instead of all of them in one scroll.
+    public internal(set) var usesTabs = false
     public internal(set) var layout = PaneLayout()
     public private(set) var focusedPane: ReadingPane
     /// The focused pane takes the whole window while this is on.
@@ -77,6 +79,7 @@ extension Reader {
         pullRequest = original.showing(shown)
         files = paths.compactMap { byPath[$0] }
 
+        if usesTabs { closeTabs { byPath[$0] == nil } }
         for pane in openPanes {
             if case .file(let path) = pane.content, byPath[path] == nil { pane.content = .everything }
             if let cursor = pane.cursor, !course(in: pane).contains(cursor) {
@@ -94,7 +97,16 @@ extension Reader {
         switch pane.content {
         case .everything: files
         case .file(let path): pullRequest.file(at: path).map { [$0] } ?? []
+        case .nothing: []
         }
+    }
+
+    /// The files that going to the next comment or match passes through. In tabs those are all
+    /// of them, because the next one opens when it is reached.
+    public var filesInReach: [ChangedFile] {
+        guard usesTabs else { return files(in: focusedPane) }
+        let shown = Set(files.map(\.path))
+        return pullRequest.files.filter { shown.contains($0.path) || $0.path == focusedPane.path }
     }
 
     /// A file alone in a pane is never folded: there would be nothing left.
@@ -103,7 +115,7 @@ extension Reader {
     }
 
     /// The closest line that still shows, for a cursor whose own line went out of the diff.
-    private func nearest(to cursor: DiffCursor, in pane: ReadingPane) -> DiffCursor? {
+    func nearest(to cursor: DiffCursor, in pane: ReadingPane) -> DiffCursor? {
         guard let position = cursor.position, let file = files(in: pane).first(where: { $0.path == cursor.path }) else { return nil }
         let distance: (DiffLine) -> Int? = switch position {
         case .old(let number): { $0.oldNumber.map { abs($0 - number) } }
@@ -116,7 +128,7 @@ extension Reader {
             .first { course.contains($0.cursor) }?.cursor
     }
 
-    private func course(in pane: ReadingPane) -> DiffCourse {
+    func course(in pane: ReadingPane) -> DiffCourse {
         DiffCourse(
             through: files(in: pane),
             folded: pane.content == .everything ? folded : [],
@@ -206,6 +218,7 @@ extension Reader {
         if case .files(let count) = motion, case .file(let path) = focusedPane.content {
             return showFile(count, after: path)
         }
+        if case .files = motion, focusedPane.content == .nothing { return files.first.map { show($0.path) } ?? () }
         let cursor = focusedPane.cursorOnScreen(focusedPane.cursor)
         if case .lines = motion, let cursor, cursor != focusedPane.cursor {
             return place(cursor, in: focusedPane)
@@ -247,13 +260,19 @@ extension Reader {
 
     /// Shows a line in the focused pane, whatever the pane was showing.
     public func show(_ cursor: DiffCursor, at placement: ReadingPane.Jump.Placement = .middle) {
+        if usesTabs {
+            openTab(cursor.path, in: focusedPane)
+            return focusedPane.go(to: cursor, placement: placement)
+        }
         if !files(in: focusedPane).contains(where: { $0.path == cursor.path }) { focusedPane.content = .file(cursor.path) }
         folded.remove(cursor.path)
         focusedPane.go(to: cursor, placement: placement)
     }
 
-    /// Shows a file in the focused pane: scrolls to it, or takes the place of the one there.
+    /// Shows a file in the focused pane: scrolls to it, takes the place of the one there, or
+    /// goes to its tab.
     public func show(_ path: String) {
+        if usesTabs { return openTab(path, in: focusedPane) }
         guard let start = start(of: path) else { return }
         if !files(in: focusedPane).contains(where: { $0.path == path }) || focusedPane.content != .everything {
             focusedPane.content = .file(path)
@@ -263,15 +282,16 @@ extension Reader {
 
     /// Goes to the closest of some lines, round and round.
     public func moveToNext(of places: [DiffCursor], backwards: Bool) {
-        let next = DiffCourse(through: files(in: focusedPane), isSplit: isSplitDiff)
-            .next(among: places, from: focusedPane.cursor, backwards: backwards)
+        let here = focusedPane.cursor ?? (usesTabs ? focusedPane.path.flatMap(start(of:)) : nil)
+        let next = DiffCourse(through: filesInReach, isSplit: isSplitDiff)
+            .next(among: places, from: here, backwards: backwards)
         if let next { show(next) }
     }
 
     /// The first line of a file, or its header when that is all there is.
     public func start(of path: String) -> DiffCursor? {
         guard let file = pullRequest.file(at: path) else { return nil }
-        return DiffCourse(through: [file], folded: folded, isSplit: isSplitDiff).start
+        return DiffCourse(through: [file], folded: usesTabs ? [] : folded, isSplit: isSplitDiff).start
     }
 
     private func showFile(_ count: Int, after path: String) {
@@ -299,7 +319,11 @@ extension Reader {
         }
     }
 
+    /// Without moving anyone, unlike `fold`.
+    func unfold(_ path: String) { folded.remove(path) }
+
     public func foldAll(_ isFolded: Bool) {
+        guard !usesTabs else { return }
         folded = isFolded ? Set(files.map(\.path)) : []
         for pane in openPanes where pane.content == .everything && (isFolded || pane === focusedPane) {
             if let path = pane.path, let start = start(of: path) { pane.go(to: start, placement: .top) }
@@ -338,19 +362,29 @@ extension Reader {
     /// Opens a pane beside another. Without a file, it carries on where that one is.
     public func split(_ pane: ReadingPane? = nil, towards edge: PaneLayout.Edge, showing path: String? = nil) {
         let source = pane ?? focusedPane
-        fill(layout.split(source.id, towards: edge), showing: path, from: source)
+        guard path != nil || source.content != .nothing else { return }
+        split(source, towards: edge, showing: path, from: source)
+    }
+
+    /// - Parameter source: The pane whose place in the file the new one takes over.
+    func split(_ pane: ReadingPane, towards edge: PaneLayout.Edge, showing path: String?, from source: ReadingPane) {
+        fill(layout.split(pane.id, towards: edge), showing: path, from: source)
     }
 
     /// Opens a file in a pane along a whole side of the window.
-    func split(along edge: PaneLayout.Edge, showing path: String) {
-        fill(layout.split(along: edge), showing: path, from: focusedPane)
+    func split(along edge: PaneLayout.Edge, showing path: String, from source: ReadingPane? = nil) {
+        fill(layout.split(along: edge), showing: path, from: source ?? focusedPane)
     }
 
     /// Gives a new pane something to read.
     private func fill(_ id: PaneLayout.PaneID, showing path: String?, from source: ReadingPane) {
         let new: ReadingPane
 
-        if let path {
+        if usesTabs, let path = path ?? source.tabs.selected {
+            new = ReadingPane(id: id, content: .nothing)
+            new.places[path] = source.place(in: path)
+            turn(new, to: FileTabs(path))
+        } else if let path {
             new = ReadingPane(id: id, content: .file(path))
             if let start = start(of: path) { new.go(to: start, placement: .top) }
         } else {
@@ -405,7 +439,7 @@ extension Reader {
     /// Switches a pane between the file being read and every file, without losing the place.
     public func toggleWholeDiff(in pane: ReadingPane? = nil) {
         let pane = pane ?? focusedPane
-        guard let path = pane.path else { return }
+        guard !usesTabs, let path = pane.path else { return }
 
         switch pane.content {
         case .everything:
@@ -413,6 +447,7 @@ extension Reader {
         case .file:
             guard files.contains(where: { $0.path == path }) else { return }
             pane.content = .everything
+        case .nothing: return
         }
         let cursor = pane.cursor.flatMap { $0.path == path && course(in: pane).contains($0) ? $0 : nil }
         if let place = cursor ?? start(of: path) { pane.go(to: place, placement: cursor == nil ? .top : .middle) }

@@ -32,6 +32,11 @@ final class ReadingSession {
     /// Where the pointer carries something, and where the panes are. Both in the window.
     var pointer = CGPoint.zero
     @ObservationIgnored var panesFrame = CGRect.zero
+    /// How much room the tabs of each pane have, and how far they are scrolled.
+    @ObservationIgnored var tabWidths: [PaneLayout.PaneID: Double] = [:]
+    @ObservationIgnored var tabOffsets: [PaneLayout.PaneID: Double] = [:]
+    /// Where the pointer holds a tab it carries, as a share of its width.
+    @ObservationIgnored var grip = 0.5
     /// Hears of every key before it does something, and may say no. The tour follows along with it.
     @ObservationIgnored var mayPerform: (ReadingCommand) -> Bool = { _ in true }
     /// The comment that was asked for, which tells apart those under the same line.
@@ -41,6 +46,10 @@ final class ReadingSession {
     /// What the review says when it is posted, kept while the panel for it is closed.
     var words = ""
     var verdict = Verdict.comment
+    /// What was just posted, or is on its way, for the button to say so.
+    private(set) var sent: Sent?
+    /// Whether what was said on GitHub shows in the diff.
+    var showsDiscussions = true
     /// What of GitHub's conversation was folded or unfolded by hand: it starts by how long it is.
     var toggledMessages: Set<String> = []
     /// Goes up each time search is asked for, so the field can take the keyboard again.
@@ -110,6 +119,9 @@ extension ReadingSession {
         case .movePane(let edge): reader.movePane(edge)
         case .closePane: close(reader.focusedPane)
         case .closeOtherPanes: reader.closeOtherPanes()
+        case .turnTab(let count): reader.turnTab(by: count)
+        case .goToTab(let number): reader.goToTab(number)
+        case .closeTab: if let path = reader.focusedPane.tabs.selected { closeTabs([path], in: reader.focusedPane) }
         case .toggleWholeDiff: reader.toggleWholeDiff()
 
         case .showKeys: panel = .keys
@@ -122,9 +134,8 @@ extension ReadingSession {
         case .copyPrompt: copyPrompt()
         case .lookAgain: lookAgain()
         case .openOnGitHub: if let url = desk.review?.id.url { NSWorkspace.shared.open(url) }
-        case .postReview:
-            guard PostingPreference.isOn else { return say("Posting is off. Turn it on in Settings.") }
-            leaveDraft { [self] in panel = .posting }
+        case .postComments: whilePostingIsOn { $0.postComments() }
+        case .finishReview: whilePostingIsOn { $0.panel = .posting }
         case .openPullRequest: leaveDraft { [desk] in desk.close() }
         case .goToFile: panel = .files
         case .showCommands: panel = .commands
@@ -158,11 +169,11 @@ extension ReadingSession {
         forget(\.news)
     }
 
-    /// Takes something back after two seconds, unless there is something newer to say by then.
-    private func forget<News: Equatable>(_ news: ReferenceWritableKeyPath<ReadingSession, News?>) {
+    /// Takes something back after a moment, unless there is something newer to say by then.
+    private func forget<News: Equatable>(_ news: ReferenceWritableKeyPath<ReadingSession, News?>, after moment: Duration = .seconds(2)) {
         let said = self[keyPath: news]
         Task {
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: moment)
             if self[keyPath: news] == said { self[keyPath: news] = nil }
         }
     }
@@ -195,6 +206,22 @@ extension ReadingSession {
             showDraft(draft, at: .middle)
         }
         return true
+    }
+
+    /// Asks first when a comment is being written in one of them.
+    func closeTabs(_ paths: [String], in pane: ReadingPane) {
+        let close = { [reader] in reader.closeTabs(paths, in: pane) }
+        let isWritingThere = writingPane == pane.id && markup.draft?.subject.path.map(paths.contains) == true
+        if isWritingThere { leaveDraft(then: close) } else { close() }
+    }
+
+    /// Lets go of what is carried. A comment being written goes along with its tab.
+    func land() {
+        let carried = reader.carried
+        reader.land()
+        if case .tab(let path, let source) = carried, writingPane == source, markup.draft?.subject.path == path {
+            writingPane = reader.focusedPane.id
+        }
     }
 
     private func showDraft(_ draft: Markup.Draft, at placement: ReadingPane.Jump.Placement = .anywhere) {
@@ -244,6 +271,66 @@ extension ReadingSession {
             let viewed = desk.review?.viewed ?? []
             desk.moveOn()
             reader.fold(viewed.subtracting(desk.review?.viewed ?? []), false)
+            // It is about the lines of the older commit.
+            if desk.conversation != nil { Task { await desk.readConversation() } }
+        }
+    }
+}
+
+// MARK: - Posting
+
+extension ReadingSession {
+    struct Sent: Equatable {
+        let count: Int
+        /// Where to read it, once it is there.
+        var page: URL?
+    }
+
+    var isPosting: Bool { desk.isPosting || sent.map { $0.page == nil } == true }
+
+    /// Whether something was written in the panel that nobody has posted yet.
+    var hasUnfinishedWords: Bool { !words.allSatisfy(\.isWhitespace) }
+
+    /// Opens the panel to say what only the person can: that it is good, or that it isn't.
+    func finishReview(as verdict: Verdict) {
+        whilePostingIsOn { session in
+            session.verdict = verdict
+            session.panel = .posting
+        }
+    }
+
+    private func whilePostingIsOn(_ action: @escaping (ReadingSession) -> Void) {
+        guard PostingPreference.isOn else { return say("Posting is off. Turn it on in Settings.") }
+        guard !isPosting else { return }
+        leaveDraft { [self] in action(self) }
+    }
+
+    /// Posts them as they are, so that reading goes on. Whatever needs a choice opens the panel:
+    /// nothing to post, words that may belong to it, or a review that may be on GitHub already.
+    private func postComments() {
+        guard let review = desk.review else { return }
+        let toPost = ReviewToPost(review, verdict: .comment, words: "")
+        guard toPost.saysSomething, !hasUnfinishedWords, desk.postingProblem == nil else { return panel = .posting }
+
+        post(toPost) { [self] page in
+            guard page == nil, let problem = desk.postingProblem else { return }
+            // Never over something being written or looked for. The button keeps saying it.
+            if panel == nil, !isWriting { panel = .posting } else { say(problem.explanation) }
+        }
+    }
+
+    /// Returns right away. A second click finds the first one under way.
+    func post(_ review: ReviewToPost, then finish: @escaping (URL?) -> Void) {
+        guard !isPosting else { return }
+        sent = Sent(count: review.comments.count)
+
+        Task {
+            let page = try? await desk.post(review)
+            if page == nil { sent = nil } else { sent?.page = page }
+            finish(page)
+            guard page != nil else { return }
+            forget(\.sent, after: .seconds(4))
+            if showsDiscussions || desk.conversation != nil { await desk.readConversation() }
         }
     }
 }
@@ -350,8 +437,8 @@ extension ReadingSession {
     var currentComment: Comment? {
         guard let review = desk.review, let cursor = reader.focusedPane.cursor, let position = cursor.position else { return nil }
         // Nothing in the code is current while a comment beside it is.
-        let asked = review.comments.first { $0.id == askedFor }
-        return if let asked, isUnderCursor(asked) { asked } else { review.comment(on: position, in: cursor.path) }
+        let asked = ownComments.first { $0.id == askedFor }
+        return if let asked, isUnderCursor(asked) { asked } else { review.comment(on: position, in: cursor.path, leavingOut: commentsOnGitHub) }
     }
 
     private func isUnderCursor(_ comment: Comment) -> Bool {
@@ -371,10 +458,10 @@ extension ReadingSession {
         }
     }
 
-    /// Goes round the comments in this pane, one by one where a line has several.
+    /// Goes round the comments in reach, one by one where a line has several.
     private func moveToComment(backwards: Bool) {
-        let paths = Set(reader.files(in: reader.focusedPane).map(\.path))
-        let comments = desk.review?.comments.filter { $0.subject.path.map(paths.contains) == true } ?? []
+        let paths = Set(reader.filesInReach.map(\.path))
+        let comments = ownComments.filter { $0.subject.path.map(paths.contains) == true }
 
         if let current = currentComment, isUnderCursor(current), let index = comments.firstIndex(of: current) {
             return show(comments[(index + (backwards ? -1 : 1) + comments.count) % comments.count])

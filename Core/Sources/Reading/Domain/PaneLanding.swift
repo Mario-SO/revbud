@@ -9,6 +9,8 @@ extension PaneLayout {
         case along(Edge)
         /// Takes the place of what is there.
         case on(PaneID)
+        /// Goes between the tabs of a pane.
+        case among(PaneID, at: Int)
     }
 
     /// What dragging to a point means.
@@ -19,11 +21,18 @@ extension PaneLayout {
     ///
     /// - Parameters:
     ///   - header: The height of the header at the top of every pane.
+    ///   - tabs: The height of the row of tabs over that header, where there is one.
     ///   - smallest: What a pane still needs to be of use.
+    ///   - tab: The place among a pane's tabs that is this far from the pane's left side.
     public func landing(
-        at point: CGPoint, in bounds: CGRect, gap: Double, header: Double, smallest: CGSize
+        at point: CGPoint, in bounds: CGRect, gap: Double, header: Double, tabs: Double = 0, smallest: CGSize,
+        tab: (PaneID, Double) -> Int? = { _, _ in nil }
     ) -> Landing? {
         guard bounds.insetBy(dx: -gap, dy: -gap).contains(point) else { return nil }
+
+        let frames = frames(in: bounds, gap: gap, smallest: smallest)
+        let row = frames.first { $1.contains(point) && point.y < $1.minY + tabs }
+        if let (pane, frame) = row, let index = tab(pane, point.x - frame.minX) { return .among(pane, at: index) }
 
         let rim = 12.0
         let sides: [(edge: Edge, distance: Double)] = [
@@ -35,11 +44,10 @@ extension PaneLayout {
         }
 
         // Between two panes, the point belongs to the closest.
-        let frames = frames(in: bounds, gap: gap, smallest: smallest)
         guard let (pane, frame) = frames.min(by: { $0.value.distance(to: point) < $1.value.distance(to: point) }) else {
             return nil
         }
-        if point.y < frame.minY + header { return .on(pane) }
+        if point.y < frame.minY + tabs + header { return .on(pane) }
 
         // As shares of the pane, so its corners divide between two sides.
         let shares: [(edge: Edge, share: Double)] = [

@@ -29,7 +29,7 @@ private struct Carries: ViewModifier {
                 DragGesture(minimumDistance: 6, coordinateSpace: .global)
                     .updating($isDown) { _, isDown, _ in isDown = true }
                     .onChanged(move)
-                    .onEnded { _ in session.land() }
+                    .onEnded { _ in session.letGo() }
             )
             .onChange(of: isDown) { if !isDown { finish() } }
             .onDisappear(perform: finish)
@@ -69,23 +69,46 @@ extension ReadingSession {
         let landing = reader.layout.landing(
             at: CGPoint(x: point.x - panesFrame.minX, y: point.y - panesFrame.minY),
             in: CGRect(origin: .zero, size: panesFrame.size),
-            gap: WindowLayout.margin, header: WindowLayout.headerHeight, smallest: WindowLayout.smallestPane
-        )
+            gap: WindowLayout.margin, header: WindowLayout.headerHeight,
+            tabs: reader.tabsHeight, smallest: reader.smallestPane
+        ) { pane, x in place(at: x, amongTabsOf: pane, carrying: carried.path) }
         guard landing != reader.landing || reader.carried == nil else { return }
         withAnimation(animation) { reader.carry(carried, to: landing) }
     }
 
-    /// Nothing moves here: everything is where it was shown.
-    fileprivate func land() {
+    /// The place among a pane's tabs that the pointer is over, once what it carries is one of them.
+    private func place(at x: Double, amongTabsOf id: PaneLayout.PaneID, carrying path: String?) -> Int? {
+        guard let paths = reader.pane(id)?.tabs.paths, let path else { return nil }
+        let width = tabWidths[id] ?? 0
+        guard x < width else { return nil }
+        let count = paths.contains(path) ? paths.count : paths.count + 1
+        return TabRow(count: count, width: width).index(at: x + (tabOffsets[id] ?? 0))
+    }
+
+    /// Nothing moves here but a tab, which goes from the pointer to its place: everything else is
+    /// where it was shown.
+    fileprivate func letGo() {
         guard reader.carried != nil else { return }
-        reader.land()
+        land()
+        grip = 0.5
         NSCursor.pop()
     }
 
     func putBack(animation: Animation?) {
         guard reader.carried != nil else { return }
         withAnimation(animation) { reader.putBack() }
+        grip = 0.5
         NSCursor.pop()
+    }
+}
+
+private extension Carried {
+    /// The file it is, which a pane isn't.
+    var path: String? {
+        switch self {
+        case .file(let path), .tab(let path, _): path
+        case .pane: nil
+        }
     }
 }
 
@@ -96,7 +119,8 @@ struct CarriedLabel: View {
 
     var body: some View {
         GeometryReader { geometry in
-            if let carried = reader.carried {
+            // Among the tabs it is a tab itself.
+            if let carried = reader.carried, !reader.isLandingAmongTabs {
                 let window = geometry.frame(in: .global)
                 let place = CGPoint(x: session.pointer.x - window.minX + 12, y: session.pointer.y - window.minY + 14)
 
@@ -128,6 +152,8 @@ struct LandingRoom: View {
     let carried: Carried
     let landing: PaneLayout.Landing?
 
+    @Environment(Reader.self) private var reader
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
 
@@ -141,8 +167,10 @@ struct LandingRoom: View {
 
     private var isNew: Bool {
         switch (carried, landing) {
-        case (.pane, _), (_, .on), (_, nil): false
+        case (.pane, _), (_, .on), (_, .among), (_, nil): false
         case (.file, _): true
+        // The only tab of a pane takes the pane along.
+        case (.tab, _): reader.landingPane.flatMap(reader.pane) == nil
         }
     }
 }
@@ -167,7 +195,7 @@ private struct CarriedName: View {
 
     private var path: String? {
         switch carried {
-        case .file(let path): path
+        case .file(let path), .tab(let path, _): path
         case .pane(let id): reader.pane(id)?.path
         }
     }

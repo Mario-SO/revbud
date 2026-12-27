@@ -9,11 +9,14 @@ public struct Conversation: Hashable, Sendable {
     public let discussions: [Discussion]
     /// Nil when revbud isn't allowed to see them.
     public let checks: [Check]?
+    /// Who read it, by their name on GitHub. Nil without an account.
+    public let reader: String?
 
-    public init(messages: [Message] = [], discussions: [Discussion] = [], checks: [Check]? = []) {
+    public init(messages: [Message] = [], discussions: [Discussion] = [], checks: [Check]? = [], reader: String? = nil) {
         self.messages = messages
         self.discussions = discussions
         self.checks = checks
+        self.reader = reader
     }
 
     public func discussions(in file: ChangedFile) -> [Discussion] { discussions.filter { $0.path == file.path } }
@@ -30,8 +33,13 @@ public struct Message: Hashable, Sendable, Identifiable {
     public let url: URL?
     /// Set when it came with a review.
     public let verdict: Verdict?
+    /// GitHub's number of the review it is or came with.
+    public let review: Int?
 
-    public init(id: String, author: String, isBot: Bool = false, text: String, date: Date, url: URL? = nil, verdict: Verdict? = nil) {
+    public init(
+        id: String, author: String, isBot: Bool = false, text: String, date: Date, url: URL? = nil,
+        verdict: Verdict? = nil, review: Int? = nil
+    ) {
         self.id = id
         self.author = author
         self.isBot = isBot
@@ -39,6 +47,7 @@ public struct Message: Hashable, Sendable, Identifiable {
         self.date = date
         self.url = url
         self.verdict = verdict
+        self.review = review
     }
 }
 
@@ -52,16 +61,22 @@ public struct Discussion: Hashable, Sendable, Identifiable {
     public let path: String
     /// The line it is shown under. Nil when it is about the whole file.
     public let position: LinePosition?
+    /// The line it was written under, on the commit that was there then.
+    public let firstPosition: LinePosition?
     /// Whether its code has changed since, so that `position` is where it used to be.
     public let isOutdated: Bool
     public let isResolved: Bool
     /// Never empty.
     public let messages: [Message]
 
-    public init?(path: String, position: LinePosition?, isOutdated: Bool = false, isResolved: Bool = false, messages: [Message]) {
+    public init?(
+        path: String, position: LinePosition?, firstPosition: LinePosition? = nil,
+        isOutdated: Bool = false, isResolved: Bool = false, messages: [Message]
+    ) {
         guard !messages.isEmpty else { return nil }
         self.path = path
         self.position = position
+        self.firstPosition = firstPosition ?? position
         self.isOutdated = isOutdated
         self.isResolved = isResolved
         self.messages = messages

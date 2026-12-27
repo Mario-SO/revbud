@@ -14,6 +14,9 @@ struct KeySequenceTests {
         ("]f", .move(.files(1))),
         ("zM", .foldAll),
         ("m", .toggleViewed),
+        ("gt", .turnTab(1)),
+        ("3gt", .goToTab(3)),
+        ("2gT", .turnTab(-2)),
     ])
     func reads(_ keys: String, as command: ReadingCommand) {
         var sequence = KeySequence()

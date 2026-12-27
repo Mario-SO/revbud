@@ -20,8 +20,8 @@ struct PaneView: View {
         DiffView(review: review, pane: pane)
             .environment(\.headerTrailingInset, buttons.width)
             .environment(\.isPaneNarrow, frame.width < 300)
-            .overlay { if reader.files(in: pane).isEmpty { nothingHere } }
-            .overlay(alignment: .topTrailing) { buttons }
+            .overlay { if pane.content == .nothing { NoFileOpen() } else if reader.files(in: pane).isEmpty { nothingHere } }
+            .overlay(alignment: .topTrailing) { buttons.staysAtPaneEdge() }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
             .carries(carried)
     }
@@ -37,7 +37,24 @@ struct PaneView: View {
     private func carried(from start: CGPoint) -> Carried? {
         guard start.y - frame.minY < WindowLayout.headerHeight else { return nil }
         if reader.openPanes.count > 1 { return .pane(pane.id) }
+        if pane.tabs.paths.count > 1 { return pane.tabs.selected.map { .tab($0, in: pane.id) } }
         return pane.content == .everything ? pane.path.map(Carried.file) : nil
+    }
+}
+
+/// After the last tab was closed.
+private struct NoFileOpen: View {
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("No file open").foregroundStyle(.palette(\.text))
+            HStack(spacing: 5) {
+                Text("Choose one in the sidebar, or press")
+                KeyCaps(WindowCommand.goToFile.keys)
+            }
+            .foregroundStyle(.palette(\.secondaryText))
+        }
+        .accessibilityElement(children: .combine)
+        .allowsHitTesting(false)
     }
 }
 
@@ -67,12 +84,14 @@ private struct PaneButtons: View {
                     Button("Split Right", systemImage: "rectangle.split.2x1") { reader.split(pane, towards: .right) }
                 }
                 Button("Split Down", systemImage: "rectangle.split.1x2") { reader.split(pane, towards: .down) }
-                Button(
-                    pane.content == .everything ? "Show Only This File" : "Show All Files",
-                    systemImage: pane.content == .everything ? "doc.text" : "doc.on.doc"
-                ) {
-                    reader.focus(pane)
-                    reader.toggleWholeDiff(in: pane)
+                if !reader.usesTabs {
+                    Button(
+                        pane.content == .everything ? "Show Only This File" : "Show All Files",
+                        systemImage: pane.content == .everything ? "doc.text" : "doc.on.doc"
+                    ) {
+                        reader.focus(pane)
+                        reader.toggleWholeDiff(in: pane)
+                    }
                 }
                 if !isAlone {
                     Divider()

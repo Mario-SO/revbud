@@ -15,14 +15,15 @@ extension GitHubTests {
             let sent = Mutex<[(url: String, method: String?, body: Data)]>([])
             let poster = poster { request in
                 sent.withLock { $0.append((request.url!.host()! + request.url!.path(), request.httpMethod, request.sentBody)) }
-                return .json(#"{"html_url":"https://github.com/acme/relay/pull/482#pullrequestreview-1"}"#)
+                return .json(#"{"id":1,"html_url":"https://github.com/acme/relay/pull/482#pullrequestreview-1"}"#)
             }
             var review = Review(of: .fixture())
             review.comment(on: review.passage("src/worker.rs", .old(11), .new(12)), saying: "Early return")
             review.comment(on: review.passage("src/retry.rs", .new(2)), saying: "No jitter")
 
-            let page = try await poster.post(ReviewToPost(review, verdict: .requestChanges, words: "Nearly."))
-            #expect(page.fragment() == "pullrequestreview-1")
+            let posted = try await poster.post(ReviewToPost(review, verdict: .requestChanges, words: "Nearly."))
+            #expect(posted.id == 1)
+            #expect(posted.page.fragment() == "pullrequestreview-1")
 
             let request = try #require(sent.withLock { $0.count == 1 ? $0.first : nil })
             #expect(request.url == "api.github.com/repos/acme/relay/pulls/482/reviews")
@@ -33,6 +34,28 @@ extension GitHubTests {
                     ["path": "src/worker.rs", "body": "Early return", "start_line": 11, "start_side": "LEFT", "line": 12, "side": "RIGHT"],
                     ["path": "src/retry.rs", "body": "No jitter", "line": 2, "side": "RIGHT"],
                 ],
+            ])
+        }
+
+        /// GitHub wants no verdict and no text for a review that has something under lines.
+        @Test func postsCommentsAlone() async throws {
+            let sent = Mutex<[Data]>([])
+            let poster = poster { request in
+                sent.withLock { $0.append(request.sentBody) }
+                return .json("not what was expected")
+            }
+            var review = Review(of: .fixture())
+            review.comment(on: review.passage("src/retry.rs", .new(2)), saying: "No jitter")
+
+            // It was posted, however strange the answer.
+            let posted = try await poster.post(ReviewToPost(review, verdict: .comment, words: ""))
+            #expect(posted == PostedReview(id: nil, page: review.id.url))
+            let bodies = sent.withLock { $0 }
+            #expect(bodies.count == 1)
+            let body = try #require(bodies.first)
+            #expect(try JSONSerialization.jsonObject(with: body) as? NSDictionary == [
+                "commit_id": review.pullRequest.head.revision.sha, "event": "COMMENT", "body": "",
+                "comments": [["path": "src/retry.rs", "body": "No jitter", "line": 2, "side": "RIGHT"]],
             ])
         }
 

@@ -103,7 +103,8 @@ struct ConversationPanel: View {
     /// Where a comment on everything at once is written and kept.
     private var ownComments: some View {
         let draft = markup.draft.flatMap { $0.subject == .pullRequest ? $0 : nil }
-        let comments = review.commentsOnTheWhole
+        let hidden = session.commentsOnGitHub
+        let comments = review.commentsOnTheWhole.filter { !hidden.contains($0.id) }
 
         return section("Your comments") {
             VStack(alignment: .leading, spacing: 0) {

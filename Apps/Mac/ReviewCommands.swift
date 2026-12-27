@@ -74,10 +74,11 @@ struct ReviewCommands: Commands {
             .disabled(session == nil)
     }
 
-    /// ⌘W closes a pane while there are several, and then the window, like tabs do.
+    /// ⌘W closes a tab while there is one, then a pane while there are several, and then the window.
     private var closing: some View {
-        Button(isAlone ? "Close Window" : "Close Pane") {
+        Button(hasTab ? "Close Tab" : isAlone ? "Close Window" : "Close Pane") {
             switch session {
+            case let session? where hasTab: session.perform(.closeTab)
             case let session? where !isAlone: session.perform(.closePane)
             case let session?: session.leaveDraft { NSApp.keyWindow?.performClose(nil) }
             case nil: NSApp.keyWindow?.performClose(nil)
@@ -85,6 +86,8 @@ struct ReviewCommands: Commands {
         }
         .keyboardShortcut(ReadingCommand.closePane.menuShortcut)
     }
+
+    private var hasTab: Bool { session?.reader.focusedPane.tabs.isEmpty == false }
 
     /// Also in the settings window, which has no session.
     private var isAlone: Bool { (session?.reader.openPanes.count ?? 1) == 1 }
@@ -103,7 +106,15 @@ struct ReviewCommands: Commands {
     private var review: some View {
         button("Copy Prompt", .copyPrompt)
             .disabled(desk.review?.comments.isEmpty ?? true)
-        if postsReviews { button("Post to GitHub…", .postReview) }
+        if postsReviews {
+            if desk.review?.unpostedComments.isEmpty == false {
+                button("Post Comments to GitHub", .postComments).disabled(session?.isPosting == true)
+                button("Approve or Request Changes…", .finishReview).disabled(session?.isPosting == true)
+            } else {
+                // The key does what the button in the bar does, and that opens the panel now.
+                button("Approve or Request Changes…", .postComments).disabled(session?.isPosting == true)
+            }
+        }
         Divider()
         button("Comment on File…", .commentOnFile)
         button("Comment on Pull Request…", .commentOnPullRequest)
@@ -134,6 +145,13 @@ struct ReviewCommands: Commands {
         }
         .disabled(isAlone)
         Divider()
+        Group {
+            button("Show Next Tab", .turnTab(1))
+            button("Show Previous Tab", .turnTab(-1))
+        }
+        .disabled((session?.reader.focusedPane.tabs.paths.count ?? 0) < 2)
+        Divider()
         button("Show Only This File", .toggleWholeDiff)
+            .disabled(session?.reader.usesTabs == true)
     }
 }

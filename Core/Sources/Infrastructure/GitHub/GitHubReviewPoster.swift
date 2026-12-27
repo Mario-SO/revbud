@@ -16,7 +16,7 @@ public struct GitHubReviewPoster: ReviewPoster {
         self.account = account
     }
 
-    public func post(_ review: ReviewToPost) async throws(PostingProblem) -> URL {
+    public func post(_ review: ReviewToPost) async throws(PostingProblem) -> PostedReview {
         guard let token = await account.token() else { throw .notSignedIn }
 
         let path = "repos/\(review.link.repositoryName)/pulls/\(review.link.number)/reviews"
@@ -39,7 +39,8 @@ public struct GitHubReviewPoster: ReviewPoster {
 
         switch status {
         case 200..<300:
-            return (try? GitHubAPI.decoder.decode(Posted.self, from: data).htmlUrl) ?? review.link.url
+            let posted = try? GitHubAPI.decoder.decode(Posted.self, from: data)
+            return PostedReview(id: posted?.id, page: posted?.htmlUrl ?? review.link.url)
         case 401:
             await account.reject(token)
             throw .notSignedIn
@@ -101,7 +102,10 @@ private extension LinePosition {
     }
 }
 
-private struct Posted: Decodable { let htmlUrl: URL }
+private struct Posted: Decodable {
+    let id: Int?
+    let htmlUrl: URL?
+}
 
 /// GitHub explains itself in `errors`, sometimes with words and sometimes with objects.
 private struct Refusal: Decodable {

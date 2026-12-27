@@ -66,10 +66,11 @@ struct SteadyScrolling: ViewModifier {
 
     func body(content: Content) -> some View {
         let files = reader.files(in: pane)
+        let hidden = session.commentsOnGitHub
         let page = DiffRuler.Page(
             files: files,
             folded: Set(files.map(\.path).filter { reader.isFolded($0, in: pane) }),
-            comments: review.comments,
+            comments: review.comments.filter { !hidden.contains($0.id) },
             draft: session.writingPane == pane.id ? markup.draft : nil,
             discussions: showsDiscussions ? desk.conversation?.discussions.filter(\.isInDiff) ?? [] : [],
             toggledMessages: session.toggledMessages,

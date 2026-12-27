@@ -29,17 +29,19 @@ ditto "$out/build/Build/Products/Release/revbud.app" "$app"
 /usr/libexec/PlistBuddy -c "Merge Release/updates.plist" "$app/Contents/Info.plist"
 
 # The Xcode build is signed to run locally. Replace that with the real signature, Sparkle's
-# parts first. Its two services are only for sandboxed apps. The app needs no entitlements.
+# parts first. Its two services are only for sandboxed apps. The app has one
+# entitlement, to ask a terminal which session it shows.
 sparkle="$app/Contents/Frameworks/Sparkle.framework"
 rm -rf "$sparkle/XPCServices" "$sparkle/Versions/B/XPCServices"
-for part in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle" "$app"; do
+for part in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"; do
     codesign --force --options runtime --timestamp --sign "$DEVELOPER_ID" "$part"
 done
+codesign --force --options runtime --timestamp --entitlements Config/Mac.entitlements --sign "$DEVELOPER_ID" "$app"
 codesign --verify --strict --deep "$app"
 info=$(codesign -d --verbose=2 --entitlements - "$app" 2>&1)
 grep -q 'flags=.*runtime' <<<"$info" || { echo "The hardened runtime is off" >&2; exit 1; }
 grep -q 'Authority=Developer ID Application' <<<"$info" || { echo "Not signed with a Developer ID" >&2; exit 1; }
-! grep -q 'com.apple.security' <<<"$info" || { echo "Unexpected entitlements" >&2; exit 1; }
+[[ $(grep -o 'com\.apple\.security[a-z.-]*' <<<"$info") == com.apple.security.automation.apple-events ]] || { echo "Unexpected entitlements" >&2; exit 1; }
 [[ $(lipo -archs "$app/Contents/MacOS/revbud") == arm64 ]] || { echo "Expected an arm64 app" >&2; exit 1; }
 
 notary() {

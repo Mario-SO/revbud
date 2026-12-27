@@ -15,6 +15,6 @@ export const chapters = [
   },
   {
     id: 'posting', title: 'Or post it to GitHub', clip: clips.posting,
-    text: 'Your comments go under the lines they are about, with a verdict. Nothing is sent before you press the button, and you can turn posting off so that revbud only reads.',
+    text: 'One click puts your comments under the lines they are about, and you read on. Approve or ask for changes when you are done. Nothing is sent before you press the button, and you can turn posting off so that revbud only reads.',
   },
 ];

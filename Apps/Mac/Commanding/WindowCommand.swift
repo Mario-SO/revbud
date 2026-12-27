@@ -4,13 +4,14 @@ import SwiftUI
 /// What the menus can do besides a `ReadingCommand`. Those have keys of their own; these are
 /// about the review as a whole, or the window.
 enum WindowCommand: CaseIterable {
-    case copyPrompt, postReview, lookAgain, openOnGitHub, openPullRequest
+    case copyPrompt, postComments, finishReview, lookAgain, openOnGitHub, openPullRequest
     case goToFile, showCommands, toggleSidebar, biggerCode, smallerCode, standardCode, openSettings
 
     var title: String {
         switch self {
         case .copyPrompt: "Copy prompt"
-        case .postReview: "Post to GitHub"
+        case .postComments: "Post comments to GitHub"
+        case .finishReview: "Approve or request changes"
         case .lookAgain: "Check for new commits"
         case .openOnGitHub: "Open on GitHub"
         case .openPullRequest: "Open another pull request"
@@ -26,15 +27,17 @@ enum WindowCommand: CaseIterable {
 
     var isAboutReview: Bool {
         switch self {
-        case .copyPrompt, .postReview, .lookAgain, .openOnGitHub, .openPullRequest: true
+        case .copyPrompt, .postComments, .finishReview, .lookAgain, .openOnGitHub, .openPullRequest: true
         default: false
         }
     }
 
-    var shortcut: KeyboardShortcut {
+    /// Nil for what only the menus and the palette have.
+    var shortcut: KeyboardShortcut? {
         switch self {
         case .copyPrompt: KeyboardShortcut("c", modifiers: [.command, .shift])
-        case .postReview: KeyboardShortcut("p", modifiers: [.command, .option])
+        case .postComments: KeyboardShortcut("p", modifiers: [.command, .option])
+        case .finishReview: nil
         case .lookAgain: KeyboardShortcut("r")
         case .openOnGitHub: KeyboardShortcut("g", modifiers: [.command, .option])
         case .openPullRequest: KeyboardShortcut("o")
@@ -47,6 +50,9 @@ enum WindowCommand: CaseIterable {
         case .openSettings: KeyboardShortcut(",")
         }
     }
+
+    /// The shortcut the way menus write it.
+    var keys: String { shortcut?.text ?? "" }
 }
 
 extension ReadingCommand {
@@ -69,6 +75,10 @@ extension ReadingCommand {
         case .focus(.down): KeyboardShortcut(.downArrow, modifiers: [.command, .option])
         case .zoomPane: KeyboardShortcut(.return, modifiers: [.command, .shift])
         case .makePanesEqual: KeyboardShortcut("=", modifiers: [.command, .control])
+        case .turnTab(1): KeyboardShortcut("]", modifiers: [.command, .shift])
+        case .turnTab(-1): KeyboardShortcut("[", modifiers: [.command, .shift])
+        // Whichever of the two there is to close: `ReviewCommands` decides.
+        case .closeTab: KeyboardShortcut("w")
         case .closePane: KeyboardShortcut("w")
         case .closeOtherPanes: KeyboardShortcut("w", modifiers: [.command, .option])
         default: nil

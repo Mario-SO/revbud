@@ -17,7 +17,7 @@ extension Shortcut {
     }
 
     init(_ command: WindowCommand) {
-        self.init(title: command.title, menuKeys: command.shortcut.text)
+        self.init(title: command.title, menuKeys: command.shortcut?.text)
     }
 }
 
@@ -41,6 +41,6 @@ extension ShortcutGroup {
     }()
 
     private init(_ title: String, of isIncluded: (WindowCommand) -> Bool) {
-        self.init(title: title, shortcuts: WindowCommand.allCases.filter(isIncluded).map { Shortcut($0) })
+        self.init(title: title, shortcuts: WindowCommand.allCases.filter { isIncluded($0) && $0.shortcut != nil }.map { Shortcut($0) })
     }
 }

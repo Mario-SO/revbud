@@ -45,6 +45,11 @@ public enum ReadingCommand: Hashable, Sendable {
     case movePane(PaneLayout.Edge)
     case closePane
     case closeOtherPanes
+    /// To a tab further on, or back when negative.
+    case turnTab(Int)
+    /// To a tab by its number, counting from one.
+    case goToTab(Int)
+    case closeTab
     /// Between one file and every file in this pane.
     case toggleWholeDiff
 
@@ -61,6 +66,9 @@ extension ReadingCommand {
         case (.move(.changes(let step)), let count?): .move(.changes(step * count))
         case (.move(.files(let step)), let count?): .move(.files(step * count))
         case (.movePages(let step), let count?): .movePages(step * count)
+        // As in Vim, a number before `gt` is the tab to go to, and before `gT` how many to go back.
+        case (.turnTab(1), let number?): .goToTab(number)
+        case (.turnTab(let step), let count?): .turnTab(step * count)
         case (.move(.toTop), let line?), (.move(.toBottom), let line?): .move(.toLine(line))
         default: self
         }

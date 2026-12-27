@@ -38,7 +38,8 @@ struct FileSection: View {
 
     @ViewBuilder
     private var content: some View {
-        let marks = LineMarks(in: file, of: review, markup: markup, notesFollowLines: true)
+        let hidden = session.commentsOnGitHub
+        let marks = LineMarks(in: file, of: review, markup: markup, notesFollowLines: true, leavingOut: hidden)
         let gutter = Gutter(for: file, style: codeStyle, isNarrow: isPaneNarrow)
         let draft = session.writingPane == pane.id ? markup.draft : nil
         let discussions = showsDiscussions ? desk.conversation?.discussions(in: file).filter(\.isInDiff) ?? [] : []
@@ -46,7 +47,7 @@ struct FileSection: View {
         // Named by their place here and not by `id` on each: to find one of those, the stack would
         // have to make every row before it.
         ForEach(file.rows(
-            comments: review.comments(in: file), draft: draft, discussions: discussions, isSplit: codeStyle.isSplit
+            comments: review.comments(in: file).filter { !hidden.contains($0.id) }, draft: draft, discussions: discussions, isSplit: codeStyle.isSplit
         ), id: \.[in: file.path]) { row in
             view(for: row, marks: marks)
                 .environment(\.gutter, gutter)
@@ -79,8 +80,11 @@ struct FileSection: View {
             Composer(draft: draft)
                 .row(row.id, of: file.path, in: lines)
         case .discussion(let discussion):
-            DiscussionNote(discussion: discussion)
-                .row(row.id, of: file.path, in: lines)
+            DiscussionNote(
+                discussion: discussion,
+                outcome: review.comment(startingWith: discussion).flatMap { desk.secondPass?.outcomes[$0.id]?.label }
+            )
+            .row(row.id, of: file.path, in: lines)
         }
     }
 
