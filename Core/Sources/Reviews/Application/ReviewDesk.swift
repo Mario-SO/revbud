@@ -31,6 +31,11 @@ public final class ReviewDesk {
     /// Comments taken out of the open review, the latest last, while they can be put back.
     public private(set) var removedComments: [Comment] = []
 
+    /// What went wrong the last time each review was posted, until it has been read.
+    private var postingProblems: [Review.ID: PostingProblem] = [:]
+    /// The reviews on their way to GitHub.
+    private var posting: [Review.ID: Task<Result<URL, PostingProblem>, Never>] = [:]
+
     /// Set when the last change could not be written to disk.
     public private(set) var hasUnsavedChanges = false
 
@@ -208,6 +213,11 @@ extension ReviewDesk {
 
         switch result {
         case .success(let conversation):
+            // Together, so that a comment never shows twice or not at all in between.
+            if var known = review {
+                known.recognize(in: conversation)
+                if known != review { change { $0 = known } }
+            }
             self.conversation = conversation
             conversationProblem = nil
         case .failure(let problem):
@@ -226,13 +236,48 @@ extension ReviewDesk {
 extension ReviewDesk {
     public var canPost: Bool { poster != nil }
 
+    /// Whether the open review is on its way to GitHub.
+    public var isPosting: Bool { review.map { posting[$0.id] != nil } ?? false }
+
+    public var postingProblem: PostingProblem? { review.flatMap { postingProblems[$0.id] } }
+
     /// Posts the review to GitHub, where everyone who can see the pull request reads it. Only
     /// ever call it when the person has just said so. Returns where it can be read.
+    ///
+    /// Asked again while the review is on its way, it waits for that one and posts nothing.
     public func post(_ review: ReviewToPost) async throws(PostingProblem) -> URL {
         guard let poster else { throw .notSignedIn }
-        let page = try await poster.post(review)
-        if self.review?.id == review.link { change { $0.markAsPosted(review.comments) } }
-        return page
+        if let underway = posting[review.link] { return try await underway.value.get() }
+
+        postingProblems[review.link] = nil
+        let sending = Task { () -> Result<URL, PostingProblem> in
+            defer { posting[review.link] = nil }
+            do throws(PostingProblem) {
+                let posted = try await poster.post(review)
+                keep(posted, of: review)
+                return .success(posted.page)
+            } catch {
+                postingProblems[review.link] = error
+                return .failure(error)
+            }
+        }
+        posting[review.link] = sending
+        return try await sending.value.get()
+    }
+
+    /// Forgets what went wrong, once it has been read. A review that may be on GitHub stays in
+    /// doubt until it is posted again.
+    public func dismissPostingProblem() {
+        guard let review, postingProblems[review.id] != .unanswered else { return }
+        postingProblems[review.id] = nil
+    }
+
+    /// The person may have gone on to another review while GitHub was answering.
+    private func keep(_ posted: PostedReview, of review: ReviewToPost) {
+        if self.review?.id == review.link { return change { $0.markAsPosted(review.comments, with: posted.id) } }
+        guard let index = recentReviews.firstIndex(where: { $0.id == review.link }) else { return }
+        recentReviews[index].markAsPosted(review.comments, with: posted.id)
+        save(recentReviews[index])
     }
 }
 
@@ -289,8 +334,10 @@ extension ReviewDesk {
         }
     }
 
-    /// Waits until every change so far has been written.
+    /// Waits until every change so far has been written, and first for what is on its way to
+    /// GitHub: forgetting that it was posted would post it twice.
     public func finishSaving() async {
+        for sending in posting.values { _ = await sending.value }
         await lastSave?.value
     }
 }

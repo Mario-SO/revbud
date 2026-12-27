@@ -2,8 +2,8 @@ import Foundation
 
 /// Puts a review where the author of the pull request sees it.
 public protocol ReviewPoster: Sendable {
-    /// All of it or nothing. Returns where it can be read.
-    func post(_ review: ReviewToPost) async throws(PostingProblem) -> URL
+    /// All of it or nothing.
+    func post(_ review: ReviewToPost) async throws(PostingProblem) -> PostedReview
 }
 
 public enum PostingProblem: Error, Hashable, Sendable {

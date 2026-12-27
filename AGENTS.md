@@ -23,7 +23,7 @@ Don't share a screen between apps, even when two look alike. Share the rule unde
 - Whatever a key, a menu or the palette does goes through `ReadingSession.perform`. A new key goes in `KeyBinding.all` and a new menu shortcut in `WindowCommand.swift`, and every list of shortcuts follows.
 - Nothing started from the keyboard is animated, but for the pages of the welcome tour, which people see once, and the sidebar, which moves the same 250 ms spring however it is shown or hidden. Pointer feedback takes less than 200 ms and respects Reduce Motion.
 - `pen` is only for the reviewer's marks and the main action. That action uses `.buttonStyle(.mainAction)`, once per screen. Every other control is neutral.
-- Nothing is written to GitHub but by the button in `PostingPanel`, and only while the setting for it is on. Never post to a real pull request to test it.
+- Nothing is written to GitHub but by `ReadingSession.post`, and only when the person has just clicked or pressed the key for it (`PostButton`, ⌥⌘P or the button in `PostingPanel`) while the setting for it is on. It never tries again by itself. Never post to a real pull request to test it.
 - Colours come from the palette by role, `.palette(\.raised)`. Never a literal colour in a view.
 - Labels in windows are in sentence case. Mac menus are in Title Case.
 

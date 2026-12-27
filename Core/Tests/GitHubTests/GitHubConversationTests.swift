@@ -23,11 +23,11 @@ extension GitHubTests {
                 case "/repos/acme/relay/pulls/7/comments":
                     .json(#"""
                     [{"id":10,"user":{"login":"lint[bot]","type":"Bot"},"body":"Unused","created_at":"2026-12-01T10:00:00Z",
-                      "path":"a.rs","line":4,"side":"RIGHT","subject_type":"line","commit_id":"head"},
+                      "path":"a.rs","line":4,"original_line":3,"side":"RIGHT","subject_type":"line","commit_id":"head","pull_request_review_id":2},
                      {"id":11,"user":{"login":"ines"},"body":"Gone","created_at":"2026-12-01T11:00:00Z",
                       "path":"a.rs","line":4,"side":"RIGHT","in_reply_to_id":10,"commit_id":"head"},
                      {"id":12,"user":{"login":"bo"},"body":"Old","created_at":"2026-12-01T12:00:00Z",
-                      "path":"b.rs","line":null,"side":"LEFT","subject_type":"line","commit_id":"head"},
+                      "path":"b.rs","line":null,"original_line":9,"side":"LEFT","subject_type":"line","commit_id":"head"},
                      {"id":13,"user":{"login":"bo"},"body":"Split","created_at":"2026-12-01T12:00:00Z",
                       "path":"b.rs","line":null,"subject_type":"file","commit_id":"head"}]
                     """#)
@@ -46,6 +46,11 @@ extension GitHubTests {
             #expect(conversation.messages.map(\.author) == ["ann", "bo"])
             #expect(conversation.messages.first?.verdict == .approve)
             #expect(conversation.discussions.map(\.position) == [.new(4), nil, nil])
+            #expect(conversation.discussions.map(\.firstPosition) == [.new(3), .old(9), nil])
+            #expect(conversation.discussions[0].messages[0].review == 2)
+            #expect(conversation.messages[0].review == 2)
+            #expect(conversation.messages[1].review == nil)
+            #expect(conversation.reader == nil)
             #expect(conversation.discussions.map(\.isOutdated) == [false, true, false])
             #expect(conversation.discussions[0].messages.map(\.text) == ["Unused", "Gone"])
             #expect(conversation.discussions[0].messages[0].isBot)

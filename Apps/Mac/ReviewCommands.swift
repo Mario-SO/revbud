@@ -103,7 +103,15 @@ struct ReviewCommands: Commands {
     private var review: some View {
         button("Copy Prompt", .copyPrompt)
             .disabled(desk.review?.comments.isEmpty ?? true)
-        if postsReviews { button("Post to GitHub…", .postReview) }
+        if postsReviews {
+            if desk.review?.unpostedComments.isEmpty == false {
+                button("Post Comments to GitHub", .postComments).disabled(session?.isPosting == true)
+                button("Approve or Request Changes…", .finishReview).disabled(session?.isPosting == true)
+            } else {
+                // The key does what the button in the bar does, and that opens the panel now.
+                button("Approve or Request Changes…", .postComments).disabled(session?.isPosting == true)
+            }
+        }
         Divider()
         button("Comment on File…", .commentOnFile)
         button("Comment on Pull Request…", .commentOnPullRequest)

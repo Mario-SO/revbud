@@ -41,7 +41,10 @@ struct AvailableCommands: DynamicProperty {
 
     private func window(_ isIncluded: (WindowCommand) -> Bool, under group: String) -> [PaletteCommand] {
         WindowCommand.allCases.filter { isIncluded($0) && isAvailable($0) }.map { command in
-            PaletteCommand(shortcut: Shortcut(command), group: group) { run(command) }
+            var shortcut = Shortcut(command)
+            // With no comment to post, the key for that opens the same panel.
+            if command == .finishReview, !hasCommentsToPost { shortcut.menuKeys = WindowCommand.postComments.keys }
+            return PaletteCommand(shortcut: shortcut, group: group) { run(command) }
         }
     }
 
@@ -68,7 +71,8 @@ struct AvailableCommands: DynamicProperty {
     private func isAvailable(_ command: WindowCommand) -> Bool {
         switch command {
         case .copyPrompt: session.desk.review?.comments.isEmpty == false
-        case .postReview: postsReviews
+        case .postComments: postsReviews && hasCommentsToPost && !session.isPosting
+        case .finishReview: postsReviews && !session.isPosting
         case .lookAgain: session.desk.activity == .idle
         case .biggerCode: codeSize < CodeStyle.sizes.upperBound
         case .smallerCode: codeSize > CodeStyle.sizes.lowerBound
@@ -77,6 +81,8 @@ struct AvailableCommands: DynamicProperty {
         case .openOnGitHub, .openPullRequest, .goToFile, .toggleSidebar, .openSettings: true
         }
     }
+
+    private var hasCommentsToPost: Bool { session.desk.review?.unpostedComments.isEmpty == false }
 
     private func run(_ command: WindowCommand) {
         if command == .openSettings { openSettings() } else { session.perform(command) }
@@ -89,7 +95,7 @@ private extension ReadingSession {
         switch command {
         case .move(.changes), .move(.files): true
         case .move, .movePages, .markLines, .centre, .cancel, .undo: false
-        case .editComment, .deleteComment, .moveToComment: desk.review?.comments.isEmpty == false
+        case .editComment, .deleteComment, .moveToComment: !ownComments.isEmpty
         case .moveToDiscussion: desk.conversation?.discussions.contains(where: \.isInDiff) == true
         case .showMore: reader.focusedPane.cursor?.position != nil
         case .openInEditor: reader.currentFile.map { $0.change != .removed } == true

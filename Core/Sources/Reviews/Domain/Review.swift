@@ -14,6 +14,10 @@ public struct Review: Hashable, Codable, Sendable, Identifiable {
     public private(set) var viewed: Set<String>
     /// The comments that are on GitHub already.
     public private(set) var posted: Set<Comment.ID>
+    /// GitHub's numbers of the reviews they went with.
+    private var postedWith: [Comment.ID: Int]
+    /// The same comments on GitHub, once they were seen there.
+    private(set) var copies: [Comment.ID: Message.ID]
 
     public init(of pullRequest: PullRequest, openedAt: Date = .now) {
         self.pullRequest = pullRequest
@@ -21,6 +25,8 @@ public struct Review: Hashable, Codable, Sendable, Identifiable {
         self.openedAt = openedAt
         self.viewed = []
         self.posted = []
+        self.postedWith = [:]
+        self.copies = [:]
     }
 
     /// Reviews saved before files could be marked as viewed, or comments posted, have no such lists.
@@ -31,6 +37,8 @@ public struct Review: Hashable, Codable, Sendable, Identifiable {
         openedAt = try values.decode(Date.self, forKey: .openedAt)
         viewed = try values.decodeIfPresent(Set<String>.self, forKey: .viewed) ?? []
         posted = try values.decodeIfPresent(Set<Comment.ID>.self, forKey: .posted) ?? []
+        postedWith = try values.decodeIfPresent([Comment.ID: Int].self, forKey: .postedWith) ?? [:]
+        copies = try values.decodeIfPresent([Comment.ID: Message.ID].self, forKey: .copies) ?? [:]
     }
 
     public var id: PullRequestLink { pullRequest.link }
@@ -70,7 +78,28 @@ extension Review {
         sortComments()
     }
 
-    public mutating func markAsPosted(_ comments: [Comment]) { posted.formUnion(comments.map(\.id)) }
+    /// - Parameter review: GitHub's number of the review they went with.
+    public mutating func markAsPosted(_ comments: [Comment], with review: Int? = nil) {
+        posted.formUnion(comments.map(\.id))
+        for comment in comments { postedWith[comment.id] = review }
+    }
+
+    /// Finds the posted comments in what GitHub has, and remembers which is which. So they are
+    /// known again when someone changes their words there, or their lines move.
+    public mutating func recognize(in conversation: Conversation) {
+        let new = comments.filter { posted.contains($0.id) && copies[$0.id] == nil }
+        guard !new.isEmpty else { return }
+        let found = PostedCopy.all(in: conversation)
+
+        for clue in PostedCopy.Clue.allCases {
+            for comment in new where copies[comment.id] == nil {
+                copies[comment.id] = found.first { copy in
+                    (!copy.isForOne || !copies.values.contains(copy.id))
+                        && copy.fits(comment, by: clue, review: postedWith[comment.id], reader: conversation.reader)
+                }?.id
+            }
+        }
+    }
 
     /// Takes what doesn't depend on the commits, such as the title, which may have been edited since.
     public mutating func refresh(from latest: PullRequest) {
@@ -133,10 +162,37 @@ extension Review {
     public var commentsOnTheWhole: [Comment] { comments.filter { $0.subject == .pullRequest } }
 
     /// The comment written under a line, or else the last one that is about it.
-    public func comment(on position: LinePosition, in path: String) -> Comment? {
-        let comments = comments.filter { $0.subject.path == path }
+    ///
+    /// - Parameter hidden: Those that aren't shown.
+    public func comment(on position: LinePosition, in path: String, leavingOut hidden: Set<Comment.ID> = []) -> Comment? {
+        let comments = comments.filter { $0.subject.path == path && !hidden.contains($0.id) }
         return comments.first { $0.passage?.lastPosition == position }
             ?? comments.last { $0.passage?.contains(position) == true }
+    }
+
+    /// The posted comments that GitHub's copy shows in the same place, so that nobody has to read
+    /// them twice. The others only show if revbud shows its own.
+    ///
+    /// - Parameter underLines: Whether what was said on GitHub is shown in the diff.
+    public func comments(shownIn conversation: Conversation, underLines: Bool = true) -> Set<Comment.ID> {
+        guard !copies.isEmpty else { return [] }
+        let discussions = Dictionary(conversation.discussions.map { ($0.id, $0) }) { first, _ in first }
+
+        return Set(comments.filter { comment in
+            guard let copy = copies[comment.id] else { return false }
+            return switch comment.subject {
+            case .lines(let passage):
+                discussions[copy].map { underLines && !$0.isOutdated && $0.path == passage.path && $0.position == passage.lastPosition } ?? false
+            case .pullRequest: conversation.messages.contains { $0.id == copy }
+            // It went in the review's text, which isn't in the diff.
+            case .file: false
+            }
+        }.map(\.id))
+    }
+
+    /// The comment that a discussion on GitHub started with, if it is from this review.
+    public func comment(startingWith discussion: Discussion) -> Comment? {
+        comments.first { copies[$0.id] == discussion.id }
     }
 
     public func hasViewed(_ file: ChangedFile) -> Bool { viewed.contains(file.path) }

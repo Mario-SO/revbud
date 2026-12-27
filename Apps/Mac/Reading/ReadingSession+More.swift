@@ -2,6 +2,7 @@ import DesignSystem
 import Foundation
 import PullRequests
 import Reading
+import Reviews
 
 /// More than the changes: the lines around them, and what was said on GitHub.
 extension ReadingSession {
@@ -53,6 +54,20 @@ extension ReadingSession {
 // MARK: - What was said on GitHub
 
 extension ReadingSession {
+    /// The comments that GitHub's copy is shown for, which revbud then leaves out. Not the one
+    /// being rewritten: its words must stay where they are.
+    var commentsOnGitHub: Set<Comment.ID> {
+        guard let review = desk.review, let conversation = desk.conversation else { return [] }
+        let shown = review.comments(shownIn: conversation, underLines: showsDiscussions)
+        return shown.subtracting([markup.draft?.comment].compactMap(\.self))
+    }
+
+    /// The comments that show as revbud's own.
+    var ownComments: [Comment] {
+        let hidden = commentsOnGitHub
+        return desk.review?.comments.filter { !hidden.contains($0.id) } ?? []
+    }
+
     func toggleConversation() {
         if UserDefaults.standard.bool(forKey: ReadingPreference.isConversationShown) { hideConversation() } else { showConversation() }
     }

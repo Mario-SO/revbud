@@ -23,7 +23,8 @@ extension GitHubPullRequestSource {
         return Conversation(
             messages: messages.sorted { $0.date < $1.date },
             discussions: discussions(of: try await notes.get(), at: pullRequest.head.revision, resolved: await resolved),
-            checks: await checks
+            checks: await checks,
+            reader: await api.account?.current()?.name
         )
     }
 
@@ -46,7 +47,8 @@ extension GitHubPullRequestSource {
             let isAboutFile = first.subjectType == "file"
             return Discussion(
                 path: first.path ?? "",
-                position: first.line.map { first.side == "LEFT" ? .old($0) : .new($0) },
+                position: first.line.map(first.position),
+                firstPosition: first.originalLine.map(first.position),
                 isOutdated: isAboutFile ? false : first.line == nil || first.commitId != head.sha,
                 isResolved: resolved.contains(first.id),
                 messages: ([first] + (replies[first.id] ?? [])).map { $0.message() }
@@ -124,10 +126,14 @@ struct MessageResponse: Decodable, Sendable {
 
     let path: String?
     let line: Int?
+    let originalLine: Int?
     let side: String?
     let subjectType: String?
     let commitId: String?
     let inReplyToId: Int?
+    let pullRequestReviewId: Int?
+
+    func position(_ line: Int) -> LinePosition { side == "LEFT" ? .old(line) : .new(line) }
 
     func message(verdict: Verdict? = nil) -> Message {
         Message(
@@ -137,7 +143,8 @@ struct MessageResponse: Decodable, Sendable {
             text: body ?? "",
             date: createdAt ?? submittedAt ?? .distantPast,
             url: htmlUrl,
-            verdict: verdict
+            verdict: verdict,
+            review: verdict == nil ? pullRequestReviewId : id
         )
     }
 

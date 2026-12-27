@@ -3,7 +3,7 @@ import Reading
 import Reviews
 import SwiftUI
 
-/// The one piece of glass over the code: every comment by number, and the way out.
+/// The one piece of glass over the code: every comment by number, and the ways out.
 struct ReviewBar: View {
     let review: Review
 
@@ -12,48 +12,65 @@ struct ReviewBar: View {
     @Environment(Markup.self) private var markup
     @Environment(ReadingSession.self) private var session
     @AppStorage(PostingPreference.isOnKey) private var postsReviews = PostingPreference.startsOn
+    @State private var reveal = PostButton.Reveal()
 
     var body: some View {
         // Writing a comment has a main action of its own.
-        if markup.draft != nil {
-            EmptyView()
-        } else if !review.comments.isEmpty {
-            bar {
-                CommentStrip(review: review)
-                // The way out is never what gives way.
-                HStack(spacing: 6) {
-                    postButton
-                    CopyPromptButton(review: review)
+        if markup.draft == nil, !review.comments.isEmpty || reader.files.contains(where: { !$0.hunks.isEmpty }) {
+            GrowingLeftwards(growth: canPost ? reveal.growth : 0) {
+                HStack(spacing: 10) {
+                    // Also without a comment, because a review may only approve.
+                    if canPost { PostButton(review: review, reveal: $reveal) }
+                    comments
+                    // The way out is never what gives way.
+                    if !review.comments.isEmpty { CopyPromptButton(review: review).fixedSize() }
                 }
-                .fixedSize()
-            }
-        } else if reader.files.contains(where: { !$0.hunks.isEmpty }) {
-            bar {
-                Text(markup.selection == nil ? "Press c to comment on a line, or hold ⇧ and move to mark several" : "Press c to comment")
-                    .foregroundStyle(.palette(\.text))
-                    .padding(.trailing, 7)
-                postButton
+                .padding(.leading, canPost ? 7 : 14)
+                .padding(.trailing, review.comments.isEmpty ? 14 : 7)
+                .frame(height: 44)
+                .glassEffect(.regular, in: .capsule)
             }
         }
     }
 
-    /// Also without a comment, because a review may only approve.
+    private var canPost: Bool { postsReviews && desk.canPost }
+
     @ViewBuilder
-    private var postButton: some View {
-        if postsReviews, desk.canPost {
-            Button("Post…") { session.perform(.postReview) }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .help("Post to GitHub (⌥⌘P)")
+    private var comments: some View {
+        if review.comments.isEmpty {
+            hint(markup.selection == nil ? "Press c to comment on a line, or hold ⇧ and move to mark several" : "Press c to comment")
+        } else if session.ownComments.isEmpty {
+            // GitHub's copies have no numbers, and `]t` goes through them.
+            hint("^[\(review.comments.count) comment](inflect: true) on GitHub")
+        } else {
+            CommentStrip(review: review)
         }
     }
 
-    private func bar(@ViewBuilder content: () -> some View) -> some View {
-        HStack(spacing: 10, content: content)
-            .padding(.leading, 14)
-            .padding(.trailing, 7)
-            .frame(height: 44)
-            .glassEffect(.regular, in: .capsule)
+    private func hint(_ words: LocalizedStringKey) -> some View {
+        Text(words).foregroundStyle(.palette(\.text)).lineLimit(1)
+    }
+}
+
+/// Centres a bar as if it hadn't grown, and lets it grow to the left from there, so that nothing
+/// in it moves. Where there is no room on the left, it moves as far as it has to.
+private struct GrowingLeftwards: Layout {
+    var growth: CGFloat
+
+    var animatableData: CGFloat {
+        get { growth }
+        set { growth = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+        return CGSize(width: max(size.width, proposal.replacingUnspecifiedDimensions(by: size).width), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let bar = subviews.first else { return }
+        let width = bar.sizeThatFits(ProposedViewSize(bounds.size)).width
+        let left = bounds.midX - (width - growth) / 2 - growth
+        bar.place(at: CGPoint(x: max(bounds.minX, left), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
     }
 }

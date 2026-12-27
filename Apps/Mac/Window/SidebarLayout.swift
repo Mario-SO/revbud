@@ -102,7 +102,7 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
         }
     }
 
-    private var keys: String { WindowCommand.toggleSidebar.shortcut.text }
+    private var keys: String { WindowCommand.toggleSidebar.keys }
 
     /// A spring, because it turns around from where it is, at the speed it has. Without a bounce, and
     /// 96% there after 200 ms, so whoever pressed the key is not kept waiting.

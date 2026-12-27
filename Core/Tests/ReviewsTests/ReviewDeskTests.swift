@@ -127,19 +127,49 @@ struct ReviewDeskTests {
 @MainActor
 struct PostingFromTheDeskTests {
     private struct Poster: ReviewPoster {
-        let answer: Result<URL, PostingProblem>
-        func post(_: ReviewToPost) async throws(PostingProblem) -> URL { try answer.get() }
+        let answer: Result<PostedReview, PostingProblem>
+        var gate: Gate?
+        func post(_ review: ReviewToPost) async throws(PostingProblem) -> PostedReview {
+            await gate?.pass()
+            return try answer.get()
+        }
     }
 
-    private func desk(answering answer: Result<URL, PostingProblem>) async -> ReviewDesk {
-        let desk = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: LibraryInMemory(), poster: Poster(answer: answer))
+    /// Holds back GitHub's answer, and counts how often it was asked.
+    private actor Gate {
+        private(set) var asked = 0
+        private var isOpen = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        func pass() async {
+            asked += 1
+            if !isOpen { await withCheckedContinuation { waiting.append($0) } }
+        }
+
+        func open() {
+            isOpen = true
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+    }
+
+    private static let posted = PostedReview(id: 7, page: PullRequest.fixture().link.url)
+
+    private func desk(
+        answering answer: Result<PostedReview, PostingProblem>, gate: Gate? = nil,
+        library: LibraryInMemory = LibraryInMemory(), conversation: Conversation? = nil
+    ) async -> ReviewDesk {
+        let desk = ReviewDesk(
+            source: SourceInMemory(.success(.fixture()), conversation: conversation), library: library,
+            poster: Poster(answer: answer, gate: gate)
+        )
         await desk.open(PullRequest.fixture().link)
         desk.comment(on: .file("src/retry.rs"), saying: "Split this")
         return desk
     }
 
     @Test func neverPostsTheSameCommentTwice() async throws {
-        let desk = await desk(answering: .success(PullRequest.fixture().link.url))
+        let desk = await desk(answering: .success(Self.posted))
         let review = try #require(desk.review)
 
         _ = try await desk.post(ReviewToPost(review, verdict: .comment, words: ""))
@@ -155,6 +185,73 @@ struct PostingFromTheDeskTests {
             _ = try await desk.post(ReviewToPost(review, verdict: .comment, words: ""))
         }
         #expect(desk.review?.unpostedComments.count == 1)
+        #expect(desk.postingProblem == .mayNotWrite)
+        desk.dismissPostingProblem()
+        #expect(desk.postingProblem == nil)
+    }
+
+    /// It may be on GitHub, so closing a panel must not make it look as if nothing happened.
+    @Test func staysInDoubtWithoutAnAnswer() async throws {
+        let desk = await desk(answering: .failure(.unanswered))
+        let review = try #require(desk.review)
+
+        _ = try? await desk.post(ReviewToPost(review, verdict: .comment, words: ""))
+        desk.dismissPostingProblem()
+        #expect(desk.postingProblem == .unanswered)
+        #expect(desk.review?.unpostedComments.count == 1)
+    }
+
+    @Test func postsOnceHoweverOftenItIsAsked() async throws {
+        let gate = Gate()
+        let desk = await desk(answering: .success(Self.posted), gate: gate)
+        let toPost = ReviewToPost(try #require(desk.review), verdict: .comment, words: "")
+
+        async let first = desk.post(toPost)
+        async let second = desk.post(toPost)
+        while await gate.asked == 0 { await Task.yield() }
+        #expect(desk.isPosting)
+        desk.comment(on: .pullRequest, saying: "Written meanwhile")
+        await gate.open()
+
+        _ = try await (first, second)
+        #expect(await gate.asked == 1)
+        #expect(!desk.isPosting)
+        #expect(desk.review?.unpostedComments.map(\.text) == ["Written meanwhile"])
+    }
+
+    @Test func remembersWhatWasPostedAfterTheReviewWasPutAway() async throws {
+        let gate = Gate(), library = LibraryInMemory()
+        let desk = await desk(answering: .success(Self.posted), gate: gate, library: library)
+        let toPost = ReviewToPost(try #require(desk.review), verdict: .comment, words: "")
+
+        async let page = desk.post(toPost)
+        while await gate.asked == 0 { await Task.yield() }
+        desk.close()
+        async let saved: Void = desk.finishSaving()
+        await gate.open()
+        _ = try await page
+        await saved
+
+        #expect(desk.review == nil)
+        #expect(await library.reviews().first?.unpostedComments.isEmpty == true)
+        await desk.open(toPost.link)
+        #expect(desk.review?.unpostedComments.isEmpty == true)
+    }
+
+    @Test func knowsItsCommentsInWhatGitHubHas() async throws {
+        let copy = Message(id: "review 7", author: "ann", text: "Describe it", date: .distantPast, verdict: .comment, review: 7)
+        let library = LibraryInMemory()
+        let desk = await desk(answering: .success(Self.posted), library: library, conversation: Conversation(messages: [copy]))
+        desk.comment(on: .pullRequest, saying: "Describe it")
+        _ = try await desk.post(ReviewToPost(try #require(desk.review), verdict: .comment, words: ""))
+        await desk.readConversation()
+        await desk.finishSaving()
+
+        let whole = try #require(desk.review?.commentsOnTheWhole.first)
+        for review in [try #require(desk.review), try #require(await library.reviews().first)] {
+            #expect(review.comments(shownIn: Conversation(messages: [copy])) == [whole.id])
+            #expect(review.comments.count == 2)
+        }
     }
 }
 
@@ -190,10 +287,12 @@ struct LookingCloserTests {
 private struct SourceInMemory: PullRequestSource {
     let answer: Result<PullRequest, PullRequestProblem>
     var texts: [String: String] = [:]
+    var conversation: Conversation?
 
-    init(_ answer: Result<PullRequest, PullRequestProblem>, texts: [String: String] = [:]) {
+    init(_ answer: Result<PullRequest, PullRequestProblem>, texts: [String: String] = [:], conversation: Conversation? = nil) {
         self.answer = answer
         self.texts = texts
+        self.conversation = conversation
     }
 
     func pullRequest(at link: PullRequestLink) async throws(PullRequestProblem) -> PullRequest {
@@ -204,7 +303,7 @@ private struct SourceInMemory: PullRequestSource {
 
     func conversation(on _: PullRequest) async throws(PullRequestProblem) -> Conversation {
         _ = try answer.get()
-        return Conversation(messages: [Message(id: "1", author: "ines", text: "Ready", date: .distantPast)])
+        return conversation ?? Conversation(messages: [Message(id: "1", author: "ines", text: "Ready", date: .distantPast)])
     }
 }
 
