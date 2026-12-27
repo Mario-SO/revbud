@@ -84,7 +84,7 @@ private struct TokenEntry: View {
     @Environment(Account.self) private var account
     @Environment(\.openURL) private var openURL
     @State private var token = ""
-    @AppStorage(PostingPreference.isOnKey) private var postsReviews = false
+    @AppStorage(PostingPreference.isOnKey) private var postsReviews = PostingPreference.startsOn
 
     var body: some View {
         HStack {

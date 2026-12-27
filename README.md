@@ -1,10 +1,10 @@
 # revbud
 
-Review a pull request, then hand every comment to your coding agent as one prompt.
+Review a pull request, then post your comments to GitHub, or hand them to your coding agent as one prompt.
 
 Paste a pull request link, read the diff, mark lines and say what should change. revbud numbers your comments and turns them into one prompt to paste into Claude Code, Codex or whatever you use. When new commits arrive, the second pass shows what happened to the code under each comment.
 
-Public pull requests need no account. For private ones, connect GitHub in the Mac app’s settings. revbud only reads, unless you turn on posting there, and then it posts a review only when you press the button for it.
+Public pull requests need no account. For private ones, connect GitHub in the Mac app’s settings. Nothing is posted to GitHub until you press the button for it, and you can turn posting off there so that revbud only reads.
 
 ## Three apps
 
@@ -26,7 +26,7 @@ On the Mac:
 - **Find** a file with ⌘P, any command with ⌘K and text in the diff with ⌘F.
 - **Pick up** the pull requests waiting for your review, listed where you open one.
 - **Open a line in your editor** with `gf`: Zed, Cursor, VS Code, a JetBrains one, Neovim in your terminal, or a command of your own.
-- **Post the review** to GitHub with a verdict, if you turn that on in settings. It takes a token that may write to pull requests.
+- **Post the review** to GitHub with ⌥⌘P: each comment under the lines it is about, and a verdict. It takes a token that may write to pull requests.
 - **Make it yours** with 20 themes, your own accent, and the font you code in.
 
 Press `?` to see every key. The first ones to know: `j` `k` move by line, `]c` `[c` by change, `]f` `[f` by file, `J` `K` mark lines, `c` comments on them, `m` marks a file as viewed, `⌃w` commands panes.

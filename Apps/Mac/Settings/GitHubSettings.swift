@@ -5,7 +5,7 @@ import SwiftUI
 struct GitHubSettings: View {
     @AppStorage(OpeningPreference.showsWaitingList) private var showsWaitingList = true
     @AppStorage(ReadingPreference.showsDiscussions) private var showsDiscussions = true
-    @AppStorage(PostingPreference.isOnKey) private var postsReviews = false
+    @AppStorage(PostingPreference.isOnKey) private var postsReviews = PostingPreference.startsOn
 
     var body: some View {
         Form {
@@ -32,7 +32,7 @@ struct GitHubSettings: View {
             Section {
                 Toggle(isOn: $postsReviews) {
                     Text("Post reviews to GitHub")
-                    quiet("Adds a way to post your comments with a verdict. It takes a token that may write to pull requests.")
+                    quiet("Puts your comments under the lines they are about, with a verdict. It takes a token that may write to pull requests.")
                 }
             } header: {
                 Text("Posting")

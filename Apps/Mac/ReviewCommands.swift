@@ -12,7 +12,7 @@ struct ReviewCommands: Commands {
     @AppStorage(CodeStylePreference.isSplit) private var isSplit = CodeStyle().isSplit
     @AppStorage(ReadingPreference.hidesWhitespaceKey) private var hidesWhitespace = false
     @AppStorage(ReadingPreference.isConversationShown) private var isConversationShown = false
-    @AppStorage(PostingPreference.isOnKey) private var postsReviews = false
+    @AppStorage(PostingPreference.isOnKey) private var postsReviews = PostingPreference.startsOn
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
