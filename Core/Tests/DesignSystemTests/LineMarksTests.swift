@@ -36,6 +36,15 @@ struct LineMarksTests {
         #expect(marks().compactMap(\.?.stage) == [.saved, .current, .saved])
     }
 
+    @Test mutating func drawsNothingForAHiddenComment() throws {
+        review.comment(on: review.passage("src/worker.rs", .new(11), .new(13)), saying: "Why here?")
+        let file = review.pullRequest.files[0]
+        let hidden = Set(review.comments.map(\.id))
+        let marks = LineMarks(in: file, of: review, markup: markup, notesFollowLines: true, leavingOut: hidden)
+
+        #expect(file.hunks.flatMap(\.lines).allSatisfy { marks[$0] == nil })
+    }
+
     /// The bracket beside the first file, one character for each line.
     private func bracket(notesFollowLines: Bool = false) -> String {
         marks(notesFollowLines: notesFollowLines)

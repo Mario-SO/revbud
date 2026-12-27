@@ -63,6 +63,7 @@ struct ReviewView: View {
         .onChange(of: review.pullRequest.head) { read(files) }
         .onChange(of: review.comments) { session.reader.keep(review.quotedLines) }
         .onChange(of: hidesWhitespace, initial: true) { session.reader.ignoresWhitespace = hidesWhitespace }
+        .onChange(of: showsDiscussions, initial: true) { session.showsDiscussions = showsDiscussions }
         .onChange(of: showsWholeFiles, initial: true) { session.reader.showsWholeFiles = showsWholeFiles }
         .task(id: needsConversation) {
             guard needsConversation else { return }

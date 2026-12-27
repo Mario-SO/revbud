@@ -83,7 +83,7 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
         }
     }
 
-    private var keys: String { WindowCommand.toggleSidebar.shortcut.text }
+    private var keys: String { WindowCommand.toggleSidebar.keys }
 
     private var motion: Animation? { reducesMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.18) }
 

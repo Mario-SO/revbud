@@ -37,13 +37,14 @@ struct FileSection: View {
 
     @ViewBuilder
     private var content: some View {
-        let marks = LineMarks(in: file, of: review, markup: markup, notesFollowLines: true)
+        let hidden = session.commentsOnGitHub
+        let marks = LineMarks(in: file, of: review, markup: markup, notesFollowLines: true, leavingOut: hidden)
         let gutter = Gutter(for: file, style: codeStyle, isNarrow: isPaneNarrow)
         let draft = session.writingPane == pane.id ? markup.draft : nil
         let discussions = showsDiscussions ? desk.conversation?.discussions(in: file).filter(\.isInDiff) ?? [] : []
 
         ForEach(file.rows(
-            comments: review.comments(in: file), draft: draft, discussions: discussions, isSplit: codeStyle.isSplit
+            comments: review.comments(in: file).filter { !hidden.contains($0.id) }, draft: draft, discussions: discussions, isSplit: codeStyle.isSplit
         )) { row in
             view(for: row, marks: marks)
                 .environment(\.gutter, gutter)
@@ -73,7 +74,10 @@ struct FileSection: View {
         case .draft(let draft):
             Composer(draft: draft)
         case .discussion(let discussion):
-            DiscussionNote(discussion: discussion)
+            DiscussionNote(
+                discussion: discussion,
+                outcome: review.comment(startingWith: discussion).flatMap { desk.secondPass?.outcomes[$0.id]?.label }
+            )
         }
     }
 

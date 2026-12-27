@@ -6,6 +6,8 @@ import SwiftUI
 /// the reviewer's own.
 struct DiscussionNote: View {
     let discussion: Discussion
+    /// What became of the code since, when it started with a comment from this review.
+    var outcome: String?
 
     @Environment(ReadingSession.self) private var session
     @Environment(\.gutter) private var gutter
@@ -17,6 +19,9 @@ struct DiscussionNote: View {
         VStack(alignment: .leading, spacing: 12) {
             if isOpen {
                 ForEach(discussion.messages) { MessageView(message: $0) }
+            }
+            if let outcome {
+                Text(outcome).font(.callout).foregroundStyle(.palette(\.secondaryText))
             }
             if discussion.isResolved || !isOpen {
                 FoldButton(title: isOpen ? "Resolved" : discussion.summary, isOpen: isOpen, action: toggle)

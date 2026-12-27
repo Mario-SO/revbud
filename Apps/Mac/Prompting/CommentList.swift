@@ -3,9 +3,10 @@ import PullRequests
 import Reviews
 import SwiftUI
 
-/// Every comment with how it starts and where it is, in reading order. Clicking one goes there.
+/// Every comment that shows in the diff with how it starts and where it is, in reading order. Clicking one goes there.
 struct CommentList: View {
-    let review: Review
+    /// With their places among all comments.
+    let comments: [(offset: Int, element: Comment)]
     let current: Comment.ID?
     let show: (Comment) -> Void
 
@@ -21,7 +22,7 @@ struct CommentList: View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(Array(review.comments.enumerated()), id: \.element.id) { index, comment in
+                    ForEach(comments, id: \.element.id) { index, comment in
                         row(comment, number: markup.number(counting: index + 1))
                     }
                 }
@@ -40,7 +41,7 @@ struct CommentList: View {
                 return .handled
             }
             .onAppear {
-                selected = current ?? review.comments.first?.id
+                selected = current ?? comments.first?.element.id
                 // The popover's window has to be there before it can take the keyboard.
                 Task {
                     isFocused = true
@@ -82,7 +83,7 @@ struct CommentList: View {
 
     private func act(on press: KeyPress) -> KeyPress.Result {
         switch press.key {
-        case .return: if let comment = review.comments.first(where: { $0.id == selected }) { show(comment) }
+        case .return: if let comment = comments.first(where: { $0.element.id == selected })?.element { show(comment) }
         case .escape: dismiss()
         default: return .ignored
         }
@@ -90,16 +91,16 @@ struct CommentList: View {
     }
 
     private func select(by step: Int) {
-        let comments = review.comments
+        let comments = comments.map(\.element)
         let index = comments.firstIndex { $0.id == selected } ?? 0
         if !comments.isEmpty { selected = comments[min(max(index + step, 0), comments.count - 1)].id }
     }
 
     /// The next comment takes its place, so several can go one after the other.
     private func delete(_ comment: Comment) {
-        if let index = review.comments.firstIndex(where: { $0.id == comment.id }) {
-            let left = review.comments.filter { $0.id != comment.id }
-            selected = left.isEmpty ? nil : left[min(index, left.count - 1)].id
+        if let index = comments.firstIndex(where: { $0.element.id == comment.id }) {
+            let left = comments.filter { $0.element.id != comment.id }
+            selected = left.isEmpty ? nil : left[min(index, left.count - 1)].element.id
         }
         desk.remove(comment.id)
     }

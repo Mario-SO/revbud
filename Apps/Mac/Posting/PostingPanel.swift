@@ -4,7 +4,8 @@ import PullRequests
 import Reviews
 import SwiftUI
 
-/// The last look before others read the review. Nothing leaves the Mac until its button is pressed.
+/// For a review that takes a choice: approving, asking for changes, or saying something about it
+/// all. It is also where to read why GitHub didn't take the comments.
 struct PostingPanel: View {
     let review: Review
 
@@ -12,8 +13,6 @@ struct PostingPanel: View {
     @Environment(ReadingSession.self) private var session
     @Environment(Account.self) private var account
     @Environment(\.openURL) private var openURL
-    @State private var isPosting = false
-    @State private var problem: PostingProblem?
     @State private var page: URL?
     @FocusState private var focus: Focus?
 
@@ -21,6 +20,8 @@ struct PostingPanel: View {
         /// The panel itself takes the keys when there is nothing to write in.
         case panel, words
     }
+
+    private var isPosting: Bool { session.isPosting }
 
     var body: some View {
         PanelOverDiff(width: 540, close: close) {
@@ -56,6 +57,7 @@ struct PostingPanel: View {
             if page == nil { post() } else { close() }
             return .handled
         }
+        .onDisappear(perform: letGo)
         .onAppear { Task { focus = account.connection == nil ? .panel : .words } }
         // The field lets go of the keyboard while it can't be used, and is gone afterwards.
         .onChange(of: isPosting) { Task { focus = isPosting || page != nil ? .panel : .words } }
@@ -105,7 +107,7 @@ struct PostingPanel: View {
 
             VStack(alignment: .leading, spacing: 7) { contents(of: toPost) }
 
-            if let problem { trouble(problem) }
+            if let problem = desk.postingProblem { trouble(problem) }
 
             HStack(spacing: 14) {
                 quiet("Posts as \(connection.name), for everyone who can see \(review.id.repositoryName).")
@@ -208,25 +210,24 @@ struct PostingPanel: View {
     private func verdict(of connection: Connection) -> Verdict { isOwn(connection) ? .comment : session.verdict }
 
     private func post() {
-        guard let connection = account.connection, !isPosting else { return }
+        guard let connection = account.connection else { return }
         let toPost = ReviewToPost(review, verdict: verdict(of: connection), words: session.words)
         guard toPost.saysSomething else { return }
 
-        isPosting = true
-        problem = nil
-        Task {
-            defer { isPosting = false }
-            do throws(PostingProblem) {
-                page = try await desk.post(toPost)
-                session.words = ""
-                session.verdict = .comment
-                if desk.conversation != nil { await desk.readConversation() }
-            } catch {
-                problem = error
-            }
+        session.post(toPost) { page in
+            guard let page else { return }
+            self.page = page
+            session.words = ""
+            session.verdict = .comment
         }
     }
 
     /// Stays until GitHub has answered: whether it was posted must not be missed.
     private func close() { if !isPosting { session.panel = nil } }
+
+    /// Words stay for the next time. A verdict without any was only looked at.
+    private func letGo() {
+        if !session.hasUnfinishedWords { session.verdict = .comment }
+        desk.dismissPostingProblem()
+    }
 }

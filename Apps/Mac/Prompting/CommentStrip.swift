@@ -3,7 +3,7 @@ import Reading
 import Reviews
 import SwiftUI
 
-/// The numbers of the comments in one line, which scrolls when there are many. Then there is also
+/// The numbers of the comments that show in the diff in one line, which scrolls when there are many. Then there is also
 /// a button that lists them all.
 struct CommentStrip: View {
     let review: Review
@@ -46,7 +46,7 @@ struct CommentStrip: View {
             if hidden.isAnything || isListOpen {
                 QuietButton("Show all comments", systemImage: "ellipsis") { isListOpen.toggle() }
                     .popover(isPresented: $isListOpen, arrowEdge: .top) {
-                        CommentList(review: review, current: current?.id, show: show)
+                        CommentList(comments: comments, current: current?.id, show: show)
                     }
             }
         }
@@ -54,7 +54,7 @@ struct CommentStrip: View {
 
     private func numbers(current: Comment.ID?) -> some View {
         HStack(spacing: 6) {
-            ForEach(Array(review.comments.enumerated()), id: \.element.id) { index, comment in
+            ForEach(comments, id: \.element.id) { index, comment in
                 Button { show(comment) } label: {
                     CommentNumber(markup.number(counting: index + 1), isCurrent: comment.id == current)
                 }
@@ -68,6 +68,12 @@ struct CommentStrip: View {
                 }
             }
         }
+    }
+
+    /// With their places among all comments, which are their numbers in the prompt.
+    private var comments: [(offset: Int, element: Comment)] {
+        let hidden = session.commentsOnGitHub
+        return review.comments.enumerated().filter { !hidden.contains($0.element.id) }
     }
 
     /// Scrolls until a number is clear of the fades and the one beyond it shows, or not at all.

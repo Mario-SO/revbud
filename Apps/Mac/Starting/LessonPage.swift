@@ -70,7 +70,7 @@ private extension LessonPage {
             LessonStep(.commenting, "Comment on what is marked", keys: ["c"]),
             LessonStep(.saving, "Write, then save it", keys: ["⌘↩"]),
         ]
-        default: [LessonStep(.copying, "Copy the prompt", keys: [WindowCommand.copyPrompt.shortcut.text])]
+        default: [LessonStep(.copying, "Copy the prompt", keys: [WindowCommand.copyPrompt.keys])]
         }
     }
 
@@ -79,7 +79,7 @@ private extension LessonPage {
         case .moving: "**]c** is two keys, one after the other: first **]**, then **c**. The arrow keys and scrolling work too."
         case .marking: "**Esc** lets go of them."
         case .commenting: "With nothing marked, **c** is about the line you are on. **e** changes a comment, and **⇧C** is about the whole file."
-        default: "To put your comments on GitHub instead, press **\(WindowCommand.postReview.shortcut.text)** in a review. You see all of it before it is posted."
+        default: "To put your comments on GitHub instead, press **\(WindowCommand.postComments.keys)** in a review. They are posted at once, under the lines they are about."
         }
     }
 }

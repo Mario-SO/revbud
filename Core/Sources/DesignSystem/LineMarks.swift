@@ -23,11 +23,14 @@ public struct LineMarks {
 
     /// - Parameter notesFollowLines: Whether this app writes comments under their lines, where
     ///   the bracket runs on into the comment's number.
+    /// - Parameter hidden: Comments that aren't shown.
     @MainActor
-    public init(in file: ChangedFile, of review: Review, markup: Markup, notesFollowLines: Bool) {
+    public init(
+        in file: ChangedFile, of review: Review, markup: Markup, notesFollowLines: Bool, leavingOut hidden: Set<Comment.ID> = []
+    ) {
         var marks: [LinePosition: LineMark] = [:]
 
-        for comment in review.comments(in: file) {
+        for comment in review.comments(in: file) where !hidden.contains(comment.id) {
             if let passage = comment.passage { marks.draw(passage, .saved, closes: !notesFollowLines) }
         }
         if let current = markup.passage(in: file) {

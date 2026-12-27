@@ -19,11 +19,11 @@ struct ReadyPage: View {
         ("Change by change", ["]c", "[c"]),
         ("Mark a file as viewed", ["m"]),
         ("File by file", ["]f", "[f"]),
-        ("Copy the prompt", [WindowCommand.copyPrompt.shortcut.text]),
+        ("Copy the prompt", [WindowCommand.copyPrompt.keys]),
         ("Mark lines", ["⇧J", "⇧K"]),
-        ("Post to GitHub", [WindowCommand.postReview.shortcut.text]),
+        ("Post comments to GitHub", [WindowCommand.postComments.keys]),
         ("Comment", ["c"]),
-        ("Open another pull request", [WindowCommand.openPullRequest.shortcut.text]),
+        ("Open another pull request", [WindowCommand.openPullRequest.keys]),
     ]
 
     var body: some View {
@@ -51,7 +51,7 @@ struct ReadyPage: View {
                 Text("Forgot one? Press")
                 KeyCaps("?")
                 Text("in a review for all of them, or")
-                KeyCaps(WindowCommand.showCommands.shortcut.text)
+                KeyCaps(WindowCommand.showCommands.keys)
                 Text("to find a command by name.")
             }
             .font(.system(size: 13))

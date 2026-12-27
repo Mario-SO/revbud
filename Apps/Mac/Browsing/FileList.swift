@@ -87,7 +87,7 @@ struct FileList: View {
     }
 
     private func numbers(in paths: Set<String>) -> [Int] {
-        review.comments.filter { $0.subject.path.map(paths.contains) == true }.map { session.markup.number(of: $0, in: review) }
+        session.ownComments.filter { $0.subject.path.map(paths.contains) == true }.map { session.markup.number(of: $0, in: review) }
     }
 }
 

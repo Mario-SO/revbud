@@ -32,13 +32,13 @@ struct GitHubSettings: View {
             Section {
                 Toggle(isOn: $postsReviews) {
                     Text("Post reviews to GitHub")
-                    quiet("Puts your comments under the lines they are about, with a verdict. It takes a token that may write to pull requests.")
+                    quiet("Puts your comments under the lines they are about, and lets you approve. It takes a token that may write to pull requests.")
                 }
             } header: {
                 Text("Posting")
             } footer: {
                 quiet(postsReviews
-                    ? "Nothing is posted before you have seen it and pressed Post review."
+                    ? "Nothing is posted until you press the button for it, or \(WindowCommand.postComments.keys). Your comments are then posted at once."
                     : "While this is off, revbud only reads, and never writes to GitHub.")
             }
         }
