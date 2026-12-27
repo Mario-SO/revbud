@@ -29,6 +29,8 @@ On the Mac:
 - **Post the review** to GitHub with ⌥⌘P: each comment under the lines it is about, and a verdict. It takes a token that may write to pull requests.
 - **Make it yours** with 20 themes, your own accent, and the font you code in.
 
+The first time it opens, a short tour lets you pick a theme, practise on a small pull request and connect GitHub. Help › Welcome Tour brings it back.
+
 Press `?` to see every key. The first ones to know: `j` `k` move by line, `]c` `[c` by change, `]f` `[f` by file, `J` `K` mark lines, `c` comments on them, `m` marks a file as viewed, `⌃w` commands panes.
 
 The three apps share the same rules about pull requests, comments and prompts. They share no screens.

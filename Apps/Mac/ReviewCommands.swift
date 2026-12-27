@@ -13,6 +13,7 @@ struct ReviewCommands: Commands {
     @AppStorage(ReadingPreference.hidesWhitespaceKey) private var hidesWhitespace = false
     @AppStorage(ReadingPreference.isConversationShown) private var isConversationShown = false
     @AppStorage(PostingPreference.isOnKey) private var postsReviews = PostingPreference.startsOn
+    @AppStorage(TourPreference.isOver) private var isTourOver = false
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -45,6 +46,14 @@ struct ReviewCommands: Commands {
 
         CommandMenu("Review") { review }
         CommandMenu("Pane") { panes }
+
+        CommandGroup(replacing: .help) {
+            Button("Welcome Tour") {
+                if let session { session.leaveDraft { isTourOver = false } } else { isTourOver = false }
+            }
+            .disabled(!isTourOver)
+            button("Keyboard Shortcuts", .showKeys)
+        }
     }
 
     private func button(_ title: LocalizedStringKey, _ command: ReadingCommand) -> some View {

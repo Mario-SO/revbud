@@ -45,7 +45,7 @@ struct KeyCaps: View {
         .accessibilityLabel(caps.joined(separator: ", "))
     }
 
-    private static func caps(in keys: String) -> [String] {
+    static func caps(in keys: String) -> [String] {
         var caps: [String] = []
         var held = ""
 

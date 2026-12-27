@@ -11,16 +11,22 @@ struct RootView: View {
     @Environment(Inbox.self) private var inbox
     @Environment(Quitting.self) private var quitting
     @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @AppStorage(OpeningPreference.showsWaitingList) private var showsWaitingList = true
+    @AppStorage(TourPreference.isOver) private var isTourOver = false
 
     var body: some View {
         Group {
-            if let review = desk.review {
+            if !isTourOver {
+                TourView { isTourOver = true }
+            } else if let review = desk.review {
                 ReviewView(review: review, desk: desk).id(review.id)
             } else {
                 OpeningView()
             }
         }
+        .transition(.opacity)
+        .animation(reducesMotion ? nil : .easeOut(duration: 0.3), value: isTourOver)
         .background(.palette(\.surface))
         .hidesTitleBar()
         .task { await desk.resume() }
@@ -42,6 +48,7 @@ struct RootView: View {
     /// Opens what the `revbud` command asked for.
     private func open(_ url: URL) {
         guard let link = OpeningLink(url) else { return }
+        isTourOver = true
         if let folder = link.folder { EditorPreference.checkouts[link.pullRequest.repositoryName] = folder }
 
         let open = { [desk] in

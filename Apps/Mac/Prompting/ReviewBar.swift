@@ -7,6 +7,7 @@ import SwiftUI
 struct ReviewBar: View {
     let review: Review
 
+    @Environment(ReviewDesk.self) private var desk
     @Environment(Reader.self) private var reader
     @Environment(Markup.self) private var markup
     @Environment(ReadingSession.self) private var session
@@ -39,7 +40,7 @@ struct ReviewBar: View {
     /// Also without a comment, because a review may only approve.
     @ViewBuilder
     private var postButton: some View {
-        if postsReviews {
+        if postsReviews, desk.canPost {
             Button("Post…") { session.perform(.postReview) }
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)

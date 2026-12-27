@@ -59,7 +59,7 @@ struct ThemePreview: View {
         .font(.system(size: 7.5, weight: .medium, design: .monospaced))
         .fixedSize()
         .padding(.leading, gutter)
-        .frame(maxWidth: .infinity, minHeight: lineHeight, maxHeight: lineHeight, alignment: .leading)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: lineHeight, maxHeight: lineHeight, alignment: .leading)
         .background { if let change { Rectangle().fill(change).opacity(0.16) } }
     }
 

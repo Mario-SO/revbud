@@ -10,7 +10,7 @@ Ask what the code is about before asking what kind of code it is.
 2. `Core/Sources/<Domain>/Application/`: what a person can do with them, and the protocols for what that needs from outside.
 3. `Core/Sources/Infrastructure/<Adapter>/`: one folder for each thing outside, implementing one of those protocols.
 4. `Core/Sources/DesignSystem/`: how a review looks and is worded in every app: colours, brackets, numbers, labels. Never a screen.
-5. `Apps/<Platform>/<Activity>/`: screens, by what the person is doing (`Opening`, `Reading`, `Commenting`, `Prompting`, `Browsing`, `Discussing`, `Posting`).
+5. `Apps/<Platform>/<Activity>/`: screens, by what the person is doing (`Starting`, `Opening`, `Reading`, `Commenting`, `Prompting`, `Browsing`, `Discussing`, `Posting`).
 
 A target may use another only if `Core/Package.swift` says so. Only an app's `RevbudApp.swift` may name `GitHub`, `Storage` or `Highlighting`. `LayeringTests` checks what the compiler can't.
 
@@ -21,7 +21,7 @@ Don't share a screen between apps, even when two look alike. Share the rule unde
 - Use the words people use: pull request, passage, comment, second pass. No managers, helpers or view models.
 - State lives in three places: `ReviewDesk` (the open review, saved), `Reader` (panes, cursor, folds, search) and `Markup` (what is being marked right now). The last two are not saved.
 - Whatever a key, a menu or the palette does goes through `ReadingSession.perform`. A new key goes in `KeyBinding.all` and a new menu shortcut in `WindowCommand.swift`, and every list of shortcuts follows.
-- Nothing started from the keyboard is animated. Pointer feedback takes less than 200 ms and respects Reduce Motion.
+- Nothing started from the keyboard is animated, but for the pages of the welcome tour, which people see once. Pointer feedback takes less than 200 ms and respects Reduce Motion.
 - `pen` is only for the reviewer's marks and the main action. That action uses `.buttonStyle(.mainAction)`, once per screen. Every other control is neutral.
 - Nothing is written to GitHub but by the button in `PostingPanel`, and only while the setting for it is on. Never post to a real pull request to test it.
 - Colours come from the palette by role, `.palette(\.raised)`. Never a literal colour in a view.

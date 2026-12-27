@@ -60,7 +60,7 @@ struct PaneGrid: View {
 
 /// Puts a pane in its place. When the place changes under the pointer only the pane's outline
 /// moves there: its lines wrap once, for the size it is going to have, and not on every frame.
-private struct PaneFrame: ViewModifier, Animatable {
+struct PaneFrame: ViewModifier, Animatable {
     var frame: CGRect
     let size: CGSize
     let isFocused: Bool

@@ -32,6 +32,8 @@ final class ReadingSession {
     /// Where the pointer carries something, and where the panes are. Both in the window.
     var pointer = CGPoint.zero
     @ObservationIgnored var panesFrame = CGRect.zero
+    /// Hears of every key before it does something, and may say no. The tour follows along with it.
+    @ObservationIgnored var mayPerform: (ReadingCommand) -> Bool = { _ in true }
     /// The comment that was asked for, which tells apart those under the same line.
     private var askedFor: Comment.ID?
     /// The files whose rest is on its way.
@@ -56,6 +58,7 @@ extension ReadingSession {
     /// Does what a key in the diff stands for. Shift may still be down after marking lines with it,
     /// and then `C` is about those lines and not about the file.
     func perform(key command: ReadingCommand) {
+        guard mayPerform(command) else { return }
         let hasMarkedLines = markup.selection.map { $0.anchor != $0.head } == true
         perform(command == .commentOnFile && hasMarkedLines ? .comment : command)
     }
