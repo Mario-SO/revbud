@@ -1,35 +1,111 @@
-import Prompts
+import DesignSystem
+import Reading
 import Reviews
 import SwiftUI
 
+/// The menus. Whatever they do in a review goes through its `ReadingSession`, like the keys.
 struct ReviewCommands: Commands {
     let desk: ReviewDesk
 
+    @FocusedValue(\.readingSession) private var session
     @AppStorage(SidebarPreference.isShown) private var isSidebarShown = true
+    @AppStorage(CodeStylePreference.isSplit) private var isSplit = CodeStyle().isSplit
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Open Pull Request…") { desk.close() }
-                .keyboardShortcut("o")
+            button("Open Pull Request…", .openPullRequest)
+            button("Go to File…", .goToFile)
+            button("Commands…", .showCommands)
+        }
+        CommandGroup(replacing: .saveItem) { closing }
+
+        CommandGroup(after: .textEditing) {
+            button("Find in Diff…", .search)
+            Group {
+                button("Find Next", .moveToMatch(backwards: false))
+                button("Find Previous", .moveToMatch(backwards: true))
+            }
+            .disabled(session?.reader.matches == nil)
         }
 
         CommandGroup(replacing: .sidebar) {
-            Button(isSidebarShown ? "Hide Sidebar" : "Show Sidebar") { isSidebarShown.toggle() }
-                .keyboardShortcut("s", modifiers: [.command, .control])
+            Button(isSidebarShown ? "Hide Sidebar" : "Show Sidebar") { SidebarPreference.toggle() }
+                .keyboardShortcut(WindowCommand.toggleSidebar.shortcut)
+            button(isSplit ? "Unified Diff" : "Side by Side Diff", .toggleSplitDiff)
+            Divider()
+            codeSizes
         }
 
-        CommandMenu("Review") {
-            Button("Copy Prompt") {
-                desk.review.flatMap { FixPrompt(for: $0) }?.copy()
+        CommandMenu("Review") { review }
+        CommandMenu("Pane") { panes }
+    }
+
+    private func button(_ title: LocalizedStringKey, _ command: ReadingCommand) -> some View {
+        Button(title) { session?.perform(command) }
+            .keyboardShortcut(command.menuShortcut)
+            .disabled(session == nil)
+    }
+
+    private func button(_ title: LocalizedStringKey, _ command: WindowCommand) -> some View {
+        Button(title) { session?.perform(command) }
+            .keyboardShortcut(command.shortcut)
+            .disabled(session == nil)
+    }
+
+    /// ⌘W closes a pane while there are several, and then the window, like tabs do.
+    private var closing: some View {
+        Button(isAlone ? "Close Window" : "Close Pane") {
+            switch session {
+            case let session? where !isAlone: session.perform(.closePane)
+            case let session?: session.leaveDraft { NSApp.keyWindow?.performClose(nil) }
+            case nil: NSApp.keyWindow?.performClose(nil)
             }
-            .keyboardShortcut("c", modifiers: [.command, .shift])
+        }
+        .keyboardShortcut(ReadingCommand.closePane.menuShortcut)
+    }
+
+    /// Also in the settings window, which has no session.
+    private var isAlone: Bool { (session?.reader.openPanes.count ?? 1) == 1 }
+
+    @ViewBuilder
+    private var codeSizes: some View {
+        Button("Bigger Code") { CodeStylePreference.changeSize(by: 1) }
+            .keyboardShortcut(WindowCommand.biggerCode.shortcut)
+        Button("Smaller Code") { CodeStylePreference.changeSize(by: -1) }
+            .keyboardShortcut(WindowCommand.smallerCode.shortcut)
+        Button("Standard Size") { CodeStylePreference.resetSize() }
+            .keyboardShortcut(WindowCommand.standardCode.shortcut)
+    }
+
+    @ViewBuilder
+    private var review: some View {
+        button("Copy Prompt", .copyPrompt)
             .disabled(desk.review?.comments.isEmpty ?? true)
+        button("Mark File as Viewed", .toggleViewed)
+        Divider()
+        button("Check for New Commits", .lookAgain)
+            .disabled(desk.activity != .idle)
+        button("Open on GitHub", .openOnGitHub)
+    }
 
-            Button("Check for New Commits") {
-                Task { await desk.lookAgain() }
-            }
-            .keyboardShortcut("r")
-            .disabled(desk.review == nil || desk.activity != .idle)
+    @ViewBuilder
+    private var panes: some View {
+        button("Split Right", .split(.right))
+        button("Split Down", .split(.down))
+        Divider()
+        // Left of the only pane is still the file list.
+        button("Focus Left", .focus(.left))
+        Group {
+            button("Focus Right", .focus(.right))
+            button("Focus Up", .focus(.up))
+            button("Focus Down", .focus(.down))
+            Divider()
+            button("Zoom Pane", .zoomPane)
+            button("Make Panes Equal", .makePanesEqual)
+            button("Close Other Panes", .closeOtherPanes)
         }
+        .disabled(isAlone)
+        Divider()
+        button("Show Only This File", .toggleWholeDiff)
     }
 }

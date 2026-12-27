@@ -1,0 +1,28 @@
+{
+  "name": "Kanagawa",
+  "isDark": true,
+  "surface": "#16161d",
+  "background": "#1f1f28",
+  "raised": "#2a2a37",
+  "text": "#dcd7ba",
+  "secondaryText": "#a6a69c",
+  "pen": "#ff9e3b",
+  "onPen": "#16161d",
+  "added": "#98bb6c",
+  "removed": "#e46876",
+  "syntax": {
+    "comment": "#898881",
+    "string": "#98bb6c",
+    "number": "#d27e99",
+    "keyword": "#957fb8",
+    "operator": "#c0a36e",
+    "type": "#7aa89f",
+    "function": "#7e9cd8",
+    "macro": "#ffa066",
+    "tag": "#7e9cd8",
+    "attribute": "#e6c384",
+    "property": "#e6c384",
+    "constant": "#ffa066",
+    "punctuation": "#9cabca"
+  }
+}

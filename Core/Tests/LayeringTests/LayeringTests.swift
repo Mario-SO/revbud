@@ -8,8 +8,9 @@ struct LayeringTests {
         .deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
+    /// CoreGraphics is there for `CGRect`, which panes are measured with.
     @Test func domainKnowsNoFrameworkBeyondFoundation() throws {
-        let allowed: Set = ["Foundation", "PullRequests", "Reviews"]
+        let allowed: Set = ["Foundation", "CoreGraphics", "PullRequests", "Reviews"]
 
         for file in try swiftFiles(in: "Core/Sources") where file.path.contains("/Domain/") {
             #expect(file.imports.subtracting(allowed).isEmpty, "\(file.path)")
@@ -26,7 +27,7 @@ struct LayeringTests {
 
     /// Only the file that puts an app together may name an adapter.
     @Test func screensDoNotKnowTheAdapters() throws {
-        let adapters: Set = ["GitHub", "Storage"]
+        let adapters: Set = ["GitHub", "Storage", "Highlighting"]
 
         for file in try swiftFiles(in: "Apps") where !file.path.hasSuffix("App.swift") {
             #expect(file.imports.isDisjoint(with: adapters), "\(file.path)")

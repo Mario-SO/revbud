@@ -9,9 +9,15 @@ public protocol PullRequestSource: Sendable {
 public enum PullRequestProblem: Error, Hashable, Sendable {
     /// GitHub answers the same way for a wrong link and for one you may not see.
     case notFound
+    /// GitHub knows who is asking and says no, usually because an organization has to approve it.
+    case forbidden
     case rateLimited(until: Date?)
     case offline
+    case signInExpired
     /// The pull request kept changing while it was being read.
     case changedWhileReading
     case unexpected(String)
+
+    /// Whether connecting an account, or a different one, could help.
+    public var isAboutAccess: Bool { [.notFound, .forbidden, .signInExpired].contains(self) }
 }

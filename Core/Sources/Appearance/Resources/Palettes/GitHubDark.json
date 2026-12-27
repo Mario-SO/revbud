@@ -1,0 +1,28 @@
+{
+  "name": "GitHub Dark",
+  "isDark": true,
+  "surface": "#010409",
+  "background": "#0d1117",
+  "raised": "#161b22",
+  "text": "#e6edf3",
+  "secondaryText": "#8d96a0",
+  "pen": "#58a6ff",
+  "onPen": "#0d1117",
+  "added": "#3fb950",
+  "removed": "#f85149",
+  "syntax": {
+    "comment": "#8b949e",
+    "string": "#a5d6ff",
+    "number": "#79c0ff",
+    "keyword": "#ff7b72",
+    "operator": "#ff7b72",
+    "type": "#ffa657",
+    "function": "#d2a8ff",
+    "macro": "#ffa657",
+    "tag": "#7ee787",
+    "attribute": "#79c0ff",
+    "property": "#79c0ff",
+    "constant": "#79c0ff",
+    "punctuation": "#b1bac4"
+  }
+}

@@ -13,9 +13,21 @@ public final class Markup {
         public var text: String
         /// Set when rewriting a comment instead of adding one.
         public let comment: Comment.ID?
+        private let original: String
+
+        init(on passage: Passage, number: Int, rewriting comment: Comment? = nil) {
+            self.passage = passage
+            self.number = number
+            self.comment = comment?.id
+            original = comment?.text ?? ""
+            text = original
+        }
 
         /// A comment has to say something before it can be saved.
         public var isWritten: Bool { !text.allSatisfy(\.isWhitespace) }
+
+        /// Whether leaving it now would lose something.
+        public var hasNewWords: Bool { isWritten && text != original }
     }
 
     public var selection: Selection?
@@ -42,17 +54,12 @@ extension Markup {
             let passage = selection.passage(in: file)
         else { return }
 
-        draft = Draft(passage: passage, number: review.number(forNew: passage), text: "", comment: nil)
+        draft = Draft(on: passage, number: review.number(forNew: passage))
         self.selection = nil
     }
 
     public func beginRewriting(_ comment: Comment, in review: Review) {
-        draft = Draft(
-            passage: comment.passage,
-            number: review.number(of: comment),
-            text: comment.text,
-            comment: comment.id
-        )
+        draft = Draft(on: comment.passage, number: review.number(of: comment), rewriting: comment)
         selection = nil
     }
 
@@ -74,7 +81,11 @@ extension Markup {
 
     /// A saved comment's number, counting the new one being written if that comes before it.
     public func number(of comment: Comment, in review: Review) -> Int {
-        let number = review.number(of: comment)
+        number(counting: review.number(of: comment))
+    }
+
+    /// The same for a comment whose place in the review is known, without looking for it.
+    public func number(counting number: Int) -> Int {
         guard let draft, draft.comment == nil, draft.number <= number else { return number }
         return number + 1
     }

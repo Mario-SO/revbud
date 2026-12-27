@@ -1,4 +1,5 @@
 import Fixtures
+import Foundation
 import PullRequests
 import Reviews
 import Testing
@@ -40,6 +41,41 @@ struct ReviewTests {
 
         review.rewrite(id, as: "")
         #expect(review.comments.isEmpty)
+    }
+}
+
+struct ViewedFileTests {
+    @Test func forgetsAFileTheAuthorChanged() throws {
+        var review = Review(of: .fixture())
+        review.mark(["src/worker.rs", "src/retry.rs"], asViewed: true)
+
+        let retry = PullRequest.retryPatch.replacing("2u32", with: "3u32")
+        review.moveOn(from: try #require(SecondPass(over: review, at: .fixture(revision: "new", retry: retry))))
+        #expect(review.viewed == ["src/worker.rs"])
+    }
+
+    @Test func opensReviewsSavedBeforeThereWereViewedFiles() throws {
+        var saved = try #require(JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(Review(of: .fixture()))
+        ) as? [String: Any])
+        saved["viewed"] = nil
+
+        let review = try JSONDecoder().decode(Review.self, from: JSONSerialization.data(withJSONObject: saved))
+        #expect(review.viewed.isEmpty)
+        #expect(review.pullRequest == .fixture())
+    }
+}
+
+struct CommentOnALineTests {
+    @Test func prefersTheOneWrittenUnderTheLine() {
+        var review = Review(of: .fixture())
+        review.comment(on: review.passage("src/worker.rs", .new(11)), saying: "Under it.")
+        review.comment(on: review.passage("src/worker.rs", .new(11), .new(13)), saying: "Around it.")
+
+        #expect(review.comment(on: .new(11), in: "src/worker.rs")?.text == "Under it.")
+        #expect(review.comment(on: .new(12), in: "src/worker.rs")?.text == "Around it.")
+        #expect(review.comment(on: .new(14), in: "src/worker.rs") == nil)
+        #expect(review.comment(on: .new(1), in: "src/retry.rs") == nil)
     }
 }
 

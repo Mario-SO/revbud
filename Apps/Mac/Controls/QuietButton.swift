@@ -18,15 +18,46 @@ struct QuietButton: View {
 
     var body: some View {
         Button(title, systemImage: systemImage, action: action)
-            .labelStyle(.iconOnly)
-            .buttonStyle(.plain)
-            .font(.system(size: 13))
-            .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
+            .buttonStyle(.pressed)
+            .modifier(QuietLook(isHovered: isHovered && isEnabled))
             .opacity(isEnabled ? 1 : 0.5)
-            .frame(width: 28, height: 26)
-            .background(.palette(\.text).opacity(isHovered && isEnabled ? 0.08 : 0), in: .rect(cornerRadius: 7))
-            .contentShape(.rect)
             .onHover { isHovered = $0 }
             .help(title)
+    }
+}
+
+/// A menu that looks like a `QuietButton`.
+struct QuietMenuStyle: MenuStyle {
+    func makeBody(configuration: Configuration) -> some View { QuietMenu(configuration: configuration) }
+
+    private struct QuietMenu: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+
+        var body: some View {
+            Menu(configuration)
+                .menuIndicator(.hidden)
+                .buttonStyle(.plain)
+                .modifier(QuietLook(isHovered: isHovered))
+                .onHover { isHovered = $0 }
+        }
+    }
+}
+
+extension MenuStyle where Self == QuietMenuStyle {
+    static var quiet: QuietMenuStyle { QuietMenuStyle() }
+}
+
+private struct QuietLook: ViewModifier {
+    let isHovered: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .labelStyle(.iconOnly)
+            .font(.system(size: 13))
+            .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
+            .frame(width: 28, height: 26)
+            .background(.palette(\.text).opacity(isHovered ? 0.08 : 0), in: .rect(cornerRadius: 7))
+            .contentShape(.rect)
     }
 }

@@ -1,0 +1,90 @@
+import Reading
+import SwiftUI
+
+/// What the menus can do besides a `ReadingCommand`. Those have keys of their own; these are
+/// about the review as a whole, or the window.
+enum WindowCommand: CaseIterable {
+    case copyPrompt, lookAgain, openOnGitHub, openPullRequest
+    case goToFile, showCommands, toggleSidebar, biggerCode, smallerCode, standardCode, openSettings
+
+    var title: String {
+        switch self {
+        case .copyPrompt: "Copy prompt"
+        case .lookAgain: "Check for new commits"
+        case .openOnGitHub: "Open on GitHub"
+        case .openPullRequest: "Open another pull request"
+        case .goToFile: "Go to file"
+        case .showCommands: "Show commands"
+        case .toggleSidebar: "Show or hide the sidebar"
+        case .biggerCode: "Bigger code"
+        case .smallerCode: "Smaller code"
+        case .standardCode: "Standard code size"
+        case .openSettings: "Settings"
+        }
+    }
+
+    var isAboutReview: Bool {
+        switch self {
+        case .copyPrompt, .lookAgain, .openOnGitHub, .openPullRequest: true
+        default: false
+        }
+    }
+
+    var shortcut: KeyboardShortcut {
+        switch self {
+        case .copyPrompt: KeyboardShortcut("c", modifiers: [.command, .shift])
+        case .lookAgain: KeyboardShortcut("r")
+        case .openOnGitHub: KeyboardShortcut("g", modifiers: [.command, .option])
+        case .openPullRequest: KeyboardShortcut("o")
+        case .goToFile: KeyboardShortcut("p")
+        case .showCommands: KeyboardShortcut("k")
+        case .toggleSidebar: KeyboardShortcut("s", modifiers: [.command, .control])
+        case .biggerCode: KeyboardShortcut("+")
+        case .smallerCode: KeyboardShortcut("-")
+        case .standardCode: KeyboardShortcut("0")
+        case .openSettings: KeyboardShortcut(",")
+        }
+    }
+}
+
+extension ReadingCommand {
+    /// The shortcut in the menus, for those who don't use the keys Vim has for it.
+    var menuShortcut: KeyboardShortcut? {
+        switch self {
+        case .search: KeyboardShortcut("f")
+        case .moveToMatch(backwards: false): KeyboardShortcut("g")
+        case .moveToMatch(backwards: true): KeyboardShortcut("g", modifiers: [.command, .shift])
+        case .toggleViewed: KeyboardShortcut("m", modifiers: [.command, .shift])
+        case .toggleSplitDiff: KeyboardShortcut("u", modifiers: [.command, .option])
+        case .toggleWholeDiff: KeyboardShortcut("e")
+        case .split(.right): KeyboardShortcut("d")
+        case .split(.down): KeyboardShortcut("d", modifiers: [.command, .shift])
+        case .focus(.left): KeyboardShortcut(.leftArrow, modifiers: [.command, .option])
+        case .focus(.right): KeyboardShortcut(.rightArrow, modifiers: [.command, .option])
+        case .focus(.up): KeyboardShortcut(.upArrow, modifiers: [.command, .option])
+        case .focus(.down): KeyboardShortcut(.downArrow, modifiers: [.command, .option])
+        case .zoomPane: KeyboardShortcut(.return, modifiers: [.command, .shift])
+        case .makePanesEqual: KeyboardShortcut("=", modifiers: [.command, .control])
+        case .closePane: KeyboardShortcut("w")
+        case .closeOtherPanes: KeyboardShortcut("w", modifiers: [.command, .option])
+        default: nil
+        }
+    }
+}
+
+extension KeyboardShortcut {
+    /// The way menus write it, such as `⇧⌘D`.
+    var text: String {
+        let symbols: KeyValuePairs<EventModifiers, String> = [.control: "⌃", .option: "⌥", .shift: "⇧", .command: "⌘"]
+        let held = symbols.filter { modifiers.contains($0.key) }.map(\.value).joined()
+        let name = switch key {
+        case .return: "↩"
+        case .leftArrow: "←"
+        case .rightArrow: "→"
+        case .upArrow: "↑"
+        case .downArrow: "↓"
+        default: key.character.uppercased()
+        }
+        return held + name
+    }
+}

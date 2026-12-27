@@ -11,8 +11,8 @@ let package = Package(
         .library(
             name: "Core",
             targets: [
-                "PullRequests", "Reviews", "Prompts", "Appearance",
-                "GitHub", "Storage",
+                "PullRequests", "Reviews", "Prompts", "Accounts", "Appearance", "Reading",
+                "GitHub", "Storage", "Highlighting",
                 "DesignSystem",
             ]
         ),
@@ -22,12 +22,15 @@ let package = Package(
         .target(name: "PullRequests"),
         .target(name: "Reviews", dependencies: ["PullRequests"]),
         .target(name: "Prompts", dependencies: ["PullRequests", "Reviews"]),
+        .target(name: "Accounts"),
         .target(name: "Appearance", dependencies: ["PullRequests"], resources: [.copy("Resources/Palettes")]),
+
+        .target(name: "Reading", dependencies: ["PullRequests"]),
 
         // Infrastructure
         .target(
             name: "GitHub",
-            dependencies: ["PullRequests"],
+            dependencies: ["Accounts", "PullRequests"],
             path: "Sources/Infrastructure/GitHub"
         ),
         .target(
@@ -35,18 +38,27 @@ let package = Package(
             dependencies: ["PullRequests", "Reviews"],
             path: "Sources/Infrastructure/Storage"
         ),
+        .target(
+            name: "Highlighting",
+            dependencies: ["Appearance", "PullRequests"],
+            path: "Sources/Infrastructure/Highlighting",
+            resources: [.copy("Resources/HighlightJS")]
+        ),
 
         // Interface vocabulary, shared by the three apps
-        .target(name: "DesignSystem", dependencies: ["Appearance", "PullRequests", "Reviews"]),
+        .target(name: "DesignSystem", dependencies: ["Accounts", "Appearance", "PullRequests", "Reading", "Reviews"]),
 
         // Tests
         .target(name: "Fixtures", dependencies: ["PullRequests", "Reviews"], path: "Tests/Fixtures"),
         .testTarget(name: "PullRequestsTests", dependencies: ["PullRequests"]),
         .testTarget(name: "ReviewsTests", dependencies: ["Reviews", "Fixtures"]),
         .testTarget(name: "PromptsTests", dependencies: ["Prompts", "Fixtures"]),
+        .testTarget(name: "AccountsTests", dependencies: ["Accounts"]),
         .testTarget(name: "AppearanceTests", dependencies: ["Appearance"]),
-        .testTarget(name: "GitHubTests", dependencies: ["GitHub"]),
+        .testTarget(name: "ReadingTests", dependencies: ["Reading", "Fixtures"]),
+        .testTarget(name: "GitHubTests", dependencies: ["Accounts", "GitHub", "PullRequests"]),
         .testTarget(name: "StorageTests", dependencies: ["Storage", "Fixtures"]),
+        .testTarget(name: "HighlightingTests", dependencies: ["Appearance", "Highlighting", "Fixtures"]),
         .testTarget(name: "DesignSystemTests", dependencies: ["DesignSystem", "Fixtures"]),
         .testTarget(name: "LayeringTests"),
     ]

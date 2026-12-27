@@ -8,33 +8,53 @@ public final class LineMap {
     public struct Place: Hashable {
         public let path: String
         public let position: LinePosition
+
+        public init(path: String, position: LinePosition) {
+            self.path = path
+            self.position = position
+        }
     }
 
     public nonisolated static let space = "LineMap"
 
+    /// Kept for lines that scroll away: one that comes back to the same place doesn't say so again.
     private var frames: [Place: CGRect] = [:]
+    private var drawn: Set<Place> = []
 
     public init() {}
 
     /// The line at a height, or the closest one when the point is over something else.
-    public func place(at y: CGFloat, in path: String? = nil) -> Place? {
-        frames
-            .filter { path == nil || $0.key.path == path }
+    ///
+    /// - Parameter x: Tells the two sides of a split diff apart.
+    public func place(at y: CGFloat, x: CGFloat? = nil, in path: String? = nil) -> Place? {
+        drawnFrames
+            .filter { place, frame in
+                (path == nil || place.path == path) && (x.map { frame.minX <= $0 && $0 <= frame.maxX } ?? true)
+            }
             .min { $0.value.distance(to: y) < $1.value.distance(to: y) }?
             .key
     }
 
+    /// Where a line is, if it is drawn at all.
+    public func frame(of place: Place) -> CGRect? { drawn.contains(place) ? frames[place] : nil }
+
     /// The first line that is still in view under a height, which is where someone is reading.
     public func place(under y: CGFloat) -> Place? {
-        frames
+        drawnFrames
             .filter { $0.value.maxY > y }
             .min { $0.value.minY < $1.value.minY }?
             .key
     }
 
-    fileprivate func set(_ frame: CGRect?, for place: Place) {
-        frames[place] = frame
+    private var drawnFrames: [Place: CGRect] {
+        drawn.reduce(into: [:]) { $0[$1] = frames[$1] }
     }
+
+    func set(_ frame: CGRect, for place: Place) { frames[place] = frame }
+
+    func appear(_ place: Place) { drawn.insert(place) }
+
+    func disappear(_ place: Place) { drawn.remove(place) }
 }
 
 extension View {
@@ -47,7 +67,8 @@ extension View {
         let place = LineMap.Place(path: path, position: position)
 
         return onGeometryChange(for: CGRect.self) { $0.frame(in: .named(LineMap.space)) } action: { map.set($0, for: place) }
-            .onDisappear { map.set(nil, for: place) }
+            .onAppear { map.appear(place) }
+            .onDisappear { map.disappear(place) }
     }
 }
 

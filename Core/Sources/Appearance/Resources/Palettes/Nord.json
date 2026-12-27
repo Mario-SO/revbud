@@ -1,0 +1,28 @@
+{
+  "name": "Nord",
+  "isDark": true,
+  "surface": "#292e39",
+  "background": "#2e3440",
+  "raised": "#3b4252",
+  "text": "#e5e9f0",
+  "secondaryText": "#b3bccd",
+  "pen": "#88c0d0",
+  "onPen": "#2e3440",
+  "added": "#a3be8c",
+  "removed": "#cf898f",
+  "syntax": {
+    "comment": "#949cae",
+    "string": "#a3be8c",
+    "number": "#b690af",
+    "keyword": "#81a1c1",
+    "operator": "#81a1c1",
+    "type": "#8fbcbb",
+    "function": "#88c0d0",
+    "macro": "#839ebf",
+    "tag": "#81a1c1",
+    "attribute": "#8fbcbb",
+    "property": "#d8dee9",
+    "constant": "#d18b74",
+    "punctuation": "#d8dee9"
+  }
+}

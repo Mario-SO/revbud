@@ -21,6 +21,15 @@ extension PullRequest {
         )
     }
 
+    /// In the same repository, with files that have no lines.
+    public static func fixture(files: [String]) -> PullRequest {
+        let relay = fixture()
+        return PullRequest(
+            link: relay.link, title: relay.title, author: relay.author, base: relay.base, head: relay.head,
+            files: files.map { .fixture($0, patch: "") }
+        )
+    }
+
     public static let workerPatch = """
         @@ -10,4 +10,6 @@ impl Worker
          let body = job.body();

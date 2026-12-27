@@ -1,19 +1,19 @@
 {
   "name": "Paper",
   "isDark": false,
-  "surface": "#f3f5f7",
-  "background": "#fdfdfe",
+  "surface": "#f3f4f5",
+  "background": "#fdfdfc",
   "raised": "#ffffff",
   "text": "#1d2126",
   "secondaryText": "#5d6570",
-  "pen": "#0c6f9b",
+  "pen": "#a86400",
   "onPen": "#ffffff",
   "added": "#1c7f4b",
   "removed": "#c03a34",
   "syntax": {
     "comment": "#69717c",
     "string": "#2c7a3f",
-    "number": "#a7541b",
+    "number": "#ad4a2c",
     "keyword": "#6a44c4",
     "operator": "#5d6770",
     "type": "#0f766e",
@@ -22,7 +22,7 @@
     "tag": "#1c5fc4",
     "attribute": "#6a44c4",
     "property": "#2c343d",
-    "constant": "#8a5a12",
+    "constant": "#7a5230",
     "punctuation": "#69727d"
   }
 }

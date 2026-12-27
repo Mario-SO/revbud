@@ -37,6 +37,18 @@ public struct LineMarks {
     }
 
     public subscript(line: DiffLine) -> LineMark? { marks[line.id] }
+
+    /// One mark for the two lines of a row in a split diff. Its bracket turns where either does.
+    public subscript(pair: LinePair) -> LineMark? {
+        let both = [pair.old, pair.new].compactMap { $0.flatMap { self[$0] } }
+        guard let first = both.first else { return nil }
+
+        return LineMark(
+            stage: both.contains { $0.stage == .current } ? .current : first.stage,
+            opens: both.contains(where: \.opens),
+            closes: both.contains(where: \.closes)
+        )
+    }
 }
 
 private extension [LinePosition: LineMark] {

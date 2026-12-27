@@ -4,13 +4,15 @@ import PullRequests
 /// Sends one request and turns every way it can fail into a `PullRequestProblem`.
 struct GitHubAPI: Sendable {
     let session: URLSession
+    /// Without one, only public repositories can be read.
+    let account: GitHubAccount?
 
     func get<Response: Decodable>(
         _: Response.Type,
         at path: String,
         query: [String: String] = [:]
     ) async throws(PullRequestProblem) -> Response {
-        let data = try await send(request(for: path, query: query))
+        let data = try await send(request(for: path, query: query), token: await account?.token())
 
         do {
             return try Self.decoder.decode(Response.self, from: data)
@@ -19,15 +21,23 @@ struct GitHubAPI: Sendable {
         }
     }
 
-    /// What changed on the way from one commit to another, from the website instead of the API.
-    /// It does not count against the few requests an hour the API allows without an account.
+    /// What changed on the way from one commit to another.
+    ///
+    /// Without an account it comes from the website instead of the API, where it does not count
+    /// against the few requests an hour the API allows. The website never gets the token.
     func diff(
         of repository: String,
         from base: String,
         to head: String
     ) async throws(PullRequestProblem) -> String {
+        if let token = await account?.token() {
+            var request = request(for: "repos/\(repository)/compare/\(base)...\(head)", query: [:])
+            request.setValue("application/vnd.github.diff", forHTTPHeaderField: "Accept")
+            return String(decoding: try await send(request, token: token), as: UTF8.self)
+        }
+
         let url = URL(string: "https://github.com")!.appending(path: "\(repository)/compare/\(base)...\(head).diff")
-        return String(decoding: try await send(URLRequest(url: url)), as: UTF8.self)
+        return String(decoding: try await send(URLRequest(url: url), token: nil), as: UTF8.self)
     }
 
     private func request(for path: String, query: [String: String]) -> URLRequest {
@@ -41,10 +51,13 @@ struct GitHubAPI: Sendable {
         return request
     }
 
-    private func send(_ request: URLRequest) async throws(PullRequestProblem) -> Data {
+    private func send(_ request: URLRequest, token: String?) async throws(PullRequestProblem) -> Data {
+        var request = request
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+
         let data: Data, response: HTTPURLResponse
         do {
-            let answer = try await session.data(for: request)
+            let answer = try await session.data(for: request, delegate: token.map(StaysSignedIn.init))
             guard let head = answer.1 as? HTTPURLResponse else { throw URLError(.badServerResponse) }
             (data, response) = (answer.0, head)
         } catch let error as URLError where error.isAboutConnection {
@@ -53,6 +66,10 @@ struct GitHubAPI: Sendable {
             throw .unexpected(error.localizedDescription)
         }
 
+        if response.statusCode == 401, let token {
+            await account?.reject(token)
+            throw .signInExpired
+        }
         if let problem = problem(in: response) { throw problem }
         return data
     }
@@ -64,16 +81,37 @@ struct GitHubAPI: Sendable {
         return switch response.statusCode {
         case 200..<300: nil
         case 403 where isOutOfRequests, 429: .rateLimited(until: response.retryDate)
+        case 403: .forbidden
         case 404: .notFound
         default: .unexpected("GitHub answered with status \(response.statusCode).")
         }
     }
 
-    private static let decoder: JSONDecoder = {
+    static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return decoder
     }()
+}
+
+/// Follows a repository to its new name. The system leaves the token behind on every redirect,
+/// and without it GitHub says a private repository doesn't exist. Nobody but the API gets it.
+private final class StaysSignedIn: NSObject, URLSessionTaskDelegate {
+    private let token: String
+
+    init(token: String) { self.token = token }
+
+    func urlSession(
+        _: URLSession,
+        task _: URLSessionTask,
+        willPerformHTTPRedirection _: HTTPURLResponse,
+        newRequest: URLRequest
+    ) async -> URLRequest? {
+        guard newRequest.url?.scheme == "https", newRequest.url?.host() == "api.github.com" else { return newRequest }
+        var request = newRequest
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        return request
+    }
 }
 
 private extension HTTPURLResponse {
@@ -87,7 +125,7 @@ private extension HTTPURLResponse {
     }
 }
 
-private extension URLError {
+extension URLError {
     var isAboutConnection: Bool {
         [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .cannotConnectToHost]
             .contains(code)

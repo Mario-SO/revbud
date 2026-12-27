@@ -37,6 +37,18 @@ struct MarkupTests {
         #expect(markup.draft?.isWritten == true)
     }
 
+    @Test func onlyNewWordsCanBeLost() {
+        var review = review
+        review.comment(on: review.passage("src/retry.rs", .new(2)), saying: "Cap it.")
+
+        markup.beginRewriting(review.comments[0], in: review)
+        #expect(markup.draft?.hasNewWords == false)
+        markup.draft?.text = "Cap the exponent."
+        #expect(markup.draft?.hasNewWords == true)
+        markup.draft?.text = ""
+        #expect(markup.draft?.hasNewWords == false)
+    }
+
     @Test func aDraftIsNumberedByWhereItSits() {
         var review = review
         review.comment(on: review.passage("src/retry.rs", .new(2)), saying: "Cap the exponent.")

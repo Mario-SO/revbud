@@ -1,7 +1,7 @@
 import DesignSystem
 import SwiftUI
 
-/// A sidebar on the window's surface, and a pane floating beside it.
+/// A sidebar on the window's surface, and panes floating beside it.
 struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
     @ViewBuilder let sidebar: Sidebar
     @ViewBuilder let pane: Pane
@@ -10,6 +10,7 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
 
     @AppStorage(SidebarPreference.isShown) private var isSidebarShown = true
     @AppStorage(SidebarPreference.width) private var width = 236.0
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var widthBeforeDrag: Double?
 
     var body: some View {
@@ -28,11 +29,9 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
             }
             pane
                 .environment(\.headerInset, isSidebarShown ? 0 : WindowLayout.windowControlsWidth)
-                .floatingPane()
                 .padding(WindowLayout.margin)
                 .padding(.leading, isSidebarShown ? -WindowLayout.margin : 0)
         }
-        .animation(.snappy(duration: 0.2), value: isSidebarShown)
         .toolbar { toggle }
     }
 
@@ -40,7 +39,9 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
     /// toolbar also makes AppKit centre those buttons on the top row.
     private var toggle: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            QuietButton("Toggle sidebar", systemImage: "sidebar.leading") { isSidebarShown.toggle() }
+            QuietButton("Toggle sidebar", systemImage: "sidebar.leading") {
+                withAnimation(reducesMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.18)) { isSidebarShown.toggle() }
+            }
         }
         .sharedBackgroundVisibility(.hidden)
     }
@@ -65,4 +66,11 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
 enum SidebarPreference {
     static let isShown = "isSidebarShown"
     static let width = "sidebarWidth"
+
+    static func show() { UserDefaults.standard.set(true, forKey: isShown) }
+
+    static func toggle() {
+        let isNowShown = UserDefaults.standard.object(forKey: isShown) as? Bool ?? true
+        UserDefaults.standard.set(!isNowShown, forKey: isShown)
+    }
 }

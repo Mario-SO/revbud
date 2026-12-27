@@ -1,6 +1,7 @@
 import Appearance
 import DesignSystem
 import PullRequests
+import Reading
 import Reviews
 import SwiftUI
 
@@ -8,29 +9,44 @@ import SwiftUI
 struct FileSection: View {
     let review: Review
     let file: ChangedFile
+    let pane: ReadingPane
     let lines: LineMap
 
+    @Environment(ReadingSession.self) private var session
+    @Environment(Reader.self) private var reader
     @Environment(Markup.self) private var markup
     @Environment(\.syntaxHighlighter) private var highlighter
-    @State private var highlights = SyntaxHighlights.none
+    @Environment(\.codeStyle) private var codeStyle
+    @Environment(\.isPaneNarrow) private var isPaneNarrow
+    @State private var coloring = Coloring()
 
     var body: some View {
-        let marks = LineMarks(in: file, of: review, markup: markup, notesFollowLines: true)
+        let isFolded = reader.isFolded(file.path, in: pane)
 
         Section {
-            if file.hunks.isEmpty {
-                Text(file.explanationWithoutLines)
-                    .foregroundStyle(.palette(\.secondaryText))
-                    .padding(20)
-            }
-            ForEach(file.rows(comments: review.comments(in: file), draft: markup.draft)) { row in
-                view(for: row, marks: marks)
-                    .id(DiffTarget(path: file.path, row: row.id))
-            }
+            if !isFolded { content }
         } header: {
-            FileHeader(file: file)
-                .id(DiffTarget(path: file.path))
-                .task(id: file) { highlights = await highlighter.highlight(file) }
+            FileHeader(file: file, pane: pane, isFolded: isFolded, isViewed: review.hasViewed(file))
+                .id(DiffPlace(path: file.path, row: nil))
+                .task(id: file) { coloring = await Coloring(of: file, by: highlighter) }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        let marks = LineMarks(in: file, of: review, markup: markup, notesFollowLines: true)
+        let gutter = Gutter(for: file, style: codeStyle, isNarrow: isPaneNarrow)
+        let draft = session.writingPane == pane.id ? markup.draft : nil
+
+        if file.hunks.isEmpty {
+            Text(file.explanationWithoutLines)
+                .foregroundStyle(.palette(\.secondaryText))
+                .padding(20)
+        }
+        ForEach(file.rows(comments: review.comments(in: file), draft: draft, isSplit: codeStyle.isSplit)) { row in
+            view(for: row, marks: marks)
+                .environment(\.gutter, gutter)
+                .id(DiffPlace(path: file.path, row: row.id))
         }
     }
 
@@ -40,62 +56,77 @@ struct FileSection: View {
         case .gap(let context, _):
             GapRow(context: context)
         case .line(let line):
-            LineRow(line: line, highlights: highlights, mark: marks[line])
+            LineRow(line: line, look: look(of: line), mark: marks[line])
                 .line(line.id, of: file.path, in: lines)
+                .modifier(CursorLine(pane: pane, path: file.path, positions: [line.id]))
+        case .pair(let pair):
+            SplitRow(path: file.path, pair: pair, old: pair.old.map(look), new: pair.new.map(look), mark: marks[pair], marks: marks, lines: lines)
+                .modifier(CursorLine(pane: pane, path: file.path, positions: [pair.old?.id, pair.new?.id].compactMap(\.self)))
         case .comment(let comment):
-            CommentNote(comment: comment, number: markup.number(of: comment, in: review)) {
-                markup.beginRewriting(comment, in: review)
-            }
+            CommentNote(comment: comment, number: markup.number(of: comment, in: review), pane: pane)
         case .draft(let draft):
             Composer(draft: draft)
         }
     }
+
+    private func look(of line: DiffLine) -> LineLook {
+        LineLook(
+            highlights: coloring.highlights,
+            changes: codeStyle.showsWordChanges ? coloring.wordChanges[line.id] : [],
+            matches: reader.matches?.ranges(at: line.id, in: file.path) ?? []
+        )
+    }
 }
 
-private struct FileHeader: View {
-    let file: ChangedFile
+/// What takes a moment to work out about a file. Its lines are drawn plain until then.
+private struct Coloring {
+    var highlights = SyntaxHighlights.none
+    var wordChanges = WordChanges.none
 
-    @Environment(\.headerInset) private var headerInset
+    init() {}
 
-    var body: some View {
-        HStack(spacing: 10) {
-            path
-                .font(.system(size: 12, design: .monospaced))
-                .lineLimit(1)
-                .truncationMode(.head)
-            ChangeCount(additions: file.additions, deletions: file.deletions)
-            Spacer()
-        }
-        .padding(.leading, max(14, headerInset))
-        .padding(.trailing, 14)
-        .frame(height: WindowLayout.headerHeight)
-        .background(.palette(\.background))
-        .contextMenu {
-            Button("Copy Path") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(file.path, forType: .string)
+    @concurrent
+    init(of file: ChangedFile, by highlighter: any SyntaxHighlighter) async {
+        wordChanges = WordChanges(in: file)
+        highlights = await highlighter.highlight(file)
+    }
+}
+
+/// Shows where the keyboard is, like Vim's cursor line.
+private struct CursorLine: ViewModifier {
+    let pane: ReadingPane
+    let path: String
+    let positions: [LinePosition]
+
+    @Environment(Reader.self) private var reader
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if let cursor = pane.cursor, cursor.path == path, let position = cursor.position, positions.contains(position) {
+                let isActive = reader.focusedPane === pane && !reader.isInFileList
+                Rectangle()
+                    .fill(.palette(\.text).opacity(isActive ? 0.08 : 0.03))
+                    .overlay(alignment: .leading) {
+                        Rectangle().fill(.palette(\.text).opacity(isActive ? 0.7 : 0.2)).frame(width: 2)
+                    }
+                    .allowsHitTesting(false)
             }
         }
-        .overlay(alignment: .bottom) { Divider() }
-    }
-
-    /// The name stands out from the folder it is in.
-    private var path: Text {
-        let folder = Text(file.folder.map { $0 + "/" } ?? "").foregroundStyle(.palette(\.secondaryText))
-        let name = Text(file.name).foregroundStyle(.palette(\.text))
-        return Text("\(folder)\(name)")
     }
 }
 
 private struct GapRow: View {
     let context: String?
 
+    @Environment(\.gutter) private var gutter
+    @Environment(\.codeStyle) private var codeStyle
+
     var body: some View {
         Text(context ?? " ")
-            .font(.caption.monospaced())
+            .font(codeStyle.font(scaledBy: 0.86))
             .foregroundStyle(.palette(\.secondaryText))
             .lineLimit(1)
-            .padding(.leading, LineRow.gutter)
+            .padding(.leading, gutter.width)
             .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             .background(.palette(\.raised).opacity(0.6))
     }

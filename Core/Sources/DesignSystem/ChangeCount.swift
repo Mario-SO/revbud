@@ -17,6 +17,14 @@ public struct ChangeCount: View {
         }
         .font(.caption.monospacedDigit())
         .accessibilityElement()
-        .accessibilityLabel("\(additions) lines added, \(deletions) removed")
+        .accessibilityLabel(label)
+        .accessibilityHidden(additions + deletions == 0)
+    }
+
+    private var label: Text {
+        let added = Text("^[\(additions) line](inflect: true) added")
+        let removed = Text("^[\(deletions) line](inflect: true) removed")
+
+        return if deletions == 0 { added } else if additions == 0 { removed } else { Text("\(added), \(removed)") }
     }
 }

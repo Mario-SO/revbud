@@ -1,18 +1,16 @@
-import AppKit
 import DesignSystem
-import Prompts
+import Reviews
 import SwiftUI
 
 /// Copies, then says so in place.
 struct CopyPromptButton: View {
-    let prompt: FixPrompt
+    let review: Review
 
-    @State private var copied: FixPrompt?
+    @Environment(ReadingSession.self) private var session
 
     var body: some View {
         Button {
-            prompt.copy()
-            copied = prompt
+            session.perform(.copyPrompt)
         } label: {
             HStack {
                 // Both labels take up room, so confirming never changes the button's width.
@@ -26,21 +24,9 @@ struct CopyPromptButton: View {
         .buttonStyle(.mainAction)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
-        // The menu has the same shortcut, but only the button can say that it worked.
-        .keyboardShortcut("c", modifiers: [.command, .shift])
         .accessibilityLabel(isCopied ? "Prompt copied" : "Copy prompt")
-        .task(id: copied) {
-            try? await Task.sleep(for: .seconds(2))
-            copied = nil
-        }
     }
 
-    private var isCopied: Bool { copied == prompt }
-}
-
-extension FixPrompt {
-    func copy() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-    }
+    /// A new or a changed comment needs a new prompt.
+    private var isCopied: Bool { session.copied == review.comments }
 }

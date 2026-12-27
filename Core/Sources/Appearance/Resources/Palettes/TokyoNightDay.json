@@ -1,0 +1,28 @@
+{
+  "name": "Tokyo Night Day",
+  "isDark": false,
+  "surface": "#d0d5e3",
+  "background": "#e1e2e7",
+  "raised": "#edeef2",
+  "text": "#3358b0",
+  "secondaryText": "#4f5a87",
+  "pen": "#2768cb",
+  "onPen": "#ffffff",
+  "added": "#4b6330",
+  "removed": "#a23737",
+  "syntax": {
+    "comment": "#5e6381",
+    "string": "#526d35",
+    "number": "#9c5100",
+    "keyword": "#7e46c8",
+    "operator": "#006a83",
+    "type": "#006c91",
+    "function": "#2463b8",
+    "macro": "#006c91",
+    "tag": "#bf214f",
+    "attribute": "#7e46c8",
+    "property": "#376e66",
+    "constant": "#9c5100",
+    "punctuation": "#536297"
+  }
+}

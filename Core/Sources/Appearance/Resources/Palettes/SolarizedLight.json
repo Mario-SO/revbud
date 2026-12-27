@@ -1,0 +1,28 @@
+{
+  "name": "Solarized Light",
+  "isDark": false,
+  "surface": "#eee8d5",
+  "background": "#fdf6e3",
+  "raised": "#fffbf0",
+  "text": "#4d626a",
+  "secondaryText": "#566c73",
+  "pen": "#a87f00",
+  "onPen": "#1b1500",
+  "added": "#606e00",
+  "removed": "#c42c2a",
+  "syntax": {
+    "comment": "#687272",
+    "string": "#217e77",
+    "number": "#c8337b",
+    "keyword": "#687700",
+    "operator": "#5f747b",
+    "type": "#8f6c00",
+    "function": "#2076b2",
+    "macro": "#c34815",
+    "tag": "#2076b2",
+    "attribute": "#586e75",
+    "property": "#2076b2",
+    "constant": "#c34815",
+    "punctuation": "#5f747b"
+  }
+}

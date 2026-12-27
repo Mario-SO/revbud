@@ -1,0 +1,28 @@
+{
+  "name": "One Dark",
+  "isDark": true,
+  "surface": "#21252b",
+  "background": "#282c34",
+  "raised": "#31363f",
+  "text": "#d7dae0",
+  "secondaryText": "#9da5b4",
+  "pen": "#61afef",
+  "onPen": "#1b1f26",
+  "added": "#98c379",
+  "removed": "#e17079",
+  "syntax": {
+    "comment": "#8f939c",
+    "string": "#98c379",
+    "number": "#d19a66",
+    "keyword": "#c678dd",
+    "operator": "#56b6c2",
+    "type": "#e5c07b",
+    "function": "#61afef",
+    "macro": "#56b6c2",
+    "tag": "#e17079",
+    "attribute": "#d19a66",
+    "property": "#e17079",
+    "constant": "#d19a66",
+    "punctuation": "#abb2bf"
+  }
+}

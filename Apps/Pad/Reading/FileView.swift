@@ -48,7 +48,7 @@ struct FileView: View {
             LineRow(line: line, highlights: highlights, mark: marks[line], number: number(under: line))
                 .line(line.id, of: file.path, in: lines)
                 .onTapGesture { tap(line) }
-        case .comment, .draft:
+        case .comment, .draft, .pair:
             EmptyView()
         }
     }

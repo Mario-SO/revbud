@@ -10,11 +10,23 @@ public struct Review: Hashable, Codable, Sendable, Identifiable {
     public private(set) var pullRequest: PullRequest
     public private(set) var comments: [Comment]
     public private(set) var openedAt: Date
+    /// The files the reviewer is done with, by path.
+    public private(set) var viewed: Set<String>
 
     public init(of pullRequest: PullRequest, openedAt: Date = .now) {
         self.pullRequest = pullRequest
         self.comments = []
         self.openedAt = openedAt
+        self.viewed = []
+    }
+
+    /// Reviews saved before files could be marked as viewed have no such list.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        pullRequest = try values.decode(PullRequest.self, forKey: .pullRequest)
+        comments = try values.decode([Comment].self, forKey: .comments)
+        openedAt = try values.decode(Date.self, forKey: .openedAt)
+        viewed = try values.decodeIfPresent(Set<String>.self, forKey: .viewed) ?? []
     }
 
     public var id: PullRequestLink { pullRequest.link }
@@ -43,13 +55,27 @@ extension Review {
         comments.removeAll { $0.id == id }
     }
 
+    /// Undoes removing a comment.
+    public mutating func putBack(_ comment: Comment) {
+        comments.append(comment)
+        sortComments()
+    }
+
     public mutating func reopen(at date: Date = .now) {
         openedAt = date
     }
 
+    public mutating func mark(_ paths: Set<String>, asViewed isViewed: Bool) {
+        if isViewed { viewed.formUnion(paths) } else { viewed.subtract(paths) }
+    }
+
     /// Moves on to the revision a second pass looked at, keeping the comments whose code is
-    /// still there. The others were dealt with, or need to be written again.
+    /// still there. The others were dealt with, or need to be written again. A file stays viewed
+    /// only if the author left it as it was.
     public mutating func moveOn(from secondPass: SecondPass) {
+        viewed = viewed.filter { path in
+            pullRequest.file(at: path).map { $0 == secondPass.pullRequest.file(at: path) } ?? false
+        }
         pullRequest = secondPass.pullRequest
         comments = comments.compactMap { comment in
             guard case .untouched(let passage) = secondPass.outcomes[comment.id] else { return nil }
@@ -79,6 +105,14 @@ extension Review {
     public func comments(in file: ChangedFile) -> [Comment] {
         comments.filter { $0.passage.path == file.path }
     }
+
+    /// The comment written under a line, or else the last one that is about it.
+    public func comment(on position: LinePosition, in path: String) -> Comment? {
+        let comments = comments.filter { $0.passage.path == path }
+        return comments.first { $0.passage.lastPosition == position } ?? comments.last { $0.passage.contains(position) }
+    }
+
+    public func hasViewed(_ file: ChangedFile) -> Bool { viewed.contains(file.path) }
 
     private mutating func sortComments() {
         let place = ReadingOrder(of: pullRequest)

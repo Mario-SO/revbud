@@ -1,0 +1,28 @@
+{
+  "name": "Solarized Dark",
+  "isDark": true,
+  "surface": "#00212b",
+  "background": "#002b36",
+  "raised": "#073642",
+  "text": "#a7b5b5",
+  "secondaryText": "#93a1a1",
+  "pen": "#b58900",
+  "onPen": "#001a21",
+  "added": "#859900",
+  "removed": "#e56563",
+  "syntax": {
+    "comment": "#809196",
+    "string": "#2aa198",
+    "number": "#dd629e",
+    "keyword": "#859900",
+    "operator": "#839496",
+    "type": "#b58900",
+    "function": "#3794d6",
+    "macro": "#d67147",
+    "tag": "#3794d6",
+    "attribute": "#93a1a1",
+    "property": "#3794d6",
+    "constant": "#d67147",
+    "punctuation": "#839496"
+  }
+}

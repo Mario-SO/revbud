@@ -13,6 +13,15 @@ public struct PullRequestLink: Hashable, Codable, Sendable {
     }
 }
 
+/// GitHub doesn't tell `Acme/App` from `acme/app`, so these are the same pull request.
+extension PullRequestLink {
+    public static func == (one: Self, other: Self) -> Bool { one.key == other.key }
+
+    public func hash(into hasher: inout Hasher) { hasher.combine(key) }
+
+    private var key: String { description.lowercased() }
+}
+
 extension PullRequestLink {
     /// Reads `https://github.com/owner/repository/pull/7`, with or without the scheme or a
     /// trailing `/files`, and the short form `owner/repository#7`.

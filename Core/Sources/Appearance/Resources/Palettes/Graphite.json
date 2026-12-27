@@ -6,14 +6,14 @@
   "raised": "#1f2227",
   "text": "#e3e6ea",
   "secondaryText": "#949ba6",
-  "pen": "#8bd3f2",
-  "onPen": "#08212d",
+  "pen": "#f5c451",
+  "onPen": "#241a04",
   "added": "#5fc48a",
   "removed": "#f07f78",
   "syntax": {
     "comment": "#868e9b",
     "string": "#a8d39a",
-    "number": "#e8b07c",
+    "number": "#eba58c",
     "keyword": "#b9a5f3",
     "operator": "#9aa3b0",
     "type": "#7fd1c7",
@@ -22,7 +22,7 @@
     "tag": "#86b9f7",
     "attribute": "#c3b6f0",
     "property": "#c9d3df",
-    "constant": "#e8cfa6",
+    "constant": "#dcc8b0",
     "punctuation": "#89919d"
   }
 }

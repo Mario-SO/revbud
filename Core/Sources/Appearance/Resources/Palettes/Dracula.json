@@ -1,0 +1,28 @@
+{
+  "name": "Dracula",
+  "isDark": true,
+  "surface": "#21222c",
+  "background": "#282a36",
+  "raised": "#343746",
+  "text": "#f8f8f2",
+  "secondaryText": "#b4b8d0",
+  "pen": "#ff79c6",
+  "onPen": "#282a36",
+  "added": "#50fa7b",
+  "removed": "#ff5555",
+  "syntax": {
+    "comment": "#8390b7",
+    "string": "#f1fa8c",
+    "number": "#bd93f9",
+    "keyword": "#ff79c6",
+    "operator": "#ff79c6",
+    "type": "#8be9fd",
+    "function": "#50fa7b",
+    "macro": "#ffb86c",
+    "tag": "#ff79c6",
+    "attribute": "#50fa7b",
+    "property": "#f8f8f2",
+    "constant": "#bd93f9",
+    "punctuation": "#c8cbdc"
+  }
+}

@@ -6,7 +6,7 @@
   "raised": "#313244",
   "text": "#cdd6f4",
   "secondaryText": "#a6adc8",
-  "pen": "#89dceb",
+  "pen": "#cba6f7",
   "onPen": "#11111b",
   "added": "#a6e3a1",
   "removed": "#f38ba8",
@@ -22,7 +22,7 @@
     "tag": "#89b4fa",
     "attribute": "#f9e2af",
     "property": "#b4befe",
-    "constant": "#eba0ac",
+    "constant": "#fab387",
     "punctuation": "#9399b2"
   }
 }

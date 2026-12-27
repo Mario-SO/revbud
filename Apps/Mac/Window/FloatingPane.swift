@@ -11,15 +11,20 @@ enum WindowLayout {
     static let topRowMiddle = margin + headerHeight / 2
     /// Room for the window buttons and the sidebar button beside them.
     static let windowControlsWidth: CGFloat = 136
+    /// Room for the file's name and a few words of code.
+    static let smallestPane = CGSize(width: 180, height: 100)
 }
 
 extension View {
-    func floatingPane() -> some View {
-        modifier(FloatingPane())
+    /// - Parameter isFocused: Outlines the pane that has the keyboard, where there are several.
+    func floatingPane(isFocused: Bool = false) -> some View {
+        modifier(FloatingPane(isFocused: isFocused))
     }
 }
 
 private struct FloatingPane: ViewModifier {
+    let isFocused: Bool
+
     @Environment(\.palette) private var palette
 
     private let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -28,7 +33,7 @@ private struct FloatingPane: ViewModifier {
         content
             .background(.palette(\.background))
             .clipShape(shape)
-            .overlay { shape.strokeBorder(.palette(\.text).opacity(palette.isDark ? 0.09 : 0.07)) }
+            .overlay { shape.strokeBorder(.palette(\.text).opacity(outline)).allowsHitTesting(false) }
             .background {
                 shape
                     .fill(.palette(\.background))
@@ -37,7 +42,24 @@ private struct FloatingPane: ViewModifier {
     }
 }
 
+private extension FloatingPane {
+    /// Strong enough to find the focused pane in the palettes with the softest text.
+    var outline: Double {
+        switch (isFocused, palette.isDark) {
+        case (true, true): 0.5
+        case (true, false): 0.75
+        case (false, true): 0.09
+        case (false, false): 0.07
+        }
+    }
+}
+
 extension EnvironmentValues {
     /// How far a pane's header stays clear of the window's controls when it runs under them.
     @Entry var headerInset: CGFloat = 0
+    /// How far it stays clear of the pane's own buttons on the other end.
+    @Entry var headerTrailingInset: CGFloat = 0
+    /// How much of the bottom the bar and the notices cover.
+    @Entry var bottomInset: CGFloat = 0
+    @Entry var isPaneNarrow = false
 }

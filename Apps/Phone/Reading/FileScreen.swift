@@ -69,7 +69,7 @@ struct FileScreen: View {
                 CommentNote(comment: comment, number: review.number(of: comment))
             }
             .buttonStyle(.plain)
-        case .draft:
+        case .draft, .pair:
             EmptyView()
         }
     }

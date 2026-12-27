@@ -1,0 +1,28 @@
+{
+  "name": "Vesper",
+  "isDark": true,
+  "surface": "#0a0a0a",
+  "background": "#101010",
+  "raised": "#1c1c1c",
+  "text": "#ffffff",
+  "secondaryText": "#a0a0a0",
+  "pen": "#ffc799",
+  "onPen": "#101010",
+  "added": "#99ffe4",
+  "removed": "#ff8080",
+  "syntax": {
+    "comment": "#8b8b8b",
+    "string": "#99ffe4",
+    "number": "#ffc799",
+    "keyword": "#a0a0a0",
+    "operator": "#a0a0a0",
+    "type": "#ffc799",
+    "function": "#ffc799",
+    "macro": "#ffc799",
+    "tag": "#ffc799",
+    "attribute": "#ffc799",
+    "property": "#ffffff",
+    "constant": "#ffc799",
+    "punctuation": "#a0a0a0"
+  }
+}

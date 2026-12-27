@@ -1,0 +1,28 @@
+{
+  "name": "Gruvbox Light",
+  "isDark": false,
+  "surface": "#f2e5bc",
+  "background": "#fbf1c7",
+  "raised": "#fdf6d8",
+  "text": "#3c3836",
+  "secondaryText": "#665c54",
+  "pen": "#b45309",
+  "onPen": "#ffffff",
+  "added": "#6d680d",
+  "removed": "#9d0006",
+  "syntax": {
+    "comment": "#786b5f",
+    "string": "#746f0d",
+    "number": "#8f3f71",
+    "keyword": "#9d0006",
+    "operator": "#417956",
+    "type": "#966211",
+    "function": "#417956",
+    "macro": "#af3a03",
+    "tag": "#417956",
+    "attribute": "#966211",
+    "property": "#076678",
+    "constant": "#8f3f71",
+    "punctuation": "#776b60"
+  }
+}

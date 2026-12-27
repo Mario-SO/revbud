@@ -1,0 +1,28 @@
+{
+  "name": "One Light",
+  "isDark": false,
+  "surface": "#f0f0f1",
+  "background": "#fafafa",
+  "raised": "#ffffff",
+  "text": "#383a42",
+  "secondaryText": "#696c77",
+  "pen": "#3a6ddc",
+  "onPen": "#ffffff",
+  "added": "#3d7a3c",
+  "removed": "#bb473c",
+  "syntax": {
+    "comment": "#727277",
+    "string": "#40813f",
+    "number": "#986801",
+    "keyword": "#a626a4",
+    "operator": "#017baf",
+    "type": "#9a6a01",
+    "function": "#3a6ddc",
+    "macro": "#017baf",
+    "tag": "#c44a3f",
+    "attribute": "#986801",
+    "property": "#c44a3f",
+    "constant": "#986801",
+    "punctuation": "#696c77"
+  }
+}

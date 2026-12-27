@@ -5,8 +5,12 @@ import PullRequests
 public struct GitHubPullRequestSource: PullRequestSource {
     private let api: GitHubAPI
 
-    public init(session: URLSession = .shared) {
-        api = GitHubAPI(session: session)
+    public init(account: GitHubAccount? = nil) {
+        self.init(session: .withoutTraces, account: account)
+    }
+
+    init(session: URLSession, account: GitHubAccount? = nil) {
+        api = GitHubAPI(session: session, account: account)
     }
 
     public func pullRequest(at link: PullRequestLink) async throws(PullRequestProblem) -> PullRequest {

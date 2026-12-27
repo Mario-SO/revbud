@@ -2,9 +2,22 @@ import Foundation
 
 /// A colour written the way palette files write it: `#8BD3F2`.
 public struct HexColor: Hashable, Sendable {
+    public static let white = HexColor(red: 1, green: 1, blue: 1)
+    public static let black = HexColor(red: 0, green: 0, blue: 0)
+
     public let red: Double
     public let green: Double
     public let blue: Double
+
+    /// Rounds to the 256 steps the written form has, so a colour equals itself after being
+    /// saved and read again.
+    public init(red: Double, green: Double, blue: Double) {
+        func stepped(_ channel: Double) -> Double { (min(max(channel, 0), 1) * 255).rounded() / 255 }
+
+        self.red = stepped(red)
+        self.green = stepped(green)
+        self.blue = stepped(blue)
+    }
 
     public init?(_ text: String) {
         guard text.wholeMatch(of: /#[0-9A-Fa-f]{6}/) != nil, let value = UInt32(text.dropFirst(), radix: 16)
@@ -14,6 +27,10 @@ public struct HexColor: Hashable, Sendable {
         green = Double(value >> 8 & 0xFF) / 255
         blue = Double(value & 0xFF) / 255
     }
+
+    public var text: String {
+        "#" + [red, green, blue].map { String(format: "%02X", Int(($0 * 255).rounded())) }.joined()
+    }
 }
 
 extension HexColor {
@@ -21,6 +38,31 @@ extension HexColor {
     public func contrast(with other: HexColor) -> Double {
         let (darker, lighter) = (min(luminance, other.luminance), max(luminance, other.luminance))
         return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    /// Moves towards white, keeping the hue and how vivid the colour is.
+    /// - Parameter amount: From 0 (as it is) to 1 (white).
+    public func lightened(by amount: Double) -> HexColor {
+        withLightness(lightness + (1 - lightness) * amount)
+    }
+
+    /// - Parameter amount: From 0 (as it is) to 1 (black).
+    public func darkened(by amount: Double) -> HexColor {
+        withLightness(lightness * (1 - amount))
+    }
+
+    /// Lightness as HSL has it. Mixing with black instead would turn amber into mud.
+    private var lightness: Double {
+        (max(red, green, blue) + min(red, green, blue)) / 2
+    }
+
+    private func withLightness(_ new: Double) -> HexColor {
+        /// How far the channels may spread from the middle at this lightness.
+        func room(_ lightness: Double) -> Double { min(lightness, 1 - lightness) }
+
+        let spread = room(lightness) > 0 ? room(new) / room(lightness) : 0
+        func move(_ channel: Double) -> Double { new + (channel - lightness) * spread }
+        return HexColor(red: move(red), green: move(green), blue: move(blue))
     }
 
     private var luminance: Double {
@@ -46,8 +88,7 @@ extension HexColor: Codable {
     }
 
     public func encode(to encoder: any Encoder) throws {
-        let channels = [red, green, blue].map { String(format: "%02X", Int(($0 * 255).rounded())) }
         var container = encoder.singleValueContainer()
-        try container.encode("#" + channels.joined())
+        try container.encode(text)
     }
 }

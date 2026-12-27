@@ -1,3 +1,4 @@
+import Foundation
 import PullRequests
 
 /// The parts of GitHub's JSON that are used, and how they become domain values.
@@ -31,6 +32,23 @@ struct PullRequestResponse: Decodable {
             changedFileCount: changedFiles
         )
     }
+}
+
+struct DeviceCodeResponse: Decodable {
+    let deviceCode: String
+    let userCode: String
+    let verificationUri: URL
+    let expiresIn: Int
+    let interval: Int
+}
+
+/// GitHub answers with status 200 even while it is still waiting, and says so in `error`.
+struct TokenResponse: Decodable {
+    let accessToken: String?
+    let expiresIn: Int?
+    let refreshToken: String?
+    let error: String?
+    let interval: Int?
 }
 
 struct FileResponse: Decodable {

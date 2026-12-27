@@ -20,9 +20,6 @@ public struct FixPrompt: Hashable, Sendable {
 
         text = sections.filter { !$0.isEmpty }.joined(separator: "\n\n") + "\n"
     }
-
-    /// A rough size, for deciding whether to split a very long review.
-    public var approximateTokenCount: Int { text.utf8.count / 3 }
 }
 
 extension FixPrompt {
