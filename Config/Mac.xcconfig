@@ -2,6 +2,8 @@ SDKROOT = macosx
 SUPPORTED_PLATFORMS = macosx
 MACOSX_DEPLOYMENT_TARGET = 27.0
 PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID_PREFIX).mac
+// Sparkle compares this one, so it follows the version people see.
+CURRENT_PROJECT_VERSION = $(MARKETING_VERSION)
 
 // A sandboxed app can't start a terminal or an editor's command.
 ENABLE_APP_SANDBOX = NO

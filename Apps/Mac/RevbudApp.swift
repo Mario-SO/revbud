@@ -14,6 +14,7 @@ struct RevbudApp: App {
     @State private var account: Account
     @State private var inbox: Inbox
     @State private var highlighter = HighlightJS()
+    @State private var updater = Updater()
 
     @NSApplicationDelegateAdaptor private var quitting: Quitting
 
@@ -38,13 +39,14 @@ struct RevbudApp: App {
                 .environment(quitting)
                 .environment(account)
                 .environment(inbox)
+                .environment(updater)
                 .environment(\.syntaxHighlighter, highlighter)
                 .usesPreferredPalette()
                 .usesPreferredCodeStyle()
                 .frame(minWidth: 760, minHeight: 480)
         }
         .defaultSize(width: 1180, height: 800)
-        .commands { ReviewCommands(desk: desk) }
+        .commands { ReviewCommands(desk: desk, updater: updater) }
 
         Settings {
             SettingsView()

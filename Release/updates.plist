@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- package.sh adds this to release builds only, so builds from Xcode never update themselves.
+     The private key is in the release Mac's login keychain, account "revbud". -->
+<plist version="1.0"><dict>
+  <key>SUFeedURL</key><string>https://downloads.revbud.app/appcast.xml</string>
+  <key>SUPublicEDKey</key><string>r8XiOmouuGDrYMJ0nvTIAdCNQ9iZF2XMu0vZ1MpDTkE=</string>
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUVerifyUpdateBeforeExtraction</key><true/>
+  <key>SURequireSignedFeed</key><true/>
+  <key>SUAutomaticallyUpdate</key><false/>
+  <key>SUAllowsAutomaticUpdates</key><false/>
+  <key>SUEnableSystemProfiling</key><false/>
+</dict></plist>

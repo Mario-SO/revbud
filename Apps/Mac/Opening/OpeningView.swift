@@ -9,6 +9,7 @@ struct OpeningView: View {
     @Environment(ReviewDesk.self) private var desk
     @Environment(Account.self) private var account
     @Environment(Inbox.self) private var inbox
+    @Environment(Updater.self) private var updater
     @AppStorage(OpeningPreference.showsWaitingList) private var showsWaitingList = true
     @State private var text = ""
     /// Set by Return on something that isn't a link, until it changes.
@@ -39,7 +40,17 @@ struct OpeningView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
-        .overlay(alignment: .topTrailing) { SettingsButton().padding(WindowLayout.margin) }
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 10) {
+                if let version = updater.available {
+                    Button("Update to \(version)…") { updater.check() }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                }
+                SettingsButton()
+            }
+            .padding(WindowLayout.margin)
+        }
         .floatingPane()
         .padding(WindowLayout.margin)
         .defaultFocus($isFieldFocused, true)

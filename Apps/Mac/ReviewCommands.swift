@@ -6,6 +6,7 @@ import SwiftUI
 /// The menus. Whatever they do in a review goes through its `ReadingSession`, like the keys.
 struct ReviewCommands: Commands {
     let desk: ReviewDesk
+    let updater: Updater
 
     @FocusedValue(\.readingSession) private var session
     @AppStorage(SidebarPreference.isShown) private var isSidebarShown = true
@@ -16,6 +17,11 @@ struct ReviewCommands: Commands {
     @AppStorage(TourPreference.isOver) private var isTourOver = false
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            if updater.works {
+                Button(updater.available.map { "Update to revbud \($0)…" } ?? "Check for Updates…") { updater.check() }
+            }
+        }
         CommandGroup(replacing: .newItem) {
             button("Open Pull Request…", .openPullRequest)
             button("Go to File…", .goToFile)
