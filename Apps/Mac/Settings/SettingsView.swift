@@ -47,6 +47,7 @@ struct SettingsView: View {
     private var page: some View {
         switch pane {
         case .gitHub: GitHubSettings()
+        case .interface: InterfaceSettings()
         case .themes: ThemeSettings()
         case .code: CodeSettings()
         case .files: FilesSettings()

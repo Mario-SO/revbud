@@ -19,7 +19,7 @@ Don't share a screen between apps, even when two look alike. Share the rule unde
 ## How it should read
 
 - Use the words people use: pull request, passage, comment, second pass. No managers, helpers or view models.
-- State lives in three places: `ReviewDesk` (the open review, saved), `Reader` (panes, cursor, folds, search) and `Markup` (what is being marked right now). The last two are not saved.
+- State lives in three places: `ReviewDesk` (the open review, saved), `Reader` (panes, tabs, cursor, folds, search) and `Markup` (what is being marked right now). The last two are not saved.
 - Whatever a key, a menu or the palette does goes through `ReadingSession.perform`. A new key goes in `KeyBinding.all` and a new menu shortcut in `WindowCommand.swift`, and every list of shortcuts follows.
 - Nothing started from the keyboard is animated, but for the pages of the welcome tour, which people see once. Pointer feedback takes less than 200 ms and respects Reduce Motion.
 - `pen` is only for the reviewer's marks and the main action. That action uses `.buttonStyle(.mainAction)`, once per screen. Every other control is neutral.

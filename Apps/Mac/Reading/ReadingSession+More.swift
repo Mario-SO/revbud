@@ -79,7 +79,7 @@ extension ReadingSession {
 
     func moveToDiscussion(backwards: Bool) {
         guard let conversation = desk.conversation else { return readConversation { self.moveToDiscussion(backwards: backwards) } }
-        let paths = Set(reader.files(in: reader.focusedPane).map(\.path))
+        let paths = Set(reader.filesInReach.map(\.path))
         let discussions = conversation.discussions.filter { $0.isInDiff && paths.contains($0.path) }
         guard !discussions.isEmpty else { return say("No thread from GitHub is on this code") }
         reader.moveToNext(of: discussions.compactMap(place), backwards: backwards)

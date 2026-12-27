@@ -69,6 +69,10 @@ extension ReadingCommand {
         case .focus(.down): KeyboardShortcut(.downArrow, modifiers: [.command, .option])
         case .zoomPane: KeyboardShortcut(.return, modifiers: [.command, .shift])
         case .makePanesEqual: KeyboardShortcut("=", modifiers: [.command, .control])
+        case .turnTab(1): KeyboardShortcut("]", modifiers: [.command, .shift])
+        case .turnTab(-1): KeyboardShortcut("[", modifiers: [.command, .shift])
+        // Whichever of the two there is to close: `ReviewCommands` decides.
+        case .closeTab: KeyboardShortcut("w")
         case .closePane: KeyboardShortcut("w")
         case .closeOtherPanes: KeyboardShortcut("w", modifiers: [.command, .option])
         default: nil

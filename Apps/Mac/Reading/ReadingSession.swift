@@ -32,6 +32,11 @@ final class ReadingSession {
     /// Where the pointer carries something, and where the panes are. Both in the window.
     var pointer = CGPoint.zero
     @ObservationIgnored var panesFrame = CGRect.zero
+    /// How much room the tabs of each pane have, and how far they are scrolled.
+    @ObservationIgnored var tabWidths: [PaneLayout.PaneID: Double] = [:]
+    @ObservationIgnored var tabOffsets: [PaneLayout.PaneID: Double] = [:]
+    /// Where the pointer holds a tab it carries, as a share of its width.
+    @ObservationIgnored var grip = 0.5
     /// Hears of every key before it does something, and may say no. The tour follows along with it.
     @ObservationIgnored var mayPerform: (ReadingCommand) -> Bool = { _ in true }
     /// The comment that was asked for, which tells apart those under the same line.
@@ -110,6 +115,9 @@ extension ReadingSession {
         case .movePane(let edge): reader.movePane(edge)
         case .closePane: close(reader.focusedPane)
         case .closeOtherPanes: reader.closeOtherPanes()
+        case .turnTab(let count): reader.turnTab(by: count)
+        case .goToTab(let number): reader.goToTab(number)
+        case .closeTab: if let path = reader.focusedPane.tabs.selected { closeTabs([path], in: reader.focusedPane) }
         case .toggleWholeDiff: reader.toggleWholeDiff()
 
         case .showKeys: panel = .keys
@@ -195,6 +203,22 @@ extension ReadingSession {
             showDraft(draft, at: .middle)
         }
         return true
+    }
+
+    /// Asks first when a comment is being written in one of them.
+    func closeTabs(_ paths: [String], in pane: ReadingPane) {
+        let close = { [reader] in reader.closeTabs(paths, in: pane) }
+        let isWritingThere = writingPane == pane.id && markup.draft?.subject.path.map(paths.contains) == true
+        if isWritingThere { leaveDraft(then: close) } else { close() }
+    }
+
+    /// Lets go of what is carried. A comment being written goes along with its tab.
+    func land() {
+        let carried = reader.carried
+        reader.land()
+        if case .tab(let path, let source) = carried, writingPane == source, markup.draft?.subject.path == path {
+            writingPane = reader.focusedPane.id
+        }
     }
 
     private func showDraft(_ draft: Markup.Draft, at placement: ReadingPane.Jump.Placement = .anywhere) {
@@ -371,9 +395,9 @@ extension ReadingSession {
         }
     }
 
-    /// Goes round the comments in this pane, one by one where a line has several.
+    /// Goes round the comments in reach, one by one where a line has several.
     private func moveToComment(backwards: Bool) {
-        let paths = Set(reader.files(in: reader.focusedPane).map(\.path))
+        let paths = Set(reader.filesInReach.map(\.path))
         let comments = desk.review?.comments.filter { $0.subject.path.map(paths.contains) == true } ?? []
 
         if let current = currentComment, isUnderCursor(current), let index = comments.firstIndex(of: current) {

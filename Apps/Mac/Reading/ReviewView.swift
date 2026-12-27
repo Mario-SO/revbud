@@ -14,6 +14,7 @@ struct ReviewView: View {
     @AppStorage(SidebarPreference.isShown) private var isSidebarShown = true
     @AppStorage(ReadingPreference.hidesWhitespaceKey) private var hidesWhitespace = false
     @AppStorage(ReadingPreference.showsWholeFiles) private var showsWholeFiles = false
+    @AppStorage(ReadingPreference.usesTabs) private var usesTabs = false
     @AppStorage(ReadingPreference.showsDiscussions) private var showsDiscussions = true
     @AppStorage(ReadingPreference.isConversationShown) private var isConversationShown = false
     @Environment(ReviewDesk.self) private var desk
@@ -64,6 +65,8 @@ struct ReviewView: View {
         .onChange(of: review.comments) { session.reader.keep(review.quotedLines) }
         .onChange(of: hidesWhitespace, initial: true) { session.reader.ignoresWhitespace = hidesWhitespace }
         .onChange(of: showsWholeFiles, initial: true) { session.reader.showsWholeFiles = showsWholeFiles }
+        // After the files are known, so that the first tab is the first of them.
+        .onChange(of: usesTabs, initial: true) { session.reader.useTabs(usesTabs) }
         .task(id: needsConversation) {
             guard needsConversation else { return }
             // A review from before revbud kept the description has to be read again for it.

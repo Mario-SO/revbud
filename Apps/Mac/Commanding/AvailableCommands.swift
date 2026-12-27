@@ -35,6 +35,8 @@ struct AvailableCommands: DynamicProperty {
             var shortcut = Shortcut(binding)
             // "These keys" means nothing where they aren't shown.
             if binding.command == .showKeys { shortcut.title = "Keyboard shortcuts" }
+            // With tabs, that shortcut is for the tab.
+            if binding.command == .closePane, session.reader.usesTabs { shortcut.menuKeys = nil }
             return PaletteCommand(shortcut: shortcut, group: binding.group.rawValue) { session.perform(binding.command) }
         }
     }
@@ -95,6 +97,9 @@ private extension ReadingSession {
         case .openInEditor: reader.currentFile.map { $0.change != .removed } == true
         case .moveToMatch: reader.matches != nil
         case .focus, .focusNextPane, .zoomPane, .makePanesEqual, .movePane, .closePane, .closeOtherPanes: reader.openPanes.count > 1
+        case .turnTab: reader.focusedPane.tabs.paths.count > 1
+        case .closeTab: !reader.focusedPane.tabs.isEmpty
+        case .toggleWholeDiff, .toggleFold, .foldAll, .unfoldAll: !reader.usesTabs
         default: true
         }
     }
