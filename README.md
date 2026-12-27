@@ -23,6 +23,7 @@ On the Mac:
 - **Catch up** on the description, the checks and what others said, beside the diff and under the lines it is about.
 - **Comment** on lines, on a file or on the whole pull request.
 - **Arrange** files in panes. ⌘D splits. Drag a file from the sidebar, or a pane by its top bar, and the others make room before you let go: at a side of a pane, along a whole side of the window, or in the place of another. Escape puts it back.
+- **Use tabs** if you prefer them to one long scroll: Settings › Interface. Each file you open gets a tab, each pane has its own, and a tab can be dragged along its row, to another pane, or to a side to split.
 - **Hide** what you don't review: generated files, tests, docs, or any pattern written as in `.gitignore`. Right-click a file or folder to hide it in that project.
 - **Hide the sidebar** with ⌘/ and the code has the whole window. Point at the left edge to see it for a moment.
 - **Find** a file with ⌘P, any command with ⌘K and text in the diff with ⌘F.

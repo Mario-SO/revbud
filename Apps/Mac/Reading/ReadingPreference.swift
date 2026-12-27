@@ -6,6 +6,8 @@ enum ReadingPreference {
     static let showsWholeFiles = "showsWholeFiles"
     /// What others said on GitHub, under the lines it is about.
     static let showsDiscussions = "showsDiscussions"
+    /// Whether every file opens in a tab, instead of all of them in one scroll.
+    static let usesTabs = "usesTabs"
     static let isConversationShown = "isConversationShown"
     static let conversationWidth = "conversationWidth"
 

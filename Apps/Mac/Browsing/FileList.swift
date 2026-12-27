@@ -139,7 +139,8 @@ extension FileList {
         case .search: place.wrappedValue = .search
         case .split(let edge): open(towards: edge)
         case .focus(.right), .focusNextPane, .cancel: reader.isInFileList = false
-        case .showKeys, .toggleSplitDiff, .zoomPane, .makePanesEqual, .closePane, .closeOtherPanes: session.perform(command)
+        case .showKeys, .toggleSplitDiff, .zoomPane, .makePanesEqual, .closePane, .closeOtherPanes,
+             .turnTab, .goToTab, .closeTab: session.perform(command)
         default: break
         }
     }

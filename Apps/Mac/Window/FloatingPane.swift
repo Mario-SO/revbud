@@ -7,6 +7,10 @@ import SwiftUI
 enum WindowLayout {
     static let margin: CGFloat = 8
     static let headerHeight: CGFloat = 36
+    /// The tabs over a pane, and the gap between the two. The tabs are in line with the sidebar's
+    /// tools.
+    static let tabHeight: CGFloat = 32
+    static let tabsHeight: CGFloat = headerHeight + 4
     /// The middle of the top row, shared by the window buttons, the tools and the pane's header.
     static let topRowMiddle = margin + headerHeight / 2
     /// Room for the window buttons.

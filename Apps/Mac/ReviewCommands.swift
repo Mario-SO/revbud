@@ -74,10 +74,11 @@ struct ReviewCommands: Commands {
             .disabled(session == nil)
     }
 
-    /// ⌘W closes a pane while there are several, and then the window, like tabs do.
+    /// ⌘W closes a tab while there is one, then a pane while there are several, and then the window.
     private var closing: some View {
-        Button(isAlone ? "Close Window" : "Close Pane") {
+        Button(hasTab ? "Close Tab" : isAlone ? "Close Window" : "Close Pane") {
             switch session {
+            case let session? where hasTab: session.perform(.closeTab)
             case let session? where !isAlone: session.perform(.closePane)
             case let session?: session.leaveDraft { NSApp.keyWindow?.performClose(nil) }
             case nil: NSApp.keyWindow?.performClose(nil)
@@ -85,6 +86,8 @@ struct ReviewCommands: Commands {
         }
         .keyboardShortcut(ReadingCommand.closePane.menuShortcut)
     }
+
+    private var hasTab: Bool { session?.reader.focusedPane.tabs.isEmpty == false }
 
     /// Also in the settings window, which has no session.
     private var isAlone: Bool { (session?.reader.openPanes.count ?? 1) == 1 }
@@ -142,6 +145,13 @@ struct ReviewCommands: Commands {
         }
         .disabled(isAlone)
         Divider()
+        Group {
+            button("Show Next Tab", .turnTab(1))
+            button("Show Previous Tab", .turnTab(-1))
+        }
+        .disabled((session?.reader.focusedPane.tabs.paths.count ?? 0) < 2)
+        Divider()
         button("Show Only This File", .toggleWholeDiff)
+            .disabled(session?.reader.usesTabs == true)
     }
 }

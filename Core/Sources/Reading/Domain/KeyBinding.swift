@@ -117,5 +117,8 @@ extension KeyBinding {
         KeyBinding("⌃w =", "Make panes equal", .panes, .makePanesEqual),
         KeyBinding("⌃w q", "Close this pane", .panes, .closePane),
         KeyBinding("⌃w o", "Close the other panes", .panes, .closeOtherPanes),
+        KeyBinding("gt", "Next tab, or tab 3 with 3gt", .panes, .turnTab(1)),
+        KeyBinding("gT", "Previous tab", .panes, .turnTab(-1)),
+        KeyBinding("⌃w c", "Close this tab", .panes, .closeTab),
     ]
 }

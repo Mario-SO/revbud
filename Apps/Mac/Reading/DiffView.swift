@@ -42,7 +42,8 @@ struct DiffView: View {
                 .slimScrollBar()
             }
             .onScrollGeometryChange(for: CGRect.self) { geometry in
-                geometry.visibleRect
+                // Without what lies under the title bar, where the scroll view reaches but nobody sees it.
+                geometry.visibleRect.divided(atDistance: geometry.contentInsets.top, from: .minYEdge).remainder
             } action: { old, rect in
                 visible = rect
                 if old.width > 0, old.width != rect.width { keepPlace(in: scroll) }
@@ -67,11 +68,13 @@ struct DiffView: View {
         .onAppear {
             pane.cursorOnScreen = cursorOnScreen
             pane.scrollHalfScreens = scrollHalfScreens
+            pane.topOnScreen = topOnScreen
             takeKeyboard()
         }
         .onDisappear {
             pane.cursorOnScreen = { $0 }
             pane.scrollHalfScreens = { _ in }
+            pane.topOnScreen = { nil }
         }
         .onChange(of: hasKeyboard) { takeKeyboard() }
         // A popover takes the keyboard with it when it closes.
@@ -111,6 +114,13 @@ struct DiffView: View {
             }
         }
         return lines.place(under: readable.minY).map { DiffCursor(path: $0.path, position: $0.position) } ?? cursor
+    }
+
+    /// What to come back to when another tab shows here for a while.
+    private func topOnScreen() -> ReadingPane.Sight? {
+        guard let place = lines.place(under: readable.minY), let frame = lines.frame(of: place) else { return nil }
+        let share = (frame.minY - visible.minY) / max(1, visible.height - frame.height)
+        return .init(cursor: DiffCursor(path: place.path, position: place.position), share: share)
     }
 
     // MARK: Scrolling
@@ -199,6 +209,10 @@ struct DiffView: View {
             scroll.scrollTo(place, anchor: .center)
             // A line that wasn't there yet, as after a very long comment, is only found the second time.
             Task { scroll.scrollTo(place, anchor: .center) }
+        case .back(let share):
+            let place = DiffPlace(path: jump.cursor.path, row: row)
+            scroll.scrollTo(place, anchor: UnitPoint(x: 0, y: share))
+            Task { scroll.scrollTo(place, anchor: UnitPoint(x: 0, y: share)) }
         case .anywhere:
             bringNearest(jump.cursor, row: row, into: scroll)
         }
