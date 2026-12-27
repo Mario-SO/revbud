@@ -10,7 +10,7 @@ struct ReviewBar: View {
     @Environment(Reader.self) private var reader
     @Environment(Markup.self) private var markup
     @Environment(ReadingSession.self) private var session
-    @AppStorage(PostingPreference.isOnKey) private var postsReviews = false
+    @AppStorage(PostingPreference.isOnKey) private var postsReviews = PostingPreference.startsOn
 
     var body: some View {
         // Writing a comment has a main action of its own.

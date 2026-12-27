@@ -23,7 +23,7 @@ struct AvailableCommands: DynamicProperty {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(CodeStylePreference.size) private var codeSize = CodeStyle().size
-    @AppStorage(PostingPreference.isOnKey) private var postsReviews = false
+    @AppStorage(PostingPreference.isOnKey) private var postsReviews = PostingPreference.startsOn
     @PreferredTheme private var theme
 
     var wrappedValue: [PaletteCommand] {
