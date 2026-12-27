@@ -13,6 +13,14 @@ public struct PullRequest: Hashable, Codable, Sendable {
     /// How many files GitHub says changed. It can be more than it was willing to list.
     public let changedFileCount: Int
 
+    /// What the author wrote about it, in Markdown. Nil in reviews saved before it was read.
+    public let description: String?
+    public let state: State?
+
+    public enum State: String, Codable, Sendable {
+        case open, draft, merged, closed
+    }
+
     public init(
         link: PullRequestLink,
         title: String,
@@ -20,7 +28,9 @@ public struct PullRequest: Hashable, Codable, Sendable {
         base: Branch,
         head: Branch,
         files: [ChangedFile],
-        changedFileCount: Int? = nil
+        changedFileCount: Int? = nil,
+        description: String? = nil,
+        state: State? = nil
     ) {
         self.link = link
         self.title = title
@@ -29,6 +39,8 @@ public struct PullRequest: Hashable, Codable, Sendable {
         self.head = head
         self.files = files
         self.changedFileCount = changedFileCount ?? files.count
+        self.description = description
+        self.state = state
     }
 }
 
@@ -39,6 +51,14 @@ extension PullRequest {
 
     /// Files that GitHub counted but did not send. Never let a partial review look complete.
     public var missingFileCount: Int { max(0, changedFileCount - files.count) }
+
+    /// The same pull request with its files shown in another way.
+    public func showing(_ files: [ChangedFile]) -> PullRequest {
+        PullRequest(
+            link: link, title: title, author: author, base: base, head: head, files: files,
+            changedFileCount: changedFileCount, description: description, state: state
+        )
+    }
 
     public func file(at path: String) -> ChangedFile? {
         files.first { $0.path == path }

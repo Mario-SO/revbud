@@ -8,45 +8,68 @@ import SwiftUI
 struct OpeningView: View {
     @Environment(ReviewDesk.self) private var desk
     @Environment(Account.self) private var account
+    @Environment(Inbox.self) private var inbox
+    @AppStorage(OpeningPreference.showsWaitingList) private var showsWaitingList = true
     @State private var text = ""
     /// Set by Return on something that isn't a link, until it changes.
     @State private var isNoLink = false
-    /// The recent review the arrows are on.
+    /// The pull request the arrows are on.
     @State private var selected: Review.ID?
     @FocusState private var isFieldFocused: Bool
 
+    /// The lists that show all they have.
+    @State private var unfolded: Set<OpeningList.Section> = []
+    @State private var height: CGFloat = 0
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 28) {
-                linkField
-                if !reviews.isEmpty { recentReviews }
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(spacing: 28) {
+                    linkField
+                    lists
+                }
+                .frame(maxWidth: 560)
+                .padding(40)
+                // The field stays where it is while the lists come and go under it.
+                .padding(.top, max(0, height * 0.16 - 20))
+                .frame(maxWidth: .infinity)
+                .slimScrollBar()
             }
-            .frame(maxWidth: 520)
-            .padding(40)
-            .frame(maxWidth: .infinity)
+            .onChange(of: selected) { if let selected { scroll.scrollTo(selected) } }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .defaultScrollAnchor(.center, for: .alignment)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
         .overlay(alignment: .topTrailing) { SettingsButton().padding(WindowLayout.margin) }
         .floatingPane()
         .padding(WindowLayout.margin)
         .defaultFocus($isFieldFocused, true)
         // The default only counts for a new window, not for coming back here from a review.
-        .task { isFieldFocused = true }
-        .onKeyPress(.downArrow) { select(by: 1) }
-        .onKeyPress(.upArrow) { select(by: -1) }
-        .onKeyPress(.escape) {
-            Task { await desk.resume() }
-            return .handled
-        }
+        .onAppear { Task { isFieldFocused = true } }
+        .onKeyPress(phases: [.down, .repeat], action: read)
         .onChange(of: text) {
             isNoLink = false
-            selected = nil
+            selected = isFiltering ? links.first : nil
         }
     }
 
+    private var isFiltering: Bool { link == nil && !text.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    private var list: OpeningList {
+        OpeningList(
+            waiting: showsWaitingList ? inbox.list : nil, reviews: desk.recentReviews, words: isFiltering ? text : ""
+        )
+    }
+
+    /// Those that show, from top to bottom.
+    private var links: [PullRequestLink] {
+        shown(list.toReview, of: .toReview).map(\.link) + shown(list.opened, of: .opened).map(\.link)
+            + shown(list.recent, of: .recent).map(\.id)
+    }
+
     /// Fewer beside a problem, which needs room to be explained.
-    private var reviews: ArraySlice<Review> { desk.recentReviews.prefix(desk.problem == nil ? 6 : 3) }
+    private func shown<Row>(_ rows: [Row], of section: OpeningList.Section) -> ArraySlice<Row> {
+        rows.prefix(isFiltering || unfolded.contains(section) ? .max : desk.problem == nil ? 6 : 3)
+    }
 
     private var link: PullRequestLink? { PullRequestLink(text) }
 
@@ -57,7 +80,7 @@ struct OpeningView: View {
     private var linkField: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                TextField("Paste a pull request link", text: $text)
+                TextField(hasLists ? "Paste a pull request link, or find one below" : "Paste a pull request link", text: $text)
                     .textFieldStyle(.plain)
                     .font(.title3)
                     .focused($isFieldFocused)
@@ -69,7 +92,7 @@ struct OpeningView: View {
                     Button("Open", action: open)
                         .buttonStyle(.mainAction)
                         .buttonBorderShape(.capsule)
-                        .disabled(link == nil)
+                        .disabled(link == nil && selected == nil)
                 }
             }
             .padding(.leading, 18)
@@ -105,11 +128,62 @@ struct OpeningView: View {
         }
     }
 
-    private var recentReviews: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(reviews) { review in
-                Button { open(review.id) } label: { RecentReviewRow(review: review, isSelected: review.id == selected) }
-                    .buttonStyle(.pressed)
+    private var hasLists: Bool { !list.toReview.isEmpty || !list.opened.isEmpty || !desk.recentReviews.isEmpty }
+
+    @ViewBuilder
+    private var lists: some View {
+        let list = list
+
+        VStack(alignment: .leading, spacing: 22) {
+            waiting(list.toReview, "Waiting for your review", as: .toReview, of: list)
+            waiting(list.opened, "Opened by you", as: .opened, of: list)
+            section("Recent", list.recent, as: .recent) { review in
+                RecentReviewRow(review: review, isSelected: review.id == selected)
+            }
+            if showsWaitingList, !isFiltering { WaitingNews() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func waiting(
+        _ rows: [WaitingPullRequest], _ title: LocalizedStringKey, as kind: OpeningList.Section, of list: OpeningList
+    ) -> some View {
+        section(title, rows, as: kind) { waiting in
+            WaitingRow(waiting: waiting, showsAuthor: kind == .toReview, commentCount: list.started[waiting.link], isSelected: waiting.link == selected)
+        }
+    }
+
+    @ViewBuilder
+    private func section<Row: Identifiable>(
+        _ title: LocalizedStringKey, _ rows: [Row], as kind: OpeningList.Section, @ViewBuilder label: @escaping (Row) -> some View
+    ) -> some View where Row.ID == PullRequestLink {
+        let shown = shown(rows, of: kind)
+
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                // Recent reviews alone need no name.
+                if kind != .recent || inbox.list?.isEmpty == false {
+                    HStack(spacing: 6) {
+                        Text(title)
+                        if rows.count > shown.count { Text(rows.count, format: .number).monospacedDigit().opacity(0.7) }
+                        Spacer()
+                        if rows.count > shown.count, desk.problem == nil {
+                            Button("Show all") { unfolded.insert(kind) }.buttonStyle(WordButtonStyle()).focusable(false)
+                        }
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.palette(\.secondaryText))
+                    .padding(.leading, 18)
+                    .padding(.trailing, 12)
+                    .frame(height: 24)
+                    .accessibilityAddTraits(.isHeader)
+                }
+                ForEach(shown) { row in
+                    Button { open(row.id) } label: { label(row) }
+                        .buttonStyle(.pressed)
+                        .focusable(false)
+                        .id(row.id)
+                }
             }
         }
     }
@@ -118,12 +192,27 @@ struct OpeningView: View {
         if let link = selected ?? link { open(link) } else { isNoLink = !text.isEmpty }
     }
 
-    /// From the field down through the reviews and back.
+    /// The arrows, and Vim's letters with Control, because letters alone are for the field.
+    private func read(_ press: KeyPress) -> KeyPress.Result {
+        let isControl = press.modifiers.contains(.control)
+
+        switch press.key {
+        case .downArrow: return select(by: 1)
+        case .upArrow: return select(by: -1)
+        case "n" where isControl, "j" where isControl: return select(by: 1)
+        case "p" where isControl, "k" where isControl: return select(by: -1)
+        case .escape:
+            if text.isEmpty { Task { await desk.resume() } } else { text = "" }
+            return .handled
+        default: return .ignored
+        }
+    }
+
+    /// From the field down through the lists and back.
     private func select(by step: Int) -> KeyPress.Result {
-        let ids = reviews.map(\.id)
-        guard !ids.isEmpty else { return .ignored }
-        let next = (selected.flatMap(ids.firstIndex) ?? -1) + step
-        selected = next < 0 ? nil : ids[min(next, ids.count - 1)]
+        guard !links.isEmpty else { return .ignored }
+        let next = (selected.flatMap(links.firstIndex) ?? -1) + step
+        selected = next < 0 ? nil : links[min(next, links.count - 1)]
         return .handled
     }
 
@@ -132,37 +221,52 @@ struct OpeningView: View {
     }
 }
 
+/// What there is to say when the list of waiting pull requests isn't there, or is empty.
+private struct WaitingNews: View {
+    @Environment(Account.self) private var account
+    @Environment(Inbox.self) private var inbox
+    @Environment(\.openSettings) private var openSettings
+    @AppStorage(SettingsPane.key) private var settingsPane = SettingsPane.gitHub
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if account.connection == nil {
+                // Not before it is known, or it would flash by at every start.
+                if account.isKnown, account.status == .signedOut {
+                    Text("Connect GitHub to see the pull requests waiting for you.")
+                    Button("Connect…") {
+                        settingsPane = .gitHub
+                        openSettings()
+                    }
+                    .buttonStyle(WordButtonStyle())
+                }
+            } else if let problem = inbox.problem, inbox.list == nil {
+                Text(problem.explanation).fixedSize(horizontal: false, vertical: true)
+                Button("Try again") { Task { await inbox.ask() } }.buttonStyle(WordButtonStyle())
+            } else if inbox.list == nil {
+                ProgressView().controlSize(.small)
+                Text("Looking for pull requests waiting for you…")
+            } else if inbox.list?.isEmpty == true {
+                Text("No pull request is waiting for you.")
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.palette(\.secondaryText))
+        .padding(.horizontal, 18)
+    }
+}
+
 private struct RecentReviewRow: View {
     let review: Review
     let isSelected: Bool
 
-    @State private var isHovered = false
-
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(review.pullRequest.title)
-                    .foregroundStyle(.palette(\.text))
-                    .lineLimit(1)
-                // The end tells two pull requests of one repository apart.
-                Text(review.id.description)
-                    .font(.callout)
-                    .foregroundStyle(.palette(\.secondaryText))
-                    .lineLimit(1)
-                    .truncationMode(.head)
-            }
-            Spacer(minLength: 16)
+        OpeningRow(title: review.pullRequest.title, isSelected: isSelected) {
+            // The end tells two pull requests of one repository apart.
+            Text(review.id.description).truncationMode(.head)
+        } end: {
             Text("^[\(review.comments.count) comment](inflect: true)")
-                .font(.callout)
-                .fixedSize()
-                .foregroundStyle(.palette(\.secondaryText))
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 8)
-        .background(.palette(\.text).opacity(isSelected ? 0.09 : isHovered ? 0.05 : 0), in: .rect(cornerRadius: 12))
-        .contentShape(.rect)
-        .onHover { isHovered = $0 }
         .help("\(review.pullRequest.title)\n\(review.id.description)")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

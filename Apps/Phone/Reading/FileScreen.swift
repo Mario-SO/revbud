@@ -51,8 +51,8 @@ struct FileScreen: View {
     @ViewBuilder
     private func view(for row: DiffRow, marks: LineMarks) -> some View {
         switch row {
-        case .gap(let context, _):
-            Text(context ?? " ")
+        case .gap(let gap):
+            Text(gap.label)
                 .font(.caption2.monospaced())
                 .foregroundStyle(.palette(\.secondaryText))
                 .lineLimit(1)
@@ -69,7 +69,8 @@ struct FileScreen: View {
                 CommentNote(comment: comment, number: review.number(of: comment))
             }
             .buttonStyle(.plain)
-        case .draft, .pair:
+        // Drafts are written in a sheet, and what GitHub says is only read on the Mac.
+        case .draft, .pair, .discussion:
             EmptyView()
         }
     }

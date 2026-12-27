@@ -100,5 +100,5 @@ extension FileKind {
 }
 
 private extension Review {
-    var pathsWithComments: Set<String> { Set(comments.map(\.passage.path)) }
+    var pathsWithComments: Set<String> { Set(comments.compactMap(\.subject.path)) }
 }

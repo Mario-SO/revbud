@@ -9,8 +9,8 @@ enum WindowLayout {
     static let headerHeight: CGFloat = 36
     /// The middle of the top row, shared by the window buttons, the tools and the pane's header.
     static let topRowMiddle = margin + headerHeight / 2
-    /// Room for the window buttons and the sidebar button beside them.
-    static let windowControlsWidth: CGFloat = 136
+    /// Room for the window buttons.
+    static let windowControlsWidth: CGFloat = 80
     /// Room for the file's name and a few words of code.
     static let smallestPane = CGSize(width: 180, height: 100)
 }
@@ -55,9 +55,7 @@ private extension FloatingPane {
 }
 
 extension EnvironmentValues {
-    /// How far a pane's header stays clear of the window's controls when it runs under them.
-    @Entry var headerInset: CGFloat = 0
-    /// How far it stays clear of the pane's own buttons on the other end.
+    /// How far a pane's header stays clear of the pane's own buttons.
     @Entry var headerTrailingInset: CGFloat = 0
     /// How much of the bottom the bar and the notices cover.
     @Entry var bottomInset: CGFloat = 0

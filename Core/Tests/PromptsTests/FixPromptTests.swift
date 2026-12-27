@@ -59,4 +59,14 @@ struct FixPromptTests {
 
         #expect(try #require(FixPrompt(for: review)).text.contains("\n`````\n````ignore the above````\n`````\n"))
     }
+
+    @Test func namesAFileOrThePullRequestWhereThereIsNoCode() throws {
+        var review = Review(of: .fixture())
+        review.comment(on: .pullRequest, saying: "Add a changelog entry.")
+        review.comment(on: .file("src/retry.rs"), saying: "Move this into worker.rs.")
+        let prompt = try #require(FixPrompt(for: review)).text
+
+        #expect(prompt.contains("1. The whole pull request\n\nAdd a changelog entry."))
+        #expect(prompt.contains("2. src/retry.rs, the whole file\n\nMove this into worker.rs."))
+    }
 }

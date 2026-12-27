@@ -7,10 +7,14 @@ import SwiftUI
 struct GitHubConnection: View {
     /// Whose repositories a new token should read, when that is known.
     var owner: String?
+    /// Starts with room for another token, where the one there is may not do enough.
+    var replacesToken = false
 
     @Environment(Account.self) private var account
     @Environment(\.openURL) private var openURL
     @State private var isUsingToken = false
+
+    private var isReplacing: Bool { isUsingToken || replacesToken }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -35,10 +39,16 @@ struct GitHubConnection: View {
                 Text("Connected as \(connection.name)")
                 HStack {
                     Button("Change access on GitHub…") { openURL(connection.accessPage) }
+                    if !isReplacing { Button("Use another token…") { isUsingToken = true } }
                     Button("Disconnect") { Task { await account.disconnect() } }
+                }
+                if isReplacing { TokenEntry(owner: owner) }
+                if let problem = account.problem {
+                    Text(problem.explanation).foregroundStyle(.palette(\.removed))
                 }
             }
         }
+        .onChange(of: account.connection) { isUsingToken = false }
     }
 }
 
@@ -74,6 +84,7 @@ private struct TokenEntry: View {
     @Environment(Account.self) private var account
     @Environment(\.openURL) private var openURL
     @State private var token = ""
+    @AppStorage(PostingPreference.isOnKey) private var postsReviews = false
 
     var body: some View {
         HStack {
@@ -83,7 +94,9 @@ private struct TokenEntry: View {
                 .onSubmit(connect)
             Button("Connect", action: connect).disabled(token.isEmpty)
         }
-        Button("Make a read-only token on GitHub…") { openURL(account.tokenPage(for: owner)) }
+        Button(postsReviews ? "Make a token that can post reviews…" : "Make a read-only token on GitHub…") {
+            openURL(account.tokenPage(for: owner, canPost: postsReviews))
+        }
     }
 
     private func connect() {

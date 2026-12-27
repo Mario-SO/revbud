@@ -12,6 +12,9 @@ struct CodeSettings: View {
     @AppStorage(CodeStylePreference.isSplit) private var isSplit = Self.standard.isSplit
     @AppStorage(CodeStylePreference.showsWordChanges) private var showsWordChanges = Self.standard.showsWordChanges
 
+    @AppStorage(ReadingPreference.hidesWhitespaceKey) private var hidesWhitespace = false
+    @AppStorage(ReadingPreference.showsWholeFiles) private var showsWholeFiles = false
+
     var body: some View {
         VStack(spacing: 0) {
             CodeSample()
@@ -46,6 +49,16 @@ struct CodeSettings: View {
                 Toggle(isOn: $showsWordChanges) {
                     Text("Highlight changed words")
                     Text("Shows which part of a line is different, not only that it is.")
+                        .foregroundStyle(.palette(\.secondaryText))
+                }
+                Toggle(isOn: $hidesWhitespace) {
+                    Text("Hide whitespace changes")
+                    Text("Lines that only moved in or out count as unchanged.")
+                        .foregroundStyle(.palette(\.secondaryText))
+                }
+                Toggle(isOn: $showsWholeFiles) {
+                    Text("Show whole files")
+                    Text("Shows the unchanged lines too. Each file can still show its changes alone.")
                         .foregroundStyle(.palette(\.secondaryText))
                 }
             }

@@ -9,6 +9,9 @@ struct KeySequenceTests {
         ("gg", .move(.toTop)),
         ("40G", .move(.toLine(40))),
         ("2]c", .move(.changes(2))),
+        ("J", .markLines(1)),
+        ("3K", .markLines(-3)),
+        ("]f", .move(.files(1))),
         ("zM", .foldAll),
         ("m", .toggleViewed),
     ])

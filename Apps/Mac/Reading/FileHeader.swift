@@ -12,12 +12,9 @@ struct FileHeader: View {
 
     @Environment(ReadingSession.self) private var session
     @Environment(Reader.self) private var reader
-    @Environment(\.headerInset) private var headerInset
     @Environment(\.headerTrailingInset) private var trailingInset
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var isHovered = false
-    /// Whether it is at the top of the pane, under the window's controls.
-    @State private var isAtTop = false
 
     var body: some View {
         // The name comes first. As the pane gets narrow the rest goes, the least useful before.
@@ -27,15 +24,10 @@ struct FileHeader: View {
             row(name: 80, isCounted: false, viewed: "")
             row(name: 0, isCounted: false, viewed: nil)
         }
-        .padding(.leading, isAtTop ? max(10, headerInset) : 10)
+        .padding(.leading, 10)
         .padding(.trailing, max(10, trailingInset))
         .frame(height: WindowLayout.headerHeight)
         .background(.palette(\.background))
-        .onGeometryChange(for: Bool.self) { [reach = WindowLayout.headerHeight - 5] in
-            $0.frame(in: .scrollView).minY < reach
-        } action: {
-            isAtTop = $0
-        }
         .onHover { isHovered = $0 }
         .contextMenu { FileMenu(file: file, isViewed: isViewed, pane: pane) }
         .overlay(alignment: .bottom) { Divider() }
@@ -59,21 +51,41 @@ struct FileHeader: View {
                     .fixedSize()
                     .layoutPriority(2)
             }
-            // The button takes no room of its own: it shows where some is left.
+            // The buttons take no room of their own: they show where some is left.
             Color.clear
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: .leading) {
                     ViewThatFits(in: .horizontal) {
-                        QuietButton("Copy path", systemImage: "square.on.square", action: copyPath)
-                            .opacity(isHovered ? 1 : 0)
+                        HStack(spacing: 0) {
+                            copyButton
+                            QuietButton("Comment on this file (C)", systemImage: "text.bubble") { session.comment(on: file, in: pane) }
+                            if hasMore { wholeFileButton }
+                        }
+                        copyButton
                         Color.clear.frame(width: 0)
                     }
+                    .opacity(isHovered ? 1 : 0)
                 }
             if let viewed {
                 ViewedButton(words: viewed, isViewed: isViewed) { session.toggleViewed(file) }.layoutPriority(2)
             }
         }
     }
+
+    private var copyButton: some View {
+        QuietButton("Copy path (Y)", systemImage: "square.on.square", action: copyPath)
+    }
+
+    private var wholeFileButton: some View {
+        let isWhole = reader.isWhole(file.path)
+        return QuietButton(
+            isWhole ? "Show only the changes (zO)" : "Show the whole file (zO)",
+            systemImage: isWhole ? "arrow.down.and.line.horizontal.and.arrow.up" : "arrow.up.and.line.horizontal.and.arrow.down"
+        ) { session.showWhole(file.path, !isWhole) }
+    }
+
+    /// Whether anything of the file is left out, or was before all of it was shown.
+    private var hasMore: Bool { reader.isWhole(file.path) || file.gaps.contains { $0 != nil } }
 
     private func title(_ width: CGFloat) -> some View {
         HStack(spacing: 6) {

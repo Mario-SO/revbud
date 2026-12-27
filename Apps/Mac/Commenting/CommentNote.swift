@@ -7,19 +7,20 @@ import SwiftUI
 struct CommentNote: View {
     let comment: Comment
     let number: Int
-    let pane: ReadingPane
+    /// Nil for one that is beside the diff and not in it.
+    let pane: ReadingPane?
 
     @Environment(ReviewDesk.self) private var desk
     @Environment(ReadingSession.self) private var session
     @State private var isHovered = false
 
     var body: some View {
-        NoteRow(number: number, isCurrent: isCurrent) {
+        NoteRow(number: number, isCurrent: isCurrent, isTied: comment.passage != nil) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(comment.text).textSelection(.enabled)
 
-                if let outcome = desk.secondPass?.outcomes[comment.id] {
-                    Text(outcome.label)
+                if let status {
+                    Text(status)
                         .font(.callout)
                         .foregroundStyle(.palette(\.secondaryText))
                 }
@@ -44,6 +45,13 @@ struct CommentNote: View {
         .accessibilityAction(named: "Delete", delete)
     }
 
+    /// What became of it, on GitHub and in the code.
+    private var status: String? {
+        let isPosted = desk.review?.posted.contains(comment.id) == true
+        let parts = [isPosted ? "On GitHub" : nil, desk.secondPass?.outcomes[comment.id]?.label].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     @ViewBuilder
     private var actions: some View {
         Button("Edit", action: edit)
@@ -51,7 +59,7 @@ struct CommentNote: View {
     }
 
     /// The one `e` and `dc` are about.
-    private var isCurrent: Bool { pane === session.reader.focusedPane && session.currentComment?.id == comment.id }
+    private var isCurrent: Bool { pane != nil && pane === session.reader.focusedPane && session.currentComment?.id == comment.id }
 
     private func edit() { session.edit(comment, in: pane) }
 
@@ -78,13 +86,21 @@ struct NoteRow<Content: View>: View {
     let number: Int
     var isDraft = false
     var isCurrent = false
+    /// Whether the bracket around some lines ends here.
+    var isTied = true
     @ViewBuilder let content: Content
 
     @Environment(\.gutter) private var gutter
 
     var body: some View {
         HStack(alignment: .top, spacing: 7) {
-            TiedCommentNumber(number, isDraft: isDraft, isCurrent: isCurrent, tieLength: max(12, gutter.width - 25))
+            if isTied {
+                TiedCommentNumber(number, isDraft: isDraft, isCurrent: isCurrent, tieLength: tieLength)
+            } else {
+                CommentNumber(number, isDraft: isDraft, isCurrent: isCurrent)
+                    .padding(.top, 11)
+                    .padding(.leading, tieLength)
+            }
             content
                 .font(.system(size: 14))
                 .lineSpacing(3)
@@ -98,4 +114,7 @@ struct NoteRow<Content: View>: View {
         .overlay(alignment: .top) { Divider() }
         .overlay(alignment: .bottom) { Divider() }
     }
+
+    /// Lines the words up with the code.
+    private var tieLength: CGFloat { max(12, gutter.width - 25) }
 }

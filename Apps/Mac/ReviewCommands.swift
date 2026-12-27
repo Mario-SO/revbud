@@ -10,6 +10,9 @@ struct ReviewCommands: Commands {
     @FocusedValue(\.readingSession) private var session
     @AppStorage(SidebarPreference.isShown) private var isSidebarShown = true
     @AppStorage(CodeStylePreference.isSplit) private var isSplit = CodeStyle().isSplit
+    @AppStorage(ReadingPreference.hidesWhitespaceKey) private var hidesWhitespace = false
+    @AppStorage(ReadingPreference.isConversationShown) private var isConversationShown = false
+    @AppStorage(PostingPreference.isOnKey) private var postsReviews = false
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -31,7 +34,11 @@ struct ReviewCommands: Commands {
         CommandGroup(replacing: .sidebar) {
             Button(isSidebarShown ? "Hide Sidebar" : "Show Sidebar") { SidebarPreference.toggle() }
                 .keyboardShortcut(WindowCommand.toggleSidebar.shortcut)
+            button(isConversationShown ? "Hide Conversation" : "Show Conversation", .toggleConversation)
+            Divider()
             button(isSplit ? "Unified Diff" : "Side by Side Diff", .toggleSplitDiff)
+            button(hidesWhitespace ? "Show Whitespace Changes" : "Hide Whitespace Changes", .toggleWhitespace)
+            button("Whole File or Changes Alone", .toggleWholeFile)
             Divider()
             codeSizes
         }
@@ -81,7 +88,13 @@ struct ReviewCommands: Commands {
     private var review: some View {
         button("Copy Prompt", .copyPrompt)
             .disabled(desk.review?.comments.isEmpty ?? true)
+        if postsReviews { button("Post to GitHub…", .postReview) }
+        Divider()
+        button("Comment on File…", .commentOnFile)
+        button("Comment on Pull Request…", .commentOnPullRequest)
+        Divider()
         button("Mark File as Viewed", .toggleViewed)
+        button("Open in Your Editor", .openInEditor)
         Divider()
         button("Check for New Commits", .lookAgain)
             .disabled(desk.activity != .idle)

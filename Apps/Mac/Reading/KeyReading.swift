@@ -58,8 +58,8 @@ private extension Keystroke {
         let isControl = press.modifiers.contains(.control)
 
         switch press.key {
-        case .downArrow: self.init("j")
-        case .upArrow: self.init("k")
+        case .downArrow: self.init(press.modifiers.contains(.shift) ? "J" : "j")
+        case .upArrow: self.init(press.modifiers.contains(.shift) ? "K" : "k")
         case .leftArrow: self.init("h")
         case .rightArrow: self.init("l")
         case .pageDown: self.init("d", isControl: true)

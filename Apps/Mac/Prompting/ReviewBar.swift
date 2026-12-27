@@ -9,6 +9,8 @@ struct ReviewBar: View {
 
     @Environment(Reader.self) private var reader
     @Environment(Markup.self) private var markup
+    @Environment(ReadingSession.self) private var session
+    @AppStorage(PostingPreference.isOnKey) private var postsReviews = false
 
     var body: some View {
         // Writing a comment has a main action of its own.
@@ -18,14 +20,31 @@ struct ReviewBar: View {
             bar {
                 CommentStrip(review: review)
                 // The way out is never what gives way.
-                CopyPromptButton(review: review).fixedSize()
+                HStack(spacing: 6) {
+                    postButton
+                    CopyPromptButton(review: review)
+                }
+                .fixedSize()
             }
         } else if reader.files.contains(where: { !$0.hunks.isEmpty }) {
             bar {
-                Text(markup.selection == nil ? "Press c to comment on a line, or drag across several" : "Press c to comment")
+                Text(markup.selection == nil ? "Press c to comment on a line, or hold ⇧ and move to mark several" : "Press c to comment")
                     .foregroundStyle(.palette(\.text))
                     .padding(.trailing, 7)
+                postButton
             }
+        }
+    }
+
+    /// Also without a comment, because a review may only approve.
+    @ViewBuilder
+    private var postButton: some View {
+        if postsReviews {
+            Button("Post…") { session.perform(.postReview) }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.large)
+                .help("Post to GitHub (⌥⌘P)")
         }
     }
 

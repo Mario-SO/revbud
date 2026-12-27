@@ -1,0 +1,4 @@
+The Neovim logo is by Jason Long, under CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+It comes from https://neovim.io and wasn't changed.
+
+The icons of the other editors are not in this repository. They are read from the apps on the Mac.

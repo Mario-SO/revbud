@@ -3,8 +3,8 @@ import PullRequests
 
 /// One person's reading of a pull request at one revision, with everything they marked.
 ///
-/// Comments are always in reading order: by file, then by the line they end on, then by when
-/// they were written. A comment's number is its place in that order, and the same number is
+/// Comments are always in reading order: about the whole pull request first, then by file, then by
+/// the line they end on, then by when they were written. A comment's number is its place in that order, and the same number is
 /// used in the diff and in the prompt.
 public struct Review: Hashable, Codable, Sendable, Identifiable {
     public private(set) var pullRequest: PullRequest
@@ -12,21 +12,25 @@ public struct Review: Hashable, Codable, Sendable, Identifiable {
     public private(set) var openedAt: Date
     /// The files the reviewer is done with, by path.
     public private(set) var viewed: Set<String>
+    /// The comments that are on GitHub already.
+    public private(set) var posted: Set<Comment.ID>
 
     public init(of pullRequest: PullRequest, openedAt: Date = .now) {
         self.pullRequest = pullRequest
         self.comments = []
         self.openedAt = openedAt
         self.viewed = []
+        self.posted = []
     }
 
-    /// Reviews saved before files could be marked as viewed have no such list.
+    /// Reviews saved before files could be marked as viewed, or comments posted, have no such lists.
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         pullRequest = try values.decode(PullRequest.self, forKey: .pullRequest)
         comments = try values.decode([Comment].self, forKey: .comments)
         openedAt = try values.decode(Date.self, forKey: .openedAt)
         viewed = try values.decodeIfPresent(Set<String>.self, forKey: .viewed) ?? []
+        posted = try values.decodeIfPresent(Set<Comment.ID>.self, forKey: .posted) ?? []
     }
 
     public var id: PullRequestLink { pullRequest.link }
@@ -35,13 +39,18 @@ public struct Review: Hashable, Codable, Sendable, Identifiable {
 extension Review {
     /// Ignores empty text, so an abandoned composer never becomes a comment.
     @discardableResult
-    public mutating func comment(on passage: Passage, saying text: String) -> Comment.ID? {
+    public mutating func comment(on subject: Comment.Subject, saying text: String) -> Comment.ID? {
         guard let text = text.meaningful else { return nil }
 
-        let comment = Comment(passage: passage, text: text)
+        let comment = Comment(on: subject, text: text)
         comments.append(comment)
         sortComments()
         return comment.id
+    }
+
+    @discardableResult
+    public mutating func comment(on passage: Passage, saying text: String) -> Comment.ID? {
+        comment(on: .lines(passage), saying: text)
     }
 
     /// Clearing the text removes the comment.
@@ -61,6 +70,18 @@ extension Review {
         sortComments()
     }
 
+    public mutating func markAsPosted(_ comments: [Comment]) { posted.formUnion(comments.map(\.id)) }
+
+    /// Takes what doesn't depend on the commits, such as the title, which may have been edited since.
+    public mutating func refresh(from latest: PullRequest) {
+        guard latest.head.revision == pullRequest.head.revision else { return }
+        pullRequest = PullRequest(
+            link: pullRequest.link, title: latest.title, author: latest.author, base: pullRequest.base, head: pullRequest.head,
+            files: pullRequest.files, changedFileCount: pullRequest.changedFileCount,
+            description: latest.description, state: latest.state
+        )
+    }
+
     public mutating func reopen(at date: Date = .now) {
         openedAt = date
     }
@@ -70,18 +91,19 @@ extension Review {
     }
 
     /// Moves on to the revision a second pass looked at, keeping the comments whose code is
-    /// still there. The others were dealt with, or need to be written again. A file stays viewed
+    /// still there. The others were dealt with, or need to be written again. What was said about a
+    /// file or the whole pull request stays while there is such a file. A file stays viewed
     /// only if the author left it as it was.
     public mutating func moveOn(from secondPass: SecondPass) {
         viewed = viewed.filter { path in
             pullRequest.file(at: path).map { $0 == secondPass.pullRequest.file(at: path) } ?? false
         }
         pullRequest = secondPass.pullRequest
-        comments = comments.compactMap { comment in
-            guard case .untouched(let passage) = secondPass.outcomes[comment.id] else { return nil }
+        comments = comments.compactMap { comment -> Comment? in
+            guard let subject = secondPass.subject(of: comment) else { return nil }
 
             var comment = comment
-            comment.passage = passage
+            comment.subject = subject
             return comment
         }
         sortComments()
@@ -93,23 +115,28 @@ extension Review {
         (comments.firstIndex { $0.id == comment.id } ?? comments.count) + 1
     }
 
-    /// The number a new comment on this passage would get.
-    public func number(forNew passage: Passage) -> Int {
+    /// The number a new comment on this would get.
+    public func number(forNew subject: Comment.Subject) -> Int {
         var review = self
-        let comment = Comment(passage: passage, text: "")
+        let comment = Comment(on: subject, text: "")
         review.comments.append(comment)
         review.sortComments()
         return review.number(of: comment)
     }
 
+    /// About a file or some of its lines.
     public func comments(in file: ChangedFile) -> [Comment] {
-        comments.filter { $0.passage.path == file.path }
+        comments.filter { $0.subject.path == file.path }
     }
+
+    /// About no file in particular.
+    public var commentsOnTheWhole: [Comment] { comments.filter { $0.subject == .pullRequest } }
 
     /// The comment written under a line, or else the last one that is about it.
     public func comment(on position: LinePosition, in path: String) -> Comment? {
-        let comments = comments.filter { $0.passage.path == path }
-        return comments.first { $0.passage.lastPosition == position } ?? comments.last { $0.passage.contains(position) }
+        let comments = comments.filter { $0.subject.path == path }
+        return comments.first { $0.passage?.lastPosition == position }
+            ?? comments.last { $0.passage?.contains(position) == true }
     }
 
     public func hasViewed(_ file: ChangedFile) -> Bool { viewed.contains(file.path) }
@@ -118,13 +145,13 @@ extension Review {
         let place = ReadingOrder(of: pullRequest)
         comments = comments
             .enumerated()
-            .map { (comment: $1, place: place(of: $1.passage) + [$0]) }
+            .map { (comment: $1, place: place(of: $1.subject) + [$0]) }
             .sorted { $0.place.lexicographicallyPrecedes($1.place) }
             .map(\.comment)
     }
 }
 
-/// Turns a passage into its place in the pull request: file, then last line.
+/// Turns a subject into its place in the pull request: file, then last line.
 private struct ReadingOrder {
     private let places: [String: [LinePosition: Int]]
     private let files: [String: Int]
@@ -143,11 +170,24 @@ private struct ReadingOrder {
         )
     }
 
-    func callAsFunction(of passage: Passage) -> [Int] {
-        [
-            files[passage.path] ?? .max,
-            places[passage.path]?[passage.lastPosition] ?? .max,
-        ]
+    func callAsFunction(of subject: Comment.Subject) -> [Int] {
+        switch subject {
+        case .pullRequest: [-1]
+        case .file(let path): [files[path] ?? .max, -1]
+        case .lines(let passage): [files[passage.path] ?? .max] + place(of: passage.lastPosition, in: passage.path)
+        }
+    }
+
+    /// A line the diff leaves out comes after the last one before it that the diff has.
+    private func place(of position: LinePosition, in path: String) -> [Int] {
+        let places = places[path] ?? [:]
+        if let place = places[position] { return [place, 0] }
+        guard case .new(let number) = position else { return [.max, 0] }
+
+        let before = places.compactMap { line, place in
+            if case .new(let other) = line, other < number { place } else { nil }
+        }.max()
+        return [before ?? -1, number]
     }
 }
 

@@ -1,3 +1,4 @@
+import Accounts
 import DesignSystem
 import PullRequests
 import Reading
@@ -11,7 +12,12 @@ struct ReviewView: View {
     @State private var session: ReadingSession
     @FileFilterPreference private var filter
     @AppStorage(SidebarPreference.isShown) private var isSidebarShown = true
+    @AppStorage(ReadingPreference.hidesWhitespaceKey) private var hidesWhitespace = false
+    @AppStorage(ReadingPreference.showsWholeFiles) private var showsWholeFiles = false
+    @AppStorage(ReadingPreference.showsDiscussions) private var showsDiscussions = true
+    @AppStorage(ReadingPreference.isConversationShown) private var isConversationShown = false
     @Environment(ReviewDesk.self) private var desk
+    @Environment(Account.self) private var account
     @Environment(\.codeStyle) private var codeStyle
     @Environment(\.undoManager) private var undoManager
     @Environment(Quitting.self) private var quitting
@@ -26,13 +32,15 @@ struct ReviewView: View {
     var body: some View {
         let files = _filter.files(in: review)
 
-        SidebarLayout {
+        SidebarLayout(isInUse: session.reader.isInFileList || session.reader.carried != nil) {
             FileSidebar(review: review)
         } pane: {
-            PaneGrid(review: review)
-                .environment(\.bottomInset, bottomHeight)
-                .overlay(alignment: .bottom) { bottom }
-                .overlay { panel }
+            WithConversation(review: review) {
+                PaneGrid(review: review)
+                    .environment(\.bottomInset, bottomHeight)
+                    .overlay(alignment: .bottom) { bottom }
+            }
+            .overlay { panel }
         } tools: {
             QuietButton("Go to file", systemImage: "magnifyingglass") { session.perform(.goToFile) }
             QuietButton("Check for new commits", systemImage: "arrow.clockwise") { session.perform(.lookAgain) }
@@ -51,14 +59,33 @@ struct ReviewView: View {
         .environment(session.markup)
         .focusedSceneValue(\.readingSession, session)
         .navigationTitle(review.pullRequest.title)
-        .onChange(of: files, initial: true) { session.reader.read(review.pullRequest, files: files) }
-        .onChange(of: review.pullRequest.head) { session.reader.read(review.pullRequest, files: files) }
+        .onChange(of: files, initial: true) { read(files) }
+        .onChange(of: review.pullRequest.head) { read(files) }
+        .onChange(of: review.comments) { session.reader.keep(review.quotedLines) }
+        .onChange(of: hidesWhitespace, initial: true) { session.reader.ignoresWhitespace = hidesWhitespace }
+        .onChange(of: showsWholeFiles, initial: true) { session.reader.showsWholeFiles = showsWholeFiles }
+        .task(id: needsConversation) {
+            guard needsConversation else { return }
+            // A review from before revbud kept the description has to be read again for it.
+            if review.pullRequest.state == nil { await desk.lookAgain() }
+            await desk.readConversation()
+        }
         .onChange(of: isSidebarShown) { if !isSidebarShown { session.reader.isInFileList = false } }
         .onChange(of: desk.removedComments.count) { before, now in if now > before { offerUndo() } }
         .onAppear { quitting.session = session }
         .onDisappear { undoManager?.removeAllActions(withTarget: desk) }
         .asksBeforeLosingAComment(in: session)
         .onChange(of: codeStyle.isSplit, initial: true) { session.reader.isSplitDiff = codeStyle.isSplit }
+    }
+
+    private func read(_ files: [ChangedFile]) {
+        session.reader.read(review.pullRequest, files: files, quoted: review.quotedLines)
+    }
+
+    /// Without an account GitHub answers few requests an hour, and this takes several. Then it is
+    /// only read when someone wants to see it.
+    private var needsConversation: Bool {
+        desk.conversation == nil && (isConversationShown || (showsDiscussions && account.connection != nil))
     }
 
     private func offerUndo() {
@@ -84,7 +111,16 @@ struct ReviewView: View {
         case .files: CommandPalette(startsWith: .files, review: review)
         case .commands: CommandPalette(startsWith: .commands, review: review)
         case .keys: KeyList()
+        case .posting: PostingPanel(review: review)
+        case .editor(let question): EditorPanel(question: question)
         case nil: EmptyView()
         }
+    }
+}
+
+private extension Review {
+    /// The lines its comments are about, by path.
+    var quotedLines: [String: [DiffLine]] {
+        Dictionary(comments.compactMap(\.passage).map { ($0.path, $0.lines) }, uniquingKeysWith: +)
     }
 }

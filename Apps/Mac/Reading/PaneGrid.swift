@@ -12,7 +12,6 @@ struct PaneGrid: View {
 
     @Environment(Reader.self) private var reader
     @Environment(ReadingSession.self) private var session
-    @Environment(\.headerInset) private var headerInset
     @Environment(\.bottomInset) private var bottomInset
 
     var body: some View {
@@ -28,7 +27,6 @@ struct PaneGrid: View {
                     let frame = reader.isZoomed && isFocused ? bounds : frames[pane.id] ?? bounds
 
                     PaneView(review: review, pane: pane)
-                        .environment(\.headerInset, frame.origin == .zero ? headerInset : 0)
                         // Only panes that reach down there have anything to stay clear of.
                         .environment(\.bottomInset, max(0, frame.maxY - bounds.maxY + bottomInset))
                         .overlay {

@@ -7,7 +7,7 @@ import PullRequests
 @Observable
 public final class Markup {
     public struct Draft: Hashable {
-        public let passage: Passage
+        public let subject: Comment.Subject
         /// Its place in the review, and in the prompt.
         public let number: Int
         public var text: String
@@ -15,13 +15,16 @@ public final class Markup {
         public let comment: Comment.ID?
         private let original: String
 
-        init(on passage: Passage, number: Int, rewriting comment: Comment? = nil) {
-            self.passage = passage
+        init(on subject: Comment.Subject, number: Int, rewriting comment: Comment? = nil) {
+            self.subject = subject
             self.number = number
             self.comment = comment?.id
             original = comment?.text ?? ""
             text = original
         }
+
+        /// The lines it is about, if it is about lines.
+        public var passage: Passage? { subject.passage }
 
         /// A comment has to say something before it can be saved.
         public var isWritten: Bool { !text.allSatisfy(\.isWhitespace) }
@@ -47,19 +50,26 @@ extension Markup {
     }
 
     /// Turns the selection into a comment waiting for its words.
-    public func beginComment(in review: Review) {
+    ///
+    /// - Parameter file: The file as it is shown, when that isn't how the review has it.
+    public func beginComment(in review: Review, reading file: ChangedFile? = nil) {
         guard
             let selection,
-            let file = review.pullRequest.file(at: selection.path),
+            let file = file ?? review.pullRequest.file(at: selection.path),
             let passage = selection.passage(in: file)
         else { return }
 
-        draft = Draft(on: passage, number: review.number(forNew: passage))
-        self.selection = nil
+        beginComment(on: .lines(passage), in: review)
+    }
+
+    /// Starts a comment on something that takes no marking, such as a file.
+    public func beginComment(on subject: Comment.Subject, in review: Review) {
+        draft = Draft(on: subject, number: review.number(forNew: subject))
+        selection = nil
     }
 
     public func beginRewriting(_ comment: Comment, in review: Review) {
-        draft = Draft(on: comment.passage, number: review.number(of: comment), rewriting: comment)
+        draft = Draft(on: comment.subject, number: review.number(of: comment), rewriting: comment)
         selection = nil
     }
 
@@ -69,7 +79,7 @@ extension Markup {
         if let comment = draft.comment {
             desk.rewrite(comment, as: draft.text)
         } else {
-            desk.comment(on: draft.passage, saying: draft.text)
+            desk.comment(on: draft.subject, saying: draft.text)
         }
         clear()
     }
@@ -92,7 +102,7 @@ extension Markup {
 
     /// The lines of a file that are selected or being commented on.
     public func passage(in file: ChangedFile) -> Passage? {
-        if let draft, draft.passage.path == file.path { return draft.passage }
+        if let passage = draft?.passage, passage.path == file.path { return passage }
         return selection?.passage(in: file)
     }
 }

@@ -21,7 +21,10 @@ struct FileSidebar: View {
         VStack(spacing: 0) {
             ReviewProgress(review: review)
                 .padding(.horizontal, WindowLayout.margin + FileRowLayout.inset)
-                .padding(.bottom, 12)
+                .padding(.bottom, 8)
+            ConversationButton(review: review)
+                .padding(.horizontal, WindowLayout.margin)
+                .padding(.bottom, 8)
 
             HStack(spacing: 4) {
                 FileSearchField(text: $search, place: $place)
@@ -64,28 +67,10 @@ private struct HiddenFilesLine: View {
                     .foregroundStyle(.palette(\.secondaryText))
                     .lineLimit(1)
                 Button(isShowingAll ? "Hide" : "Show") { $filter.showAll(!isShowingAll, of: review) }
-                    .buttonStyle(TextButtonStyle())
+                    .buttonStyle(WordButtonStyle())
                     .help(isShowingAll ? "Hide them again" : "Show them in this review only")
             }
             .font(.system(size: 12).monospacedDigit())
         }
-    }
-}
-
-/// A word in a line of text that can be pressed.
-private struct TextButtonStyle: ButtonStyle {
-    @State private var isHovered = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .fontWeight(.medium)
-            .foregroundStyle(.palette(\.text))
-            .padding(.horizontal, 6)
-            .frame(height: 22)
-            .background(
-                .palette(\.text).opacity(configuration.isPressed ? 0.14 : isHovered ? 0.08 : 0), in: .rect(cornerRadius: 6)
-            )
-            .contentShape(.rect)
-            .onHover { isHovered = $0 }
     }
 }

@@ -8,8 +8,9 @@ public protocol SignIn: Sendable {
     /// Whether signing in with a code is possible in this build.
     var offersCode: Bool { get }
 
-    /// Where to make a token that can read the repositories of `owner`.
-    func tokenPage(for owner: String?) -> URL
+    /// Where to make a token that can read the repositories of `owner`, and post reviews there if
+    /// asked to.
+    func tokenPage(for owner: String?, canPost: Bool) -> URL
 
     /// The connection from last time.
     func current() async -> Connection?

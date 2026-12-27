@@ -87,7 +87,7 @@ struct FileList: View {
     }
 
     private func numbers(in paths: Set<String>) -> [Int] {
-        review.comments.filter { paths.contains($0.passage.path) }.map { session.markup.number(of: $0, in: review) }
+        review.comments.filter { $0.subject.path.map(paths.contains) == true }.map { session.markup.number(of: $0, in: review) }
     }
 }
 
@@ -120,7 +120,7 @@ extension FileList {
     /// The same keys as in the diff, as far as they mean something in a list.
     private func perform(_ command: ReadingCommand) {
         switch command {
-        case .move(.lines(let step)), .move(.files(let step)): move(step)
+        case .move(.lines(let step)), .move(.files(let step)), .markLines(let step): move(step)
         case .movePages(let count): move(count * 12)
         case .move(.toTop): move(-rows.count)
         case .move(.toBottom): move(rows.count)

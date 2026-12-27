@@ -26,6 +26,11 @@ struct FileMenu: View {
         }
         Button("Copy Path", systemImage: "document.on.document") { file.path.copy() }
         Divider()
+        Button("Comment on File…", systemImage: "text.bubble") { session.comment(on: file, in: pane ?? reader.focusedPane) }
+        if file.change != .removed {
+            Button("Open in Your Editor", systemImage: "arrow.up.forward.app") { session.openInEditor(file.path) }
+        }
+        Divider()
         ProjectHiding(path: file.path) { hide in
             // A file with a comment always shows, so hiding it would seem to do nothing.
             Button("Hide This File", systemImage: "eye.slash") { hide(file.path) }

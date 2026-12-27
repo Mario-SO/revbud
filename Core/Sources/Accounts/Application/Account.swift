@@ -14,6 +14,8 @@ public final class Account {
 
     public private(set) var status: Status = .signedOut
     public private(set) var problem: SignInProblem?
+    /// Whether it has been looked up. Until then "signed out" means nothing.
+    public private(set) var isKnown = false
 
     public var offersCode: Bool { signIn.offersCode }
 
@@ -28,6 +30,7 @@ public final class Account {
     public func resume() async {
         guard attempt == nil else { return }
         let connection = await signIn.current()
+        isKnown = true
         guard attempt == nil else { return }
         status = connection.map(Status.signedIn) ?? .signedOut
     }
@@ -44,7 +47,11 @@ public final class Account {
         attempt { [signIn] () async throws(SignInProblem) in try await signIn.use(token: token) }
     }
 
-    public func tokenPage(for owner: String?) -> URL { signIn.tokenPage(for: owner) }
+    public func tokenPage(for owner: String?, canPost: Bool = false) -> URL {
+        signIn.tokenPage(for: owner, canPost: canPost)
+    }
+
+    public var connection: Connection? { if case .signedIn(let connection) = status { connection } else { nil } }
 
     private func attempt(_ connect: @escaping () async throws(SignInProblem) -> Connection) {
         attempt?.cancel()
@@ -57,9 +64,11 @@ public final class Account {
                 guard !Task.isCancelled else { return }
                 status = .signedIn(connection)
             } catch {
+                // Someone who only wanted another token is still signed in with the first.
+                let connection = await signIn.current()
                 guard !Task.isCancelled else { return }
                 problem = error
-                status = .signedOut
+                status = connection.map(Status.signedIn) ?? .signedOut
             }
             attempt = nil
         }

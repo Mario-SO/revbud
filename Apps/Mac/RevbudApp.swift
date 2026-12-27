@@ -2,6 +2,7 @@ import Accounts
 import DesignSystem
 import GitHub
 import Highlighting
+import PullRequests
 import Reviews
 import Storage
 import SwiftUI
@@ -11,15 +12,22 @@ import SwiftUI
 struct RevbudApp: App {
     @State private var desk: ReviewDesk
     @State private var account: Account
+    @State private var inbox: Inbox
     @State private var highlighter = HighlightJS()
 
     @NSApplicationDelegateAdaptor private var quitting: Quitting
 
     init() {
+        EarlierVersion.bringAlong()
         let gitHub = GitHubAccount()
-        let desk = ReviewDesk(source: GitHubPullRequestSource(account: gitHub), library: FileReviewLibrary())
+        let desk = ReviewDesk(
+            source: GitHubPullRequestSource(account: gitHub),
+            library: FileReviewLibrary(folder: .ownSupport.appending(path: "Reviews")),
+            poster: GitHubReviewPoster(account: gitHub)
+        )
         self.desk = desk
         account = Account(signIn: gitHub)
+        inbox = Inbox(source: GitHubWaitingList(account: gitHub))
         quitting.desk = desk
     }
 
@@ -29,6 +37,7 @@ struct RevbudApp: App {
                 .environment(desk)
                 .environment(quitting)
                 .environment(account)
+                .environment(inbox)
                 .environment(\.syntaxHighlighter, highlighter)
                 .usesPreferredPalette()
                 .usesPreferredCodeStyle()

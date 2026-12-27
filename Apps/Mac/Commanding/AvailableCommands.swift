@@ -23,6 +23,7 @@ struct AvailableCommands: DynamicProperty {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(CodeStylePreference.size) private var codeSize = CodeStyle().size
+    @AppStorage(PostingPreference.isOnKey) private var postsReviews = false
     @PreferredTheme private var theme
 
     var wrappedValue: [PaletteCommand] {
@@ -67,6 +68,7 @@ struct AvailableCommands: DynamicProperty {
     private func isAvailable(_ command: WindowCommand) -> Bool {
         switch command {
         case .copyPrompt: session.desk.review?.comments.isEmpty == false
+        case .postReview: postsReviews
         case .lookAgain: session.desk.activity == .idle
         case .biggerCode: codeSize < CodeStyle.sizes.upperBound
         case .smallerCode: codeSize > CodeStyle.sizes.lowerBound
@@ -86,8 +88,11 @@ private extension ReadingSession {
     func offers(_ command: ReadingCommand) -> Bool {
         switch command {
         case .move(.changes), .move(.files): true
-        case .move, .movePages, .centre, .cancel, .undo: false
+        case .move, .movePages, .markLines, .centre, .cancel, .undo: false
         case .editComment, .deleteComment, .moveToComment: desk.review?.comments.isEmpty == false
+        case .moveToDiscussion: desk.conversation?.discussions.contains(where: \.isInDiff) == true
+        case .showMore: reader.focusedPane.cursor?.position != nil
+        case .openInEditor: reader.currentFile.map { $0.change != .removed } == true
         case .moveToMatch: reader.matches != nil
         case .focus, .focusNextPane, .zoomPane, .makePanesEqual, .movePane, .closePane, .closeOtherPanes: reader.openPanes.count > 1
         default: true

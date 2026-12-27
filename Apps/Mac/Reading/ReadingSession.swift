@@ -12,7 +12,8 @@ import SwiftUI
 final class ReadingSession {
     /// What lies over the diff and takes the keyboard.
     enum Panel: Hashable {
-        case search, files, commands, keys
+        case search, files, commands, keys, posting
+        case editor(EditorQuestion)
     }
 
     let desk: ReviewDesk
@@ -24,7 +25,7 @@ final class ReadingSession {
     /// What the copied prompt is about, for a moment, to say that it worked.
     private(set) var copied: [Comment]?
     /// Something worth saying once, for a moment.
-    private(set) var news: String?
+    var news: String?
     /// What was asked for while a comment has words nobody saved. It waits until losing them is
     /// fine.
     var interruption: (() -> Void)?
@@ -33,6 +34,13 @@ final class ReadingSession {
     @ObservationIgnored var panesFrame = CGRect.zero
     /// The comment that was asked for, which tells apart those under the same line.
     private var askedFor: Comment.ID?
+    /// The files whose rest is on its way.
+    var arriving: Set<String> = []
+    /// What the review says when it is posted, kept while the panel for it is closed.
+    var words = ""
+    var verdict = Verdict.comment
+    /// What of GitHub's conversation was folded or unfolded by hand: it starts by how long it is.
+    var toggledMessages: Set<String> = []
     /// Goes up each time search is asked for, so the field can take the keyboard again.
     private(set) var searches = 0
 
@@ -45,6 +53,13 @@ final class ReadingSession {
 }
 
 extension ReadingSession {
+    /// Does what a key in the diff stands for. Shift may still be down after marking lines with it,
+    /// and then `C` is about those lines and not about the file.
+    func perform(key command: ReadingCommand) {
+        let hasMarkedLines = markup.selection.map { $0.anchor != $0.head } == true
+        perform(command == .commentOnFile && hasMarkedLines ? .comment : command)
+    }
+
     func perform(_ command: ReadingCommand) {
         switch command {
         case .move(let motion):
@@ -54,11 +69,15 @@ extension ReadingSession {
         case .centre: reader.centre()
 
         case .mark: toggleMarking()
+        case .markLines(let step): markLines(step)
         case .comment: comment()
+        case .commentOnFile: if let file = reader.currentFile { comment(on: file, in: reader.focusedPane) }
+        case .commentOnPullRequest: commentOnPullRequest()
         case .editComment: if let comment = currentComment { edit(comment, in: reader.focusedPane) }
         case .deleteComment: if let comment = currentComment { desk.remove(comment.id) }
         case .undo: NSApp.keyWindow?.undoManager?.undo()
         case .moveToComment(let backwards): moveToComment(backwards: backwards)
+        case .moveToDiscussion(let backwards): moveToDiscussion(backwards: backwards)
         case .copyLines: copyLines()
         case .copyPath: reader.currentFile?.path.copy()
 
@@ -66,6 +85,11 @@ extension ReadingSession {
         case .toggleFold: toggleFold()
         case .foldAll: reader.foldAll(true)
         case .unfoldAll: reader.foldAll(false)
+        case .toggleWhitespace: ReadingPreference.hidesWhitespace.toggle()
+        case .showMore: showMore()
+        case .toggleWholeFile: if let path = reader.focusedPane.path { showWhole(path, !reader.isWhole(path)) }
+        case .openInEditor: openInEditor()
+        case .toggleConversation: toggleConversation()
         case .toggleSplitDiff: UserDefaults.standard.set(!reader.isSplitDiff, forKey: CodeStylePreference.isSplit)
 
         case .search:
@@ -95,6 +119,9 @@ extension ReadingSession {
         case .copyPrompt: copyPrompt()
         case .lookAgain: lookAgain()
         case .openOnGitHub: if let url = desk.review?.id.url { NSWorkspace.shared.open(url) }
+        case .postReview:
+            guard PostingPreference.isOn else { return say("Posting is off. Turn it on in Settings.") }
+            leaveDraft { [self] in panel = .posting }
         case .openPullRequest: leaveDraft { [desk] in desk.close() }
         case .goToFile: panel = .files
         case .showCommands: panel = .commands
@@ -116,10 +143,16 @@ extension ReadingSession {
     private func lookAgain() {
         Task {
             await desk.lookAgain()
+            if desk.conversation != nil { await desk.readConversation() }
             guard desk.activity == .idle, desk.problem == nil, desk.secondPass == nil else { return }
-            news = "No new commits"
-            forget(\.news)
+            say("No new commits")
         }
+    }
+
+    /// Says something once, for a moment.
+    func say(_ news: String) {
+        self.news = news
+        forget(\.news)
     }
 
     /// Takes something back after two seconds, unless there is something newer to say by then.
@@ -131,10 +164,10 @@ extension ReadingSession {
         }
     }
 
-    /// Shows a comment where it is in the diff.
+    /// Shows a comment where it is: in the diff, or beside it.
     func show(_ comment: Comment) {
         askedFor = comment.id
-        reader.show(DiffCursor(comment))
+        if let place = place(of: comment) { reader.show(place, at: comment.passage == nil ? .top : .middle) } else { showConversation() }
     }
 
     /// A file that was viewed folds away, and comes back when it wasn't after all.
@@ -162,7 +195,8 @@ extension ReadingSession {
     }
 
     private func showDraft(_ draft: Markup.Draft, at placement: ReadingPane.Jump.Placement = .anywhere) {
-        reader.show(DiffCursor(path: draft.passage.path, position: draft.passage.lastPosition), at: placement)
+        guard let place = place(of: draft.subject) else { return showConversation() }
+        reader.show(place, at: draft.passage == nil ? .top : placement)
     }
 
     /// Takes back one thing at a time, the most recent first.
@@ -219,6 +253,18 @@ extension ReadingSession {
         if reader.isMarking { markCursor(extending: false) } else { markup.selection = nil }
     }
 
+    /// Goes on from what is marked where the cursor is, or starts there.
+    private func markLines(_ step: Int) {
+        let pane = reader.focusedPane
+        if reader.isOnItsSide, !isCursorMarked { markup.selection = nil }
+
+        // A line out of sight is not where anyone means to start.
+        let isInView = pane.cursor != nil && pane.cursorOnScreen(pane.cursor) == pane.cursor
+        if markup.selection == nil, isInView, reader.isOnItsSide { markCursor(extending: false) }
+        reader.move(.lines(step))
+        if reader.isOnItsSide { markCursor(extending: true) }
+    }
+
     /// After the cursor moved. While marking, the lines up to the cursor are marked. Otherwise moving away lets go of them.
     func followCursor() {
         if !reader.isMarking { markup.selection = nil } else if reader.isOnItsSide { markCursor(extending: true) }
@@ -226,12 +272,17 @@ extension ReadingSession {
 
     /// Makes sure something is marked where the cursor is, not where it was.
     private func markWhereTheCursorIs() {
-        guard let cursor = reader.focusedPane.cursor, let file = reader.pullRequest.file(at: cursor.path) else { return }
-        let marked = markup.selection?.passage(in: file)
-        if let position = cursor.position, marked?.contains(position) == true { return }
-
+        guard reader.focusedPane.cursor != nil, !isCursorMarked else { return }
         markup.selection = nil
         markCursor(extending: false)
+    }
+
+    private var isCursorMarked: Bool {
+        guard
+            let cursor = reader.focusedPane.cursor, let position = cursor.position,
+            let file = reader.pullRequest.file(at: cursor.path)
+        else { return false }
+        return markup.selection?.passage(in: file)?.contains(position) == true
     }
 
     private func markCursor(extending: Bool) {
@@ -256,17 +307,38 @@ extension ReadingSession {
         guard !isWriting, let review = desk.review else { return }
         markWhereTheCursorIs()
         writingPane = reader.focusedPane.id
-        markup.beginComment(in: review)
+        let file = markup.selection.flatMap { reader.pullRequest.file(at: $0.path) }
+        markup.beginComment(in: review, reading: file)
         reader.isMarking = false
         // The comment is written under the last line, which may not be in view.
         if let draft = markup.draft { showDraft(draft) }
     }
 
-    func edit(_ comment: Comment, in pane: ReadingPane) {
+    /// Writes about a file as a whole, at its top.
+    func comment(on file: ChangedFile, in pane: ReadingPane) {
+        begin(on: .file(file.path), in: pane)
+    }
+
+    /// Writes about everything at once, beside the diff.
+    func commentOnPullRequest() { begin(on: .pullRequest, in: nil) }
+
+    private func begin(on subject: Comment.Subject, in pane: ReadingPane?) {
         leaveDraft { [self] in
             guard let review = desk.review else { return }
-            reader.focus(pane)
-            writingPane = pane.id
+            if let pane { reader.focus(pane) }
+            writingPane = pane?.id
+            reader.isMarking = false
+            markup.beginComment(on: subject, in: review)
+            if let draft = markup.draft { showDraft(draft) }
+        }
+    }
+
+    /// - Parameter pane: Where to write it. Nil for a comment on the whole pull request.
+    func edit(_ comment: Comment, in pane: ReadingPane?) {
+        leaveDraft { [self] in
+            guard let review = desk.review else { return }
+            if let pane { reader.focus(pane) }
+            writingPane = pane?.id
             markup.beginRewriting(comment, in: review)
         }
     }
@@ -274,23 +346,37 @@ extension ReadingSession {
     /// The comment the cursor is on. Under a line with several it is the one that was asked for.
     var currentComment: Comment? {
         guard let review = desk.review, let cursor = reader.focusedPane.cursor, let position = cursor.position else { return nil }
+        // Nothing in the code is current while a comment beside it is.
         let asked = review.comments.first { $0.id == askedFor }
         return if let asked, isUnderCursor(asked) { asked } else { review.comment(on: position, in: cursor.path) }
     }
 
     private func isUnderCursor(_ comment: Comment) -> Bool {
-        reader.focusedPane.cursor?.isAt(comment.passage.lastPosition, in: comment.passage.path) == true
+        guard let place = place(of: comment) else { return false }
+        return reader.focusedPane.cursor?.isAt(place.position, in: place.path) == true
+    }
+
+    private func place(of comment: Comment) -> DiffCursor? { place(of: comment.subject) }
+
+    /// The line a comment is written under, or the first one of its file. A comment on the whole
+    /// pull request is nowhere in the code.
+    private func place(of subject: Comment.Subject) -> DiffCursor? {
+        switch subject {
+        case .lines(let passage): DiffCursor(path: passage.path, position: passage.lastPosition)
+        case .file(let path): reader.start(of: path)
+        case .pullRequest: nil
+        }
     }
 
     /// Goes round the comments in this pane, one by one where a line has several.
     private func moveToComment(backwards: Bool) {
         let paths = Set(reader.files(in: reader.focusedPane).map(\.path))
-        let comments = desk.review?.comments.filter { paths.contains($0.passage.path) } ?? []
+        let comments = desk.review?.comments.filter { $0.subject.path.map(paths.contains) == true } ?? []
 
         if let current = currentComment, isUnderCursor(current), let index = comments.firstIndex(of: current) {
             return show(comments[(index + (backwards ? -1 : 1) + comments.count) % comments.count])
         }
-        reader.moveToNext(of: comments.map(DiffCursor.init), backwards: backwards)
+        reader.moveToNext(of: comments.compactMap(place), backwards: backwards)
         askedFor = (backwards ? comments.last(where: isUnderCursor) : comments.first(where: isUnderCursor))?.id
     }
 
@@ -302,13 +388,6 @@ extension ReadingSession {
         }
         guard let selection = markup.selection, let file = reader.pullRequest.file(at: selection.path) else { return }
         selection.passage(in: file)?.lines.map(\.text).joined(separator: "\n").copy()
-    }
-}
-
-extension DiffCursor {
-    /// The line a comment is written under.
-    init(_ comment: Comment) {
-        self.init(path: comment.passage.path, position: comment.passage.lastPosition)
     }
 }
 

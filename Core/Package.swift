@@ -30,7 +30,7 @@ let package = Package(
         // Infrastructure
         .target(
             name: "GitHub",
-            dependencies: ["Accounts", "PullRequests"],
+            dependencies: ["Accounts", "PullRequests", "Reviews"],
             path: "Sources/Infrastructure/GitHub"
         ),
         .target(
@@ -56,7 +56,7 @@ let package = Package(
         .testTarget(name: "AccountsTests", dependencies: ["Accounts"]),
         .testTarget(name: "AppearanceTests", dependencies: ["Appearance"]),
         .testTarget(name: "ReadingTests", dependencies: ["Reading", "Fixtures"]),
-        .testTarget(name: "GitHubTests", dependencies: ["Accounts", "GitHub", "PullRequests"]),
+        .testTarget(name: "GitHubTests", dependencies: ["Accounts", "Fixtures", "GitHub", "PullRequests", "Reviews"]),
         .testTarget(name: "StorageTests", dependencies: ["Storage", "Fixtures"]),
         .testTarget(name: "HighlightingTests", dependencies: ["Appearance", "Highlighting", "Fixtures"]),
         .testTarget(name: "DesignSystemTests", dependencies: ["DesignSystem", "Fixtures"]),

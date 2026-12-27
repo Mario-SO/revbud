@@ -3,7 +3,7 @@ import PullRequests
 
 /// Reads pull requests from GitHub's REST API. Public ones need no account.
 public struct GitHubPullRequestSource: PullRequestSource {
-    private let api: GitHubAPI
+    let api: GitHubAPI
 
     public init(account: GitHubAccount? = nil) {
         self.init(session: .withoutTraces, account: account)
@@ -21,6 +21,12 @@ public struct GitHubPullRequestSource: PullRequestSource {
             return response.pullRequest(at: link, files: files)
         }
         return try await listingFiles(of: response, at: path, link: link)
+    }
+
+    public func text(of path: String, in pullRequest: PullRequest) async throws(PullRequestProblem) -> String? {
+        let data = try await api.file(at: path, of: pullRequest.link.repositoryName, revision: pullRequest.head.revision.sha)
+        // Git takes a file with a zero byte for binary, and so does everyone else.
+        return data.contains(0) ? nil : String(data: data, encoding: .utf8)
     }
 
     /// The diff names both commits, so a push in the meantime can't slip into it. It is used only

@@ -64,10 +64,12 @@ public actor GitHubAccount: SignIn {
 // MARK: - Signing in with a token
 
 extension GitHubAccount {
-    public nonisolated func tokenPage(for owner: String?) -> URL {
+    /// Workflow runs and commit statuses stand in for checks, which no token of this kind may read.
+    public nonisolated func tokenPage(for owner: String?, canPost: Bool) -> URL {
         let choices = [
-            ("name", "revbud"), ("description", "Reads pull requests, and nothing else."),
-            ("contents", "read"), ("pull_requests", "read"),
+            ("name", canPost ? "revbud, posting" : "revbud"),
+            ("description", canPost ? "Reads pull requests, and posts reviews when asked to." : "Reads pull requests, and nothing else."),
+            ("contents", "read"), ("pull_requests", canPost ? "write" : "read"), ("actions", "read"), ("statuses", "read"),
         ] + (owner.map { [("target_name", $0)] } ?? [])
 
         return URL(string: "https://github.com/settings/personal-access-tokens/new")!

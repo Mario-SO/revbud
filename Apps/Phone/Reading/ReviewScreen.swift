@@ -27,8 +27,12 @@ struct ReviewScreen: View {
                 if !review.comments.isEmpty {
                     Section("Comments") {
                         ForEach(review.comments) { comment in
-                            NavigationLink(value: Screen.file(comment.passage.path)) {
-                                CommentRow(comment: comment, number: review.number(of: comment))
+                            let row = CommentRow(comment: comment, number: review.number(of: comment))
+                            // A comment on the whole pull request has no code to go to.
+                            if let path = comment.subject.path {
+                                NavigationLink(value: Screen.file(path)) { row }
+                            } else {
+                                row
                             }
                         }
                         .onDelete { $0.map { review.comments[$0].id }.forEach(desk.remove) }

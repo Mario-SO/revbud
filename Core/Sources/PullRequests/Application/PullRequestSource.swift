@@ -3,6 +3,9 @@ import Foundation
 /// Wherever pull requests come from. GitHub is one answer; a test fixture is another.
 public protocol PullRequestSource: Sendable {
     func pullRequest(at link: PullRequestLink) async throws(PullRequestProblem) -> PullRequest
+    /// A whole file as it is at the head of a pull request, or `nil` when it isn't text.
+    func text(of path: String, in pullRequest: PullRequest) async throws(PullRequestProblem) -> String?
+    func conversation(on pullRequest: PullRequest) async throws(PullRequestProblem) -> Conversation
 }
 
 /// Why a pull request could not be opened, in terms a person can act on.

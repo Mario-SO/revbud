@@ -13,7 +13,7 @@ struct Composer: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 CommentNumber(draft.number, isDraft: true)
-                Text(draft.passage.lineLabel)
+                Text(draft.subject.label)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

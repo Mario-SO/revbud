@@ -6,7 +6,7 @@ extension ReadingSession {
     func show(_ file: ChangedFile, atLine line: Int?, toTheRight: Bool) {
         if toTheRight { reader.split(towards: .right, showing: file.path) } else { reader.show(file.path) }
 
-        let course = DiffCourse(through: [file])
+        let course = DiffCourse(through: [reader.pullRequest.file(at: file.path) ?? file])
         if let line, let cursor = course.destination(of: .toLine(line), from: course.start) ?? course.start {
             reader.show(cursor)
         }

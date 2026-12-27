@@ -1,8 +1,15 @@
+import Combine
 import DesignSystem
 import SwiftUI
 
 /// A sidebar on the window's surface, and panes floating beside it.
+///
+/// The sidebar holds every control of the window, its own button included. Hidden, it takes them
+/// all along and the panes have the window to themselves. Pointing at the window's left edge
+/// slides it over them for as long as the pointer stays.
 struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
+    /// Keeps a sidebar that was only pointed at from leaving, as while someone types in it.
+    let isInUse: Bool
     @ViewBuilder let sidebar: Sidebar
     @ViewBuilder let pane: Pane
     /// Beside the sidebar button, above the sidebar.
@@ -12,38 +19,89 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
     @AppStorage(SidebarPreference.width) private var width = 236.0
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var widthBeforeDrag: Double?
+    /// Whether the hidden sidebar lies over the panes for now.
+    @State private var isPeeking = false
+    /// Whether the pointer is where it brings the hidden sidebar, or keeps it.
+    @State private var isPointedAt = false
+    /// A menu or a popover takes the pointer out of the sidebar it belongs to.
+    @State private var isMenuOpen = false
 
     var body: some View {
-        HStack(spacing: 0) {
-            if isSidebarShown {
-                sidebar
-                    .padding(.top, WindowLayout.margin + WindowLayout.headerHeight)
-                    .frame(width: width)
-                    .overlay(alignment: .topTrailing) {
-                        HStack(spacing: 2) { tools }
-                            .padding(.trailing, WindowLayout.margin)
-                            .frame(height: WindowLayout.topRowMiddle * 2)
-                    }
-                    .overlay(alignment: .trailing) { resizeHandle }
-                    .transition(.move(edge: .leading).combined(with: .opacity))
-            }
+        ZStack(alignment: .leading) {
             pane
-                .environment(\.headerInset, isSidebarShown ? 0 : WindowLayout.windowControlsWidth)
                 .padding(WindowLayout.margin)
-                .padding(.leading, isSidebarShown ? -WindowLayout.margin : 0)
+                .padding(.leading, isSidebarShown ? width - WindowLayout.margin : 0)
+            if isSidebarShown || isPeeking {
+                column.transition(.move(edge: .leading).combined(with: .opacity))
+            }
         }
-        .toolbar { toggle }
+        .coversWindowButtons(!isSidebarShown && !isPeeking)
+        .onContinuousHover { phase in
+            let reach = isPeeking ? width + WindowLayout.margin : WindowLayout.margin
+            let isPointedAt = if case .active(let point) = phase { point.x <= reach } else { false }
+            if self.isPointedAt != isPointedAt { self.isPointedAt = isPointedAt }
+        }
+        .onChange(of: isSidebarShown) { isPeeking = false }
+        .task(id: shouldPeek) { await peek(shouldPeek) }
+        .onReceive(Self.notifications(NSPopover.willShowNotification, NSMenu.didBeginTrackingNotification)) { _ in isMenuOpen = true }
+        .onReceive(Self.notifications(NSPopover.didCloseNotification, NSMenu.didEndTrackingNotification)) { _ in isMenuOpen = false }
     }
 
-    /// In the toolbar, so it stays beside the window buttons when the sidebar goes. Having a
-    /// toolbar also makes AppKit centre those buttons on the top row.
-    private var toggle: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            QuietButton("Toggle sidebar", systemImage: "sidebar.leading") {
-                withAnimation(reducesMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.18)) { isSidebarShown.toggle() }
+    private var column: some View {
+        sidebar
+            .padding(.top, WindowLayout.margin + WindowLayout.headerHeight)
+            .frame(width: width)
+            .overlay(alignment: .topTrailing) {
+                HStack(spacing: 0) {
+                    toggle
+                    tools
+                }
+                .padding(.trailing, WindowLayout.margin)
+                .frame(height: WindowLayout.topRowMiddle * 2)
             }
+            .background { if !isSidebarShown { overPanes } }
+            .overlay(alignment: .trailing) { resizeHandle }
+    }
+
+    /// What the sidebar lies on while it is over the panes. Nothing in it moves for that.
+    private var overPanes: some View {
+        UnevenRoundedRectangle(bottomTrailingRadius: 12, topTrailingRadius: 12, style: .continuous)
+            .fill(.palette(\.surface))
+            .stroke(.palette(\.text).opacity(0.12))
+            .shadow(color: .black.opacity(0.25), radius: 16, x: 2)
+            // Clicks between its controls are not for the code under it.
+            .contentShape(.rect)
+            .onTapGesture {}
+    }
+
+    private var toggle: some View {
+        QuietButton(
+            isSidebarShown ? "Hide sidebar (\(keys)). Point at the left edge to see it." : "Keep sidebar open (\(keys))",
+            systemImage: "sidebar.leading"
+        ) {
+            withAnimation(motion) { isSidebarShown.toggle() }
         }
-        .sharedBackgroundVisibility(.hidden)
+    }
+
+    private var keys: String { WindowCommand.toggleSidebar.shortcut.text }
+
+    private var motion: Animation? { reducesMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.18) }
+
+    // MARK: Pointing at the edge
+
+    private var shouldPeek: Bool { !isSidebarShown && (isPointedAt || (isPeeking && (isInUse || isMenuOpen))) }
+
+    /// Waits a moment, so that passing by the edge does nothing and slipping off it is forgiven.
+    private func peek(_ isPeeking: Bool) async {
+        guard
+            self.isPeeking != isPeeking,
+            (try? await Task.sleep(for: .milliseconds(isPeeking ? 60 : 250))) != nil
+        else { return }
+        withAnimation(motion) { self.isPeeking = isPeeking }
+    }
+
+    private static func notifications(_ one: Notification.Name, _ other: Notification.Name) -> some Publisher<Notification, Never> {
+        NotificationCenter.default.publisher(for: one).merge(with: NotificationCenter.default.publisher(for: other))
     }
 
     private var resizeHandle: some View {

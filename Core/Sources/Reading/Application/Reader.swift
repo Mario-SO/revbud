@@ -6,9 +6,13 @@ import PullRequests
 @MainActor
 @Observable
 public final class Reader {
+    /// With its files the way they are shown, which may be with more lines than their diffs have.
     public private(set) var pullRequest: PullRequest
     /// The files to read, without the hidden ones.
     public private(set) var files: [ChangedFile]
+    /// As GitHub sent it.
+    private var original: PullRequest
+    private var extent = Extent()
 
     public internal(set) var layout = PaneLayout()
     public private(set) var focusedPane: ReadingPane
@@ -34,6 +38,7 @@ public final class Reader {
         pane.path = files.first?.path
 
         self.pullRequest = pullRequest
+        original = pullRequest
         self.files = files
         self.folded = folded
         focusedPane = pane
@@ -50,14 +55,34 @@ public final class Reader {
 
 extension Reader {
     /// Takes a new revision, or a new choice of files. Panes stay on their file while it exists.
-    public func read(_ pullRequest: PullRequest, files: [ChangedFile]) {
-        let before = self.files.map(\.path)
-        self.pullRequest = pullRequest
-        self.files = files
+    ///
+    /// - Parameter quoted: The lines that comments are about, by path. They always show.
+    public func read(_ pullRequest: PullRequest, files: [ChangedFile], quoted: [String: [DiffLine]] = [:]) {
+        if pullRequest.head != original.head { extent.forgetTexts() }
+        original = pullRequest
+        _ = extent.quote(quoted)
+        show(files.map(\.path))
+    }
+
+    /// Takes the lines that comments are about, after one was written or removed.
+    public func keep(_ quoted: [String: [DiffLine]]) {
+        if extent.quote(quoted) { show(files.map(\.path)) }
+    }
+
+    /// Works out what every file looks like now, and keeps every pane in its place.
+    private func show(_ paths: [String]) {
+        let before = files.map(\.path)
+        let shown = original.files.map { extent($0) }
+        let byPath = Dictionary(shown.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
+        pullRequest = original.showing(shown)
+        files = paths.compactMap { byPath[$0] }
 
         for pane in openPanes {
-            if case .file(let path) = pane.content, pullRequest.file(at: path) == nil { pane.content = .everything }
-            if let cursor = pane.cursor, !course(in: pane).contains(cursor) { pane.cursor = nil }
+            if case .file(let path) = pane.content, byPath[path] == nil { pane.content = .everything }
+            if let cursor = pane.cursor, !course(in: pane).contains(cursor) {
+                pane.cursor = nil
+                if let near = nearest(to: cursor, in: pane) { pane.go(to: near, placement: .anywhere) }
+            }
             if let path = pane.path, !self.files(in: pane).contains(where: { $0.path == path }) {
                 pane.path = self.files(in: pane).first(after: path, in: before)?.path
             }
@@ -77,6 +102,20 @@ extension Reader {
         pane.content == .everything && folded.contains(path)
     }
 
+    /// The closest line that still shows, for a cursor whose own line went out of the diff.
+    private func nearest(to cursor: DiffCursor, in pane: ReadingPane) -> DiffCursor? {
+        guard let position = cursor.position, let file = files(in: pane).first(where: { $0.path == cursor.path }) else { return nil }
+        let distance: (DiffLine) -> Int? = switch position {
+        case .old(let number): { $0.oldNumber.map { abs($0 - number) } }
+        case .new(let number): { $0.newNumber.map { abs($0 - number) } }
+        }
+        let course = course(in: pane)
+        return file.hunks.flatMap(\.lines)
+            .compactMap { line in distance(line).map { (cursor: DiffCursor(path: file.path, position: line.id), distance: $0) } }
+            .sorted { $0.distance < $1.distance }
+            .first { course.contains($0.cursor) }?.cursor
+    }
+
     private func course(in pane: ReadingPane) -> DiffCourse {
         DiffCourse(
             through: files(in: pane),
@@ -84,6 +123,79 @@ extension Reader {
             isSplit: isSplitDiff
         )
     }
+}
+
+// MARK: - More than the changes
+
+extension Reader {
+    public var ignoresWhitespace: Bool {
+        get { extent.ignoresWhitespace }
+        set { change { $0.ignoresWhitespace = newValue } }
+    }
+
+    /// Whether files show whole until someone says otherwise about one.
+    public var showsWholeFiles: Bool {
+        get { extent.showsWholeFiles }
+        set { change { $0.showsWholeFiles = newValue } }
+    }
+
+    public func isWhole(_ path: String) -> Bool { extent.isWhole(path) }
+
+    /// Shows a whole file, or its changes alone again. Its text has to be here for the first.
+    public func showWhole(_ path: String, _ isWhole: Bool) { change { $0.setWhole(path, isWhole) } }
+
+    /// Whether the text of a file has never been looked for.
+    public func needsText(of path: String) -> Bool { extent.needsText(of: path) }
+
+    /// Whether there is nothing more to show than the changes: the file is binary, too large, or
+    /// not what its diff says.
+    public func isBeyondReach(_ path: String) -> Bool { extent.isBeyondReach(path) }
+
+    /// Takes the text of a file, or `nil` when there is none.
+    public func take(_ text: String?, of path: String) {
+        guard let file = original.file(at: path) else { return }
+        change { $0.take(text, of: file) }
+    }
+
+    /// Shows more of a gap: its start, its end, or all of it.
+    public func open(_ gap: Gap, in path: String, from edge: GapEdge? = nil) {
+        guard let end = gap.count.map({ gap.start + $0 }) ?? pullRequest.file(at: path)?.lineCount.map({ $0 + 1 }) else { return }
+        let lines = switch edge {
+        case .start: gap.start..<min(gap.start + Extent.step, end)
+        case .end: max(gap.start, end - Extent.step)..<end
+        case nil: gap.start..<end
+        }
+        change { $0.ask(for: lines, of: path) }
+    }
+
+    /// Shows one line that the diff leaves out, with a few around it.
+    public func open(line number: Int, in path: String) {
+        change { $0.ask(for: (number - 3)...(number + 3), of: path) }
+    }
+
+    /// Shows more lines above and below the change the cursor is in.
+    public func openAroundCursor() {
+        guard
+            let cursor = focusedPane.cursor, let file = pullRequest.file(at: cursor.path),
+            let index = file.hunks.firstIndex(where: { $0.lines.contains { $0.id == cursor.position } })
+        else { return }
+        let gaps = file.gaps
+        if let above = gaps[index] { open(above, in: file.path, from: .end) }
+        if let below = gaps[index + 1] { open(below, in: file.path, from: .start) }
+    }
+
+    private func change(_ edit: (inout Extent) -> Void) {
+        edit(&extent)
+        show(files.map(\.path))
+    }
+}
+
+/// The end of a gap where lines are added.
+public enum GapEdge: Hashable, Sendable {
+    /// Goes on from the lines above it.
+    case start
+    /// Leads up to the lines below it.
+    case end
 }
 
 // MARK: - Moving
@@ -156,7 +268,8 @@ extension Reader {
         if let next { show(next) }
     }
 
-    private func start(of path: String) -> DiffCursor? {
+    /// The first line of a file, or its header when that is all there is.
+    public func start(of path: String) -> DiffCursor? {
         guard let file = pullRequest.file(at: path) else { return nil }
         return DiffCourse(through: [file], folded: folded, isSplit: isSplitDiff).start
     }

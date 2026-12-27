@@ -3,7 +3,7 @@ import Reading
 import Reviews
 import SwiftUI
 
-/// Where a comment is written, right under the marked lines.
+/// Where a comment is written: right under the marked lines, or at the top of what it is about.
 struct Composer: View {
     let draft: Markup.Draft
 
@@ -15,7 +15,7 @@ struct Composer: View {
     @State private var selection: TextSelection?
 
     var body: some View {
-        NoteRow(number: draft.number, isDraft: true) {
+        NoteRow(number: draft.number, isDraft: true, isTied: draft.passage != nil) {
             VStack(alignment: .leading, spacing: 10) {
                 TextField("What should change?", text: text, selection: $selection, axis: .vertical)
                     .textFieldStyle(.plain)
@@ -42,7 +42,7 @@ struct Composer: View {
     private func actions(hasPlace: Bool, hasHint: Bool, saving title: LocalizedStringKey = "Save comment") -> some View {
         HStack(spacing: 14) {
             if hasPlace {
-                Text(draft.passage.lineLabel)
+                Text(draft.subject.label)
                     .foregroundStyle(.palette(\.secondaryText))
                     .fixedSize()
             }

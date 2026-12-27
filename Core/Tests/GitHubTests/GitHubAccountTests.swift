@@ -50,10 +50,17 @@ extension GitHubTests {
         }
 
         @Test func asksForATokenThatOnlyReads() {
-            let page = GitHubAccount(nil, session: .shared, store: MemoryStore()).tokenPage(for: "acme").absoluteString
+            let page = GitHubAccount(nil, session: .shared, store: MemoryStore()).tokenPage(for: "acme", canPost: false).absoluteString
 
-            #expect(page.contains("contents=read&pull_requests=read&target_name=acme"))
+            #expect(page.contains("contents=read&pull_requests=read&actions=read&statuses=read&target_name=acme"))
             #expect(!page.contains("write"))
+        }
+
+        @Test func asksToWriteOnlyWhereReviewsGo() {
+            let page = GitHubAccount(nil, session: .shared, store: MemoryStore()).tokenPage(for: nil, canPost: true).absoluteString
+
+            #expect(page.contains("pull_requests=write"))
+            #expect(page.split(separator: "write").count == 2)
         }
 
         @Test func explainsWhyItStopped() async throws {
@@ -166,7 +173,7 @@ extension GitHubTests {
     }
 }
 
-private final class MemoryStore: SecretStore {
+final class MemoryStore: SecretStore {
     private let secret: Mutex<Data?>
 
     init(_ credentials: Credentials? = nil) {

@@ -154,7 +154,7 @@ struct ReaderTests {
 
     @Test func countsTheOldLinesOfADeletedFile() {
         let gone = ChangedFile.fixture("gone.rs", patch: "@@ -1,3 +0,0 @@\n-one\n-two\n-three")
-        reader.read(reader.pullRequest, files: [gone])
+        reader.read(reader.pullRequest.showing([gone]), files: [gone])
         reader.move(.lines(1))
         reader.move(.toLine(2))
         #expect(cursor?.position == .old(2))
@@ -174,7 +174,8 @@ struct ReaderTests {
 
     @Test(.timeLimit(.minutes(1))) func goesThroughThousandsOfMatches() async {
         let patch = "@@ -0,0 +1,20000 @@\n" + repeatElement("+match", count: 20_000).joined(separator: "\n")
-        reader.read(reader.pullRequest, files: [.fixture("long.txt", patch: patch)])
+        let long = ChangedFile.fixture("long.txt", patch: patch)
+        reader.read(reader.pullRequest.showing([long]), files: [long])
         await reader.search(for: "match")
         reader.moveToMatch()
         reader.moveToMatch()

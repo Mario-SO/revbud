@@ -16,6 +16,8 @@ public struct ChangedFile: Hashable, Codable, Sendable, Identifiable {
     public let additions: Int
     public let deletions: Int
     public let content: Content
+    /// How long the file is now, once someone looked beyond its diff.
+    public let lineCount: Int?
 
     public init(
         path: String,
@@ -23,7 +25,8 @@ public struct ChangedFile: Hashable, Codable, Sendable, Identifiable {
         change: Change = .modified,
         additions: Int,
         deletions: Int,
-        content: Content
+        content: Content,
+        lineCount: Int? = nil
     ) {
         self.path = path
         self.previousPath = previousPath
@@ -31,6 +34,7 @@ public struct ChangedFile: Hashable, Codable, Sendable, Identifiable {
         self.additions = additions
         self.deletions = deletions
         self.content = content
+        self.lineCount = lineCount
     }
 
     public var id: String { path }

@@ -59,6 +59,15 @@ struct AccountTests {
         #expect(account.problem == nil)
     }
 
+    @Test func aBadTokenLeavesTheOldOneInPlace() async {
+        let account = Account(signIn: StubbedSignIn(code: .failure(.refused), connection: ines))
+
+        account.connect(withToken: "bad")
+        await account.finishConnecting()
+        #expect(account.problem == .tokenRefused)
+        #expect(account.status == .signedIn(ines))
+    }
+
     @Test func remembersAndForgetsWhoSignedIn() async {
         let account = Account(signIn: StubbedSignIn(code: .success(code), connection: ines))
 
@@ -84,7 +93,7 @@ private actor StubbedSignIn: SignIn {
         self.connection = connection
     }
 
-    nonisolated func tokenPage(for owner: String?) -> URL { URL(string: "https://github.com/settings")! }
+    nonisolated func tokenPage(for owner: String?, canPost: Bool) -> URL { URL(string: "https://github.com/settings")! }
     func answer(_ outcome: Result<Connection, SignInProblem>) { self.outcome = outcome }
     func current() -> Connection? { connection }
     func begin() throws(SignInProblem) -> SignInCode { try code.get() }

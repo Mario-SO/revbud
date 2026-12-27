@@ -26,7 +26,7 @@ struct SecondPassTests {
         let pass = try #require(SecondPass(over: review, at: latest))
 
         #expect(pass.outcomes[edited] == .changed)
-        guard case .untouched(let moved) = pass.outcomes[skipped] else {
+        guard case .untouched(.lines(let moved)) = pass.outcomes[skipped] else {
             Issue.record("Expected the skipped comment to be found again")
             return
         }
@@ -44,7 +44,7 @@ struct SecondPassTests {
             files: [.fixture("src/backoff.rs", previousPath: "src/retry.rs", patch: PullRequest.retryPatch)]
         )))
 
-        guard case .untouched(let passage) = pass.outcomes[id] else {
+        guard case .untouched(.lines(let passage)) = pass.outcomes[id] else {
             Issue.record("Expected the comment to follow the file")
             return
         }
@@ -81,5 +81,22 @@ struct SecondPassTests {
 
         #expect(review.comments.map(\.text) == ["No jitter"])
         #expect(review.pullRequest.head.revision == Revision(Self.newRevision))
+    }
+
+    @Test func movingOnKeepsWhatIsAboutMoreThanLines() throws {
+        var review = Review(of: .fixture())
+        review.comment(on: .pullRequest, saying: "Describe it")
+        let changed = review.comment(on: .file("src/worker.rs"), saying: "Split this")!
+        let same = review.comment(on: .file("src/retry.rs"), saying: "Rename this")!
+
+        let latest = PullRequest.fixture(
+            revision: Self.newRevision, worker: PullRequest.workerPatch.replacing("&body", with: "body.clone()")
+        )
+        let pass = try #require(SecondPass(over: review, at: latest))
+        #expect(pass.outcomes[changed] == .changed)
+        #expect(pass.outcomes[same] == .untouched(.file("src/retry.rs")))
+
+        review.moveOn(from: pass)
+        #expect(review.comments.map(\.text) == ["Describe it", "Split this", "Rename this"])
     }
 }

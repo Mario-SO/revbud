@@ -22,7 +22,7 @@ struct CommentMargin: View {
 
                 Section {
                     ForEach(review.comments) { comment in
-                        Button { path = comment.passage.path } label: {
+                        Button { path = comment.subject.path ?? path } label: {
                             CommentRow(comment: comment, number: markup.number(of: comment, in: review))
                         }
                         .contextMenu {
@@ -57,7 +57,7 @@ private struct CommentRow: View {
             CommentNumber(number)
             VStack(alignment: .leading, spacing: 3) {
                 Text(comment.text).foregroundStyle(.primary)
-                Text(desk.secondPass?.outcomes[comment.id]?.label ?? comment.passage.path)
+                Text(desk.secondPass?.outcomes[comment.id]?.label ?? comment.subject.path ?? comment.subject.label)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

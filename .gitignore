@@ -14,3 +14,6 @@ Config/Local.xcconfig
 !/README.md
 !/AGENTS.md
 !/CLAUDE.md
+
+# The app icon again, for T3 Code to show beside the project.
+/favicon.png

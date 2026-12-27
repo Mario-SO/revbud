@@ -53,6 +53,8 @@ struct DiffView: View {
             .onScrollPhaseChange { _, phase in if phase == .idle { followScroll() } }
             .onChange(of: visible.minY) { if isScrolledByHand { followScroll() } }
             .onChange(of: codeStyle) { Task { keepPlace(in: scroll) } }
+            // Lines came in above or went, as when whitespace is hidden.
+            .onChange(of: reader.pullRequest.files) { Task { keepPlace(in: scroll) } }
             .onChange(of: pane.jump, initial: true) { _, jump in
                 if let jump { bring(jump, into: scroll) }
             }
@@ -61,7 +63,7 @@ struct DiffView: View {
         .focusable()
         .focused($isFocused)
         .focusEffectDisabled()
-        .readsKeys(when: !session.isWriting) { session.perform($0) }
+        .readsKeys(when: !session.isWriting) { session.perform(key: $0) }
         .onAppear {
             pane.cursorOnScreen = cursorOnScreen
             pane.scrollHalfScreens = scrollHalfScreens
@@ -95,7 +97,7 @@ struct DiffView: View {
 
     private func readCursor() {
         guard let cursor = pane.cursor else { return }
-        let lines = review.pullRequest.file(at: cursor.path)?.hunks.lazy.flatMap(\.lines)
+        let lines = reader.pullRequest.file(at: cursor.path)?.hunks.lazy.flatMap(\.lines)
         let line = lines?.first { $0.id == cursor.position }
         AccessibilityNotification.Announcement(line?.accessibilityLabel ?? cursor.path).post()
     }
@@ -178,13 +180,13 @@ struct DiffView: View {
     private func keepPlace(in scroll: ScrollViewProxy) {
         guard let topLine else { return }
         settle()
-        let row = review.pullRequest.file(at: topLine.path)?.row(of: topLine.position, isSplit: reader.isSplitDiff)
+        let row = reader.pullRequest.file(at: topLine.path)?.row(of: topLine.position, isSplit: reader.isSplitDiff)
         let top = UnitPoint(x: 0, y: WindowLayout.headerHeight / max(1, visible.height))
         scroll.scrollTo(DiffPlace(path: topLine.path, row: row), anchor: top)
     }
 
     private func bring(_ jump: ReadingPane.Jump, into scroll: ScrollViewProxy) {
-        let file = review.pullRequest.file(at: jump.cursor.path)
+        let file = reader.pullRequest.file(at: jump.cursor.path)
         let row = jump.cursor.position.flatMap { file?.row(of: $0, isSplit: reader.isSplitDiff) }
 
         // Nothing slides: a jump comes from a key or a click on a name, many times a minute.

@@ -28,7 +28,7 @@ public struct LineMarks {
         var marks: [LinePosition: LineMark] = [:]
 
         for comment in review.comments(in: file) {
-            marks.draw(comment.passage, .saved, closes: !notesFollowLines)
+            if let passage = comment.passage { marks.draw(passage, .saved, closes: !notesFollowLines) }
         }
         if let current = markup.passage(in: file) {
             marks.draw(current, .current, closes: !notesFollowLines || markup.draft == nil)

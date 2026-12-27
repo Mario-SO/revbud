@@ -7,11 +7,17 @@ public enum ReadingCommand: Hashable, Sendable {
 
     /// Starts marking lines at the cursor, so that moving marks more of them.
     case mark
+    /// Marks the line at the cursor and those it moves over, down or up when negative.
+    case markLines(Int)
     case comment
+    case commentOnFile
+    case commentOnPullRequest
     case editComment
     case deleteComment
     case undo
     case moveToComment(backwards: Bool)
+    /// To the next place in the code that was talked about on GitHub.
+    case moveToDiscussion(backwards: Bool)
     case copyLines
     case copyPath
 
@@ -20,6 +26,12 @@ public enum ReadingCommand: Hashable, Sendable {
     case foldAll
     case unfoldAll
     case toggleSplitDiff
+    case toggleWhitespace
+    /// More unchanged lines around the change the cursor is in.
+    case showMore
+    case toggleWholeFile
+    case openInEditor
+    case toggleConversation
 
     case search
     case moveToMatch(backwards: Bool)
@@ -45,6 +57,7 @@ extension ReadingCommand {
     func repeated(_ count: Int?) -> ReadingCommand {
         switch (self, count) {
         case (.move(.lines(let step)), let count?): .move(.lines(step * count))
+        case (.markLines(let step), let count?): .markLines(step * count)
         case (.move(.changes(let step)), let count?): .move(.changes(step * count))
         case (.move(.files(let step)), let count?): .move(.files(step * count))
         case (.movePages(let step), let count?): .movePages(step * count)

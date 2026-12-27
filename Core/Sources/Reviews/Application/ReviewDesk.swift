@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import PullRequests
 
@@ -24,6 +25,9 @@ public final class ReviewDesk {
     public private(set) var review: Review?
     public private(set) var secondPass: SecondPass?
     public private(set) var recentReviews: [Review] = []
+    /// What was said about it on GitHub, once it has been read.
+    public private(set) var conversation: Conversation?
+    public private(set) var conversationProblem: PullRequestProblem?
     /// Comments taken out of the open review, the latest last, while they can be put back.
     public private(set) var removedComments: [Comment] = []
 
@@ -32,13 +36,18 @@ public final class ReviewDesk {
 
     private let source: any PullRequestSource
     private let library: any ReviewLibrary
+    private let poster: (any ReviewPoster)?
     private var loading: Task<Void, Never>?
     private var lastSave: Task<Void, Never>?
     private var unsaved: [Review.ID: Review] = [:]
+    /// The latest version with all lines of the files that were looked at closer.
+    private var wholeFiles: PullRequest?
 
-    public init(source: any PullRequestSource, library: any ReviewLibrary) {
+    /// - Parameter poster: Without one, reviews can't be posted from this app.
+    public init(source: any PullRequestSource, library: any ReviewLibrary, poster: (any ReviewPoster)? = nil) {
         self.source = source
         self.library = library
+        self.poster = poster
     }
 }
 
@@ -75,6 +84,7 @@ extension ReviewDesk {
         problem = nil
         activity = .idle
         removedComments = []
+        forgetConversation()
     }
 
     /// Reads the library once, whoever asks first. After that the desk knows what is in it.
@@ -89,6 +99,7 @@ extension ReviewDesk {
         secondPass = nil
         problem = nil
         removedComments = []
+        forgetConversation()
         change { $0.reopen() }
     }
 }
@@ -96,8 +107,8 @@ extension ReviewDesk {
 // MARK: - Commenting
 
 extension ReviewDesk {
-    public func comment(on passage: Passage, saying text: String) {
-        change { $0.comment(on: passage, saying: text) }
+    public func comment(on subject: Comment.Subject, saying text: String) {
+        change { $0.comment(on: subject, saying: text) }
     }
 
     public func rewrite(_ id: Comment.ID, as text: String) {
@@ -136,17 +147,92 @@ extension ReviewDesk {
         guard let link = review?.id else { return }
         guard let latest = await fetch(link, as: .lookingAgain(link)), let review, review.id == link else { return }
 
+        change { $0.refresh(from: latest) }
+        wholeFiles = nil
         secondPass = SecondPass(over: review, at: latest)
+        await lookCloser()
+    }
+
+    /// Where the diff shows too little to tell what became of a comment, the whole file does.
+    private func lookCloser() async {
+        guard let review, let pass = secondPass else { return }
+        var files = pass.pullRequest.files
+
+        for path in pass.pathsToRead(for: review) {
+            guard
+                let index = files.firstIndex(where: { $0.path == path }),
+                let text = try? await source.text(of: path, in: pass.pullRequest),
+                let leftOut = files[index].linesLeftOut(of: text)
+            else { continue }
+            files[index] = files[index].showingEverything(leftOut)
+        }
+        guard files != pass.pullRequest.files, self.review?.id == review.id, secondPass == pass else { return }
+        wholeFiles = pass.pullRequest.showing(files)
+        secondPass = SecondPass(over: self.review ?? review, at: pass.pullRequest, reading: wholeFiles)
     }
 
     /// Continues the review on the new revision.
     public func moveOn() {
-        defer { secondPass = nil }
+        defer {
+            secondPass = nil
+            wholeFiles = nil
+        }
         // Looks once more, at the comments written since the first look.
-        guard let review, let secondPass, let latest = SecondPass(over: review, at: secondPass.pullRequest) else { return }
+        guard let review, let secondPass else { return }
+        guard let latest = SecondPass(over: review, at: secondPass.pullRequest, reading: wholeFiles) else { return }
         change { $0.moveOn(from: latest) }
         // Their code may be gone.
         removedComments = []
+    }
+}
+
+// MARK: - Beyond the diff
+
+extension ReviewDesk {
+    /// A whole file as it is in this review, or `nil` when it isn't text.
+    public func text(of path: String) async throws(PullRequestProblem) -> String? {
+        guard let review else { return nil }
+        return try await source.text(of: path, in: review.pullRequest)
+    }
+
+    /// Reads what was said on GitHub, again if it was read before.
+    public func readConversation() async {
+        guard let pullRequest = review?.pullRequest else { return }
+        let result: Result<Conversation, PullRequestProblem>
+        do throws(PullRequestProblem) {
+            result = .success(try await source.conversation(on: pullRequest))
+        } catch {
+            result = .failure(error)
+        }
+        guard review?.id == pullRequest.link else { return }
+
+        switch result {
+        case .success(let conversation):
+            self.conversation = conversation
+            conversationProblem = nil
+        case .failure(let problem):
+            conversationProblem = problem
+        }
+    }
+
+    private func forgetConversation() {
+        conversation = nil
+        conversationProblem = nil
+    }
+}
+
+// MARK: - Posting
+
+extension ReviewDesk {
+    public var canPost: Bool { poster != nil }
+
+    /// Posts the review to GitHub, where everyone who can see the pull request reads it. Only
+    /// ever call it when the person has just said so. Returns where it can be read.
+    public func post(_ review: ReviewToPost) async throws(PostingProblem) -> URL {
+        guard let poster else { throw .notSignedIn }
+        let page = try await poster.post(review)
+        if self.review?.id == review.link { change { $0.markAsPosted(review.comments) } }
+        return page
     }
 }
 

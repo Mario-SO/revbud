@@ -4,7 +4,7 @@ Review a pull request, then hand every comment to your coding agent as one promp
 
 Paste a pull request link, read the diff, mark lines and say what should change. revbud numbers your comments and turns them into one prompt to paste into Claude Code, Codex or whatever you use. When new commits arrive, the second pass shows what happened to the code under each comment.
 
-Nothing is posted to GitHub, and public pull requests need no account. For private ones, connect GitHub in the Mac app’s settings.
+Public pull requests need no account. For private ones, connect GitHub in the Mac app’s settings. revbud only reads, unless you turn on posting there, and then it posts a review only when you press the button for it.
 
 ## Three apps
 
@@ -17,14 +17,34 @@ Nothing is posted to GitHub, and public pull requests need no account. For priva
 On the Mac:
 
 - **Read** side by side or in one column, with syntax colours and the changed words marked. Mark files as viewed as you go.
+- **See more** than the changes: open the unchanged lines around them, or the whole file. Hide changes that are only whitespace.
+- **Catch up** on the description, the checks and what others said, beside the diff and under the lines it is about.
+- **Comment** on lines, on a file or on the whole pull request.
 - **Arrange** files in panes. ⌘D splits. Drag a file from the sidebar, or a pane by its top bar, and the others make room before you let go: at a side of a pane, along a whole side of the window, or in the place of another. Escape puts it back.
 - **Hide** what you don't review: generated files, tests, docs, or any pattern written as in `.gitignore`. Right-click a file or folder to hide it in that project.
+- **Hide the sidebar** with ⌘/ and the code has the whole window. Point at the left edge to see it for a moment.
 - **Find** a file with ⌘P, any command with ⌘K and text in the diff with ⌘F.
+- **Pick up** the pull requests waiting for your review, listed where you open one.
+- **Open a line in your editor** with `gf`: Zed, Cursor, VS Code, a JetBrains one, Neovim in your terminal, or a command of your own.
+- **Post the review** to GitHub with a verdict, if you turn that on in settings. It takes a token that may write to pull requests.
 - **Make it yours** with 20 themes, your own accent, and the font you code in.
 
-Press `?` to see every key. The first ones to know: `j` `k` move by line, `]c` `[c` by change, `J` `K` by file, `V` marks lines, `c` comments, `m` marks a file as viewed, `⌃w` commands panes.
+Press `?` to see every key. The first ones to know: `j` `k` move by line, `]c` `[c` by change, `]f` `[f` by file, `J` `K` mark lines, `c` comments on them, `m` marks a file as viewed, `⌃w` commands panes.
 
 The three apps share the same rules about pull requests, comments and prompts. They share no screens.
+
+## From a terminal
+
+Settings › Editor and terminal has the line that installs the `revbud` command.
+
+```sh
+revbud                  # the pull request of the branch you are on, found with gh
+revbud 123              # pull request 123 of this repository
+revbud owner/repo#123   # any other, or its link
+```
+
+It also tells revbud where that repository is, so `gf` can open its files.
+
 
 ## Build
 
@@ -49,9 +69,8 @@ The second line is for the Mac app. Without it the Keychain asks about your GitH
 ## Not built yet
 
 - Connecting GitHub on iPhone and iPad. The sign-in is in `Core`; only the screens are missing.
-- Panes, search and filters on iPhone and iPad.
-- A list of the pull requests waiting for you.
-- The unchanged lines between hunks.
+- Panes, search, filters, whole files, the conversation and posting on iPhone and iPad.
+- Answering a thread that is already on GitHub.
 - Choosing your own keys.
 
 ## Docs

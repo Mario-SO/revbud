@@ -41,3 +41,17 @@ final class StubbedGitHub: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 }
+
+extension URLRequest {
+    /// The system hands a body over as a stream.
+    var sentBody: Data {
+        guard let stream = httpBodyStream else { return httpBody ?? Data() }
+        stream.open()
+        defer { stream.close() }
+
+        var body = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 { body.append(contentsOf: buffer[..<count]) }
+        return body
+    }
+}

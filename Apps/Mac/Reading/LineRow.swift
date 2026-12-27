@@ -20,6 +20,13 @@ struct Gutter: Hashable {
     /// In a narrow pane a line has one number, so more of it is code: the new one if it has one.
     let hasOneNumber: Bool
 
+    private init(number: CGFloat, sign: CGFloat, width: CGFloat, hasOneNumber: Bool) {
+        self.number = number
+        self.sign = sign
+        self.width = width
+        self.hasOneNumber = hasOneNumber
+    }
+
     init(for file: ChangedFile, style: CodeStyle, isNarrow: Bool = false) {
         let last = file.hunks.last?.lines.last
         let digits = max(3, String(max(last?.oldNumber ?? 0, last?.newNumber ?? 0)).count)
@@ -31,8 +38,13 @@ struct Gutter: Hashable {
     }
 }
 
+extension Gutter {
+    /// For what isn't beside code.
+    static let none = Gutter(number: 0, sign: 0, width: 0, hasOneNumber: true)
+}
+
 extension EnvironmentValues {
-    @Entry var gutter = Gutter(for: ChangedFile(path: "", additions: 0, deletions: 0, content: .unavailable), style: CodeStyle())
+    @Entry var gutter = Gutter.none
 }
 
 /// A line of code with its number on both sides of the diff.

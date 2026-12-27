@@ -4,12 +4,13 @@ import SwiftUI
 /// What the menus can do besides a `ReadingCommand`. Those have keys of their own; these are
 /// about the review as a whole, or the window.
 enum WindowCommand: CaseIterable {
-    case copyPrompt, lookAgain, openOnGitHub, openPullRequest
+    case copyPrompt, postReview, lookAgain, openOnGitHub, openPullRequest
     case goToFile, showCommands, toggleSidebar, biggerCode, smallerCode, standardCode, openSettings
 
     var title: String {
         switch self {
         case .copyPrompt: "Copy prompt"
+        case .postReview: "Post to GitHub"
         case .lookAgain: "Check for new commits"
         case .openOnGitHub: "Open on GitHub"
         case .openPullRequest: "Open another pull request"
@@ -25,7 +26,7 @@ enum WindowCommand: CaseIterable {
 
     var isAboutReview: Bool {
         switch self {
-        case .copyPrompt, .lookAgain, .openOnGitHub, .openPullRequest: true
+        case .copyPrompt, .postReview, .lookAgain, .openOnGitHub, .openPullRequest: true
         default: false
         }
     }
@@ -33,12 +34,13 @@ enum WindowCommand: CaseIterable {
     var shortcut: KeyboardShortcut {
         switch self {
         case .copyPrompt: KeyboardShortcut("c", modifiers: [.command, .shift])
+        case .postReview: KeyboardShortcut("p", modifiers: [.command, .option])
         case .lookAgain: KeyboardShortcut("r")
         case .openOnGitHub: KeyboardShortcut("g", modifiers: [.command, .option])
         case .openPullRequest: KeyboardShortcut("o")
         case .goToFile: KeyboardShortcut("p")
         case .showCommands: KeyboardShortcut("k")
-        case .toggleSidebar: KeyboardShortcut("s", modifiers: [.command, .control])
+        case .toggleSidebar: KeyboardShortcut("/")
         case .biggerCode: KeyboardShortcut("+")
         case .smallerCode: KeyboardShortcut("-")
         case .standardCode: KeyboardShortcut("0")
@@ -55,6 +57,8 @@ extension ReadingCommand {
         case .moveToMatch(backwards: false): KeyboardShortcut("g")
         case .moveToMatch(backwards: true): KeyboardShortcut("g", modifiers: [.command, .shift])
         case .toggleViewed: KeyboardShortcut("m", modifiers: [.command, .shift])
+        case .openInEditor: KeyboardShortcut("e", modifiers: [.command, .shift])
+        case .toggleConversation: KeyboardShortcut("i", modifiers: [.command, .option])
         case .toggleSplitDiff: KeyboardShortcut("u", modifiers: [.command, .option])
         case .toggleWholeDiff: KeyboardShortcut("e")
         case .split(.right): KeyboardShortcut("d")

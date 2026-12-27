@@ -150,13 +150,14 @@ private struct CommentRow: View {
 
     private var place: some View {
         HStack(spacing: 5) {
-            Text(comment.passage.path.split(separator: "/").last.map(String.init) ?? comment.passage.path)
-                .truncationMode(.middle)
-            Text(comment.passage.lineLabel).fixedSize()
+            if let path = comment.subject.path {
+                Text(path.split(separator: "/").last.map(String.init) ?? path).truncationMode(.middle)
+            }
+            Text(comment.subject.label).fixedSize()
         }
         .font(.system(size: 11.5).monospacedDigit())
         .foregroundStyle(.palette(\.secondaryText))
         .lineLimit(1)
-        .help(comment.passage.path)
+        .help(comment.subject.path ?? "")
     }
 }

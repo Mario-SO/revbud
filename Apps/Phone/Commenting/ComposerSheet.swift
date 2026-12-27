@@ -53,7 +53,7 @@ struct ComposerSheet: View {
 
     private var quote: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(markup.draft?.passage.lines.prefix(4) ?? []) { CodeText($0).lineLimit(1) }
+            ForEach(markup.draft?.passage?.lines.prefix(4) ?? []) { CodeText($0).lineLimit(1) }
         }
         .font(.caption.monospaced())
         .padding(.leading, 12)

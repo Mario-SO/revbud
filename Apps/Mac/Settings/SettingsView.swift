@@ -5,7 +5,7 @@ import SwiftUI
 /// The Settings window, laid out like the main one: the panes are listed on the window's
 /// surface, and the chosen one floats beside them.
 struct SettingsView: View {
-    @AppStorage("settingsPane") private var pane = SettingsPane.gitHub
+    @AppStorage(SettingsPane.key) private var pane = SettingsPane.gitHub
 
     var body: some View {
         HStack(spacing: 0) {
@@ -26,7 +26,7 @@ struct SettingsView: View {
         .foregroundStyle(.palette(\.text))
         .background(.palette(\.surface))
         .ignoresSafeArea()
-        .toolbar { centersWindowButtons }
+        .toolbar { CentersWindowButtons() }
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .navigationTitle(pane.title)
@@ -43,12 +43,6 @@ struct SettingsView: View {
             .accessibilityAddTraits(.isHeader)
     }
 
-    /// AppKit centres the window's buttons on the top row only when there is a toolbar.
-    private var centersWindowButtons: some ToolbarContent {
-        ToolbarItem(placement: .navigation) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
-            .sharedBackgroundVisibility(.hidden)
-    }
-
     @ViewBuilder
     private var page: some View {
         switch pane {
@@ -56,6 +50,7 @@ struct SettingsView: View {
         case .themes: ThemeSettings()
         case .code: CodeSettings()
         case .files: FilesSettings()
+        case .editor: EditorSettings()
         case .shortcuts: ShortcutSettings()
         }
     }

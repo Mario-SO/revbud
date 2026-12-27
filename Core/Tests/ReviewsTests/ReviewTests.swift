@@ -20,9 +20,43 @@ struct ReviewTests {
         review.comment(on: review.passage("src/worker.rs", .new(13)), saying: "first")
         let wider = review.passage("src/worker.rs", .new(11), .new(13))
 
-        #expect(review.number(forNew: wider) == 2)
+        #expect(review.number(forNew: .lines(wider)) == 2)
         review.comment(on: wider, saying: "second")
         #expect(review.comments.map(\.text) == ["first", "second"])
+    }
+
+    @Test func putsWhatIsAboutMoreFirst() {
+        var review = Review(of: .fixture())
+        review.comment(on: review.passage("src/worker.rs", .new(10)), saying: "line")
+        review.comment(on: .file("src/worker.rs"), saying: "file")
+        review.comment(on: .pullRequest, saying: "all")
+
+        #expect(review.comments.map(\.text) == ["all", "file", "line"])
+        #expect(review.comments(in: review.pullRequest.files[0]).map(\.text) == ["file", "line"])
+        #expect(review.commentsOnTheWhole.map(\.text) == ["all"])
+    }
+
+    @Test func ordersCommentsOnLinesTheDiffLeavesOut() throws {
+        var review = Review(of: .fixture())
+        let file = review.pullRequest.files[0].showing([.unchanged("a", old: 2, new: 2), .unchanged("b", old: 40, new: 42)])
+        for number in [42, 13, 2] {
+            review.comment(on: try #require(Passage(in: file, from: .new(number), to: .new(number))), saying: "\(number)")
+        }
+        #expect(review.comments.map(\.text) == ["2", "13", "42"])
+    }
+
+    @Test func opensCommentsSavedWhenAllWereAboutLines() throws {
+        var review = Review(of: .fixture())
+        review.comment(on: review.passage("src/worker.rs", .new(13)), saying: "line")
+        review.comment(on: .file("src/worker.rs"), saying: "file")
+        review.comment(on: .pullRequest, saying: "all")
+        let data = try JSONEncoder().encode(review)
+        #expect(try JSONDecoder().decode(Review.self, from: data) == review)
+
+        // This is the form they had.
+        let saved = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let line = try #require((saved["comments"] as? [[String: Any]])?.last)
+        #expect(Set(line.keys) == ["id", "passage", "text"])
     }
 
     @Test func ignoresAnEmptyComment() {

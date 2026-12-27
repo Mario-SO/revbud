@@ -36,8 +36,8 @@ struct FileView: View {
     @ViewBuilder
     private func view(for row: DiffRow, marks: LineMarks) -> some View {
         switch row {
-        case .gap(let context, _):
-            Text(context ?? " ")
+        case .gap(let gap):
+            Text(gap.label)
                 .font(.caption.monospaced())
                 .foregroundStyle(.palette(\.secondaryText))
                 .lineLimit(1)
@@ -48,7 +48,7 @@ struct FileView: View {
             LineRow(line: line, highlights: highlights, mark: marks[line], number: number(under: line))
                 .line(line.id, of: file.path, in: lines)
                 .onTapGesture { tap(line) }
-        case .comment, .draft, .pair:
+        case .comment, .draft, .pair, .discussion:
             EmptyView()
         }
     }
@@ -69,6 +69,6 @@ struct FileView: View {
 
     /// The comment that ends on this line, shown at its edge and written out in the margin.
     private func number(under line: DiffLine) -> Int? {
-        review.comments(in: file).first { $0.passage.lastPosition == line.id }.map { markup.number(of: $0, in: review) }
+        review.comments(in: file).first { $0.passage?.lastPosition == line.id }.map { markup.number(of: $0, in: review) }
     }
 }

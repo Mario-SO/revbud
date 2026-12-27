@@ -11,6 +11,7 @@ struct PullRequestResponse: Decodable {
 
     struct User: Decodable {
         let login: String
+        let type: String?
     }
 
     let title: String
@@ -20,6 +21,10 @@ struct PullRequestResponse: Decodable {
     let changedFiles: Int
     let additions: Int
     let deletions: Int
+    let body: String?
+    let state: String?
+    let draft: Bool?
+    let merged: Bool?
 
     func pullRequest(at link: PullRequestLink, files: [ChangedFile]) -> PullRequest {
         PullRequest(
@@ -29,7 +34,9 @@ struct PullRequestResponse: Decodable {
             base: .init(name: base.ref, revision: Revision(base.sha)),
             head: .init(name: head.ref, revision: Revision(head.sha)),
             files: files,
-            changedFileCount: changedFiles
+            changedFileCount: changedFiles,
+            description: body ?? "",
+            state: merged == true ? .merged : state == "closed" ? .closed : draft == true ? .draft : .open
         )
     }
 }

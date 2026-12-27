@@ -2,10 +2,13 @@ import SwiftUI
 
 /// The pages of Settings, in the order of the sidebar.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case gitHub, themes, code, files, shortcuts
+    case gitHub, themes, code, files, editor, shortcuts
+
+    /// Where the pane that is open is kept, to open Settings on another.
+    static let key = "settingsPane"
 
     /// Panes about the same thing stand together.
-    static let groups: [[SettingsPane]] = [[.themes, .code], [.files, .shortcuts]]
+    static let groups: [[SettingsPane]] = [[.themes, .code], [.files, .editor, .shortcuts]]
 
     var id: Self { self }
 
@@ -15,6 +18,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .themes: "Themes"
         case .code: "Code"
         case .files: "Files"
+        case .editor: "Editor and terminal"
         case .shortcuts: "Shortcuts"
         }
     }
@@ -25,6 +29,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .themes: "paintpalette.fill"
         case .code: "chevron.left.forwardslash.chevron.right"
         case .files: "folder.fill"
+        case .editor: "terminal.fill"
         case .shortcuts: "command"
         }
     }
@@ -37,6 +42,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .themes: [Color(red: 0.98, green: 0.55, blue: 0.36), Color(red: 0.80, green: 0.29, blue: 0.62)]
         case .code: [Color(red: 0.29, green: 0.73, blue: 0.56), Color(red: 0.07, green: 0.48, blue: 0.42)]
         case .files: [Color(red: 0.41, green: 0.69, blue: 0.98), Color(red: 0.15, green: 0.44, blue: 0.87)]
+        case .editor: [Color(red: 0.63, green: 0.55, blue: 0.95), Color(red: 0.40, green: 0.31, blue: 0.79)]
         case .shortcuts: [Color(red: 0.62, green: 0.65, blue: 0.70), Color(red: 0.41, green: 0.44, blue: 0.50)]
         }
     }

@@ -18,6 +18,8 @@ struct FileSection: View {
     @Environment(\.syntaxHighlighter) private var highlighter
     @Environment(\.codeStyle) private var codeStyle
     @Environment(\.isPaneNarrow) private var isPaneNarrow
+    @Environment(ReviewDesk.self) private var desk
+    @AppStorage(ReadingPreference.showsDiscussions) private var showsDiscussions = true
     @State private var coloring = Coloring()
 
     var body: some View {
@@ -29,6 +31,7 @@ struct FileSection: View {
             FileHeader(file: file, pane: pane, isFolded: isFolded, isViewed: review.hasViewed(file))
                 .id(DiffPlace(path: file.path, row: nil))
                 .task(id: file) { coloring = await Coloring(of: file, by: highlighter) }
+                .task(id: reader.isWhole(file.path) && !isFolded) { if !isFolded { session.fill(file.path) } }
         }
     }
 
@@ -37,24 +40,27 @@ struct FileSection: View {
         let marks = LineMarks(in: file, of: review, markup: markup, notesFollowLines: true)
         let gutter = Gutter(for: file, style: codeStyle, isNarrow: isPaneNarrow)
         let draft = session.writingPane == pane.id ? markup.draft : nil
+        let discussions = showsDiscussions ? desk.conversation?.discussions(in: file).filter(\.isInDiff) ?? [] : []
 
+        ForEach(file.rows(
+            comments: review.comments(in: file), draft: draft, discussions: discussions, isSplit: codeStyle.isSplit
+        )) { row in
+            view(for: row, marks: marks)
+                .environment(\.gutter, gutter)
+                .id(DiffPlace(path: file.path, row: row.id))
+        }
         if file.hunks.isEmpty {
             Text(file.explanationWithoutLines)
                 .foregroundStyle(.palette(\.secondaryText))
                 .padding(20)
-        }
-        ForEach(file.rows(comments: review.comments(in: file), draft: draft, isSplit: codeStyle.isSplit)) { row in
-            view(for: row, marks: marks)
-                .environment(\.gutter, gutter)
-                .id(DiffPlace(path: file.path, row: row.id))
         }
     }
 
     @ViewBuilder
     private func view(for row: DiffRow, marks: LineMarks) -> some View {
         switch row {
-        case .gap(let context, _):
-            GapRow(context: context)
+        case .gap(let gap):
+            GapRow(gap: gap, path: file.path)
         case .line(let line):
             LineRow(line: line, look: look(of: line), mark: marks[line])
                 .line(line.id, of: file.path, in: lines)
@@ -66,6 +72,8 @@ struct FileSection: View {
             CommentNote(comment: comment, number: markup.number(of: comment, in: review), pane: pane)
         case .draft(let draft):
             Composer(draft: draft)
+        case .discussion(let discussion):
+            DiscussionNote(discussion: discussion)
         }
     }
 
@@ -112,22 +120,5 @@ private struct CursorLine: ViewModifier {
                     .allowsHitTesting(false)
             }
         }
-    }
-}
-
-private struct GapRow: View {
-    let context: String?
-
-    @Environment(\.gutter) private var gutter
-    @Environment(\.codeStyle) private var codeStyle
-
-    var body: some View {
-        Text(context ?? " ")
-            .font(codeStyle.font(scaledBy: 0.86))
-            .foregroundStyle(.palette(\.secondaryText))
-            .lineLimit(1)
-            .padding(.leading, gutter.width)
-            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-            .background(.palette(\.raised).opacity(0.6))
     }
 }

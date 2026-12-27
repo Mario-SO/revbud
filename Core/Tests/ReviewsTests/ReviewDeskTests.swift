@@ -1,4 +1,5 @@
 import Fixtures
+import Foundation
 import PullRequests
 import Reviews
 import Testing
@@ -33,7 +34,7 @@ struct ReviewDeskTests {
         let library = LibraryInMemory()
         let first = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
         await first.open(link)
-        first.comment(on: first.review!.passage("src/retry.rs", .new(2)), saying: "No jitter")
+        first.comment(on: .lines(first.review!.passage("src/retry.rs", .new(2))), saying: "No jitter")
         await first.finishSaving()
 
         let second = ReviewDesk(source: SourceInMemory(.failure(.offline)), library: library)
@@ -46,7 +47,7 @@ struct ReviewDeskTests {
         let library = LibraryInMemory()
         let first = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
         await first.open(link)
-        first.comment(on: first.review!.passage("src/retry.rs", .new(2)), saying: "No jitter")
+        first.comment(on: .lines(first.review!.passage("src/retry.rs", .new(2))), saying: "No jitter")
         await first.finishSaving()
 
         let second = ReviewDesk(source: SourceInMemory(.success(.fixture(revision: "c41e9b2"))), library: library)
@@ -71,7 +72,7 @@ struct ReviewDeskTests {
         let second = ReviewDesk(source: SourceInMemory(.success(.fixture(revision: "c41e9b2"))), library: library)
         await second.open(link)
         #expect(second.secondPass != nil)
-        second.comment(on: second.review!.passage("src/retry.rs", .new(2)), saying: "No jitter")
+        second.comment(on: .lines(second.review!.passage("src/retry.rs", .new(2))), saying: "No jitter")
         second.moveOn()
 
         #expect(second.review?.pullRequest.head.revision == Revision("c41e9b2"))
@@ -81,8 +82,8 @@ struct ReviewDeskTests {
     @Test func putsBackRemovedComments() async {
         let desk = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: LibraryInMemory())
         await desk.open(link)
-        desk.comment(on: desk.review!.passage("src/worker.rs", .new(11)), saying: "One")
-        desk.comment(on: desk.review!.passage("src/retry.rs", .new(2)), saying: "Two")
+        desk.comment(on: .lines(desk.review!.passage("src/worker.rs", .new(11))), saying: "One")
+        desk.comment(on: .lines(desk.review!.passage("src/retry.rs", .new(2))), saying: "Two")
 
         for comment in desk.review!.comments { desk.remove(comment.id) }
         #expect(desk.review?.comments.isEmpty == true)
@@ -97,7 +98,7 @@ struct ReviewDeskTests {
         let library = LibraryInMemory()
         let desk = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
         await desk.open(link)
-        desk.comment(on: desk.review!.passage("src/retry.rs", .new(2)), saying: "No jitter")
+        desk.comment(on: .lines(desk.review!.passage("src/retry.rs", .new(2))), saying: "No jitter")
         desk.close()
 
         await desk.open(PullRequestLink(owner: "Acme", repository: "RELAY", number: link.number))
@@ -111,7 +112,7 @@ struct ReviewDeskTests {
         let library = LibraryInMemory()
         let first = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
         await first.open(link)
-        first.comment(on: first.review!.passage("src/retry.rs", .new(2)), saying: "No jitter")
+        first.comment(on: .lines(first.review!.passage("src/retry.rs", .new(2))), saying: "No jitter")
         await first.finishSaving()
 
         let second = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
@@ -123,15 +124,87 @@ struct ReviewDeskTests {
     }
 }
 
+@MainActor
+struct PostingFromTheDeskTests {
+    private struct Poster: ReviewPoster {
+        let answer: Result<URL, PostingProblem>
+        func post(_: ReviewToPost) async throws(PostingProblem) -> URL { try answer.get() }
+    }
+
+    private func desk(answering answer: Result<URL, PostingProblem>) async -> ReviewDesk {
+        let desk = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: LibraryInMemory(), poster: Poster(answer: answer))
+        await desk.open(PullRequest.fixture().link)
+        desk.comment(on: .file("src/retry.rs"), saying: "Split this")
+        return desk
+    }
+
+    @Test func neverPostsTheSameCommentTwice() async throws {
+        let desk = await desk(answering: .success(PullRequest.fixture().link.url))
+        let review = try #require(desk.review)
+
+        _ = try await desk.post(ReviewToPost(review, verdict: .comment, words: ""))
+        #expect(desk.review?.unpostedComments.isEmpty == true)
+        #expect(desk.review?.comments.count == 1)
+    }
+
+    @Test func keepsACommentThatWasRefused() async throws {
+        let desk = await desk(answering: .failure(.mayNotWrite))
+        let review = try #require(desk.review)
+
+        await #expect(throws: PostingProblem.mayNotWrite) {
+            _ = try await desk.post(ReviewToPost(review, verdict: .comment, words: ""))
+        }
+        #expect(desk.review?.unpostedComments.count == 1)
+    }
+}
+
+@MainActor
+struct LookingCloserTests {
+    /// The comment is on a line that the new diff leaves out. Only the whole file can tell.
+    @Test(arguments: [("ok", true), ("gone", false)])
+    func findsACommentOutsideTheDiff(line: String, isThere: Bool) async {
+        let old = PullRequest.fixture(worker: "@@ -1,3 +1,3 @@\n ok\n-a\n+b\n c")
+        let new = PullRequest.fixture(revision: "new", worker: "@@ -9 +9 @@\n-x\n+y")
+        let text = [line] + (2...8).map { "line \($0)" } + ["y"]
+        let library = LibraryInMemory()
+        var review = Review(of: old)
+        let id = review.comment(on: review.passage("src/worker.rs", .new(1)), saying: "Hm")!
+        await library.save(review)
+
+        let desk = ReviewDesk(
+            source: SourceInMemory(.success(new), texts: ["src/worker.rs": text.joined(separator: "\n") + "\n"]), library: library
+        )
+        await desk.open(old.link)
+
+        if isThere {
+            guard case .untouched = desk.secondPass?.outcomes[id] else { Issue.record("Not found"); return }
+        } else {
+            #expect(desk.secondPass?.outcomes[id] == .changed)
+        }
+        desk.moveOn()
+        #expect(desk.review?.comments.count == (isThere ? 1 : 0))
+        #expect(desk.review?.pullRequest == new)
+    }
+}
+
 private struct SourceInMemory: PullRequestSource {
     let answer: Result<PullRequest, PullRequestProblem>
+    var texts: [String: String] = [:]
 
-    init(_ answer: Result<PullRequest, PullRequestProblem>) {
+    init(_ answer: Result<PullRequest, PullRequestProblem>, texts: [String: String] = [:]) {
         self.answer = answer
+        self.texts = texts
     }
 
     func pullRequest(at link: PullRequestLink) async throws(PullRequestProblem) -> PullRequest {
         try answer.get()
+    }
+
+    func text(of path: String, in _: PullRequest) async throws(PullRequestProblem) -> String? { texts[path] }
+
+    func conversation(on _: PullRequest) async throws(PullRequestProblem) -> Conversation {
+        _ = try answer.get()
+        return Conversation(messages: [Message(id: "1", author: "ines", text: "Ready", date: .distantPast)])
     }
 }
 

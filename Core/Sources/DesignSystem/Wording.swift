@@ -68,6 +68,66 @@ extension Passage {
     }
 }
 
+extension Comment.Subject {
+    /// "Lines 55–61", "Whole file" or "Whole pull request".
+    public var label: String {
+        switch self {
+        case .lines(let passage): passage.lineLabel
+        case .file: "Whole file"
+        case .pullRequest: "Whole pull request"
+        }
+    }
+}
+
+extension PullRequest.State {
+    public var label: String { rawValue.capitalized }
+}
+
+extension Verdict {
+    /// What someone does with it.
+    public var action: String {
+        switch self {
+        case .comment: "Comment"
+        case .approve: "Approve"
+        case .requestChanges: "Request changes"
+        }
+    }
+
+    /// What someone did with it, after their name. A comment needs no such words.
+    public var deed: String? {
+        switch self {
+        case .comment: nil
+        case .approve: "approved"
+        case .requestChanges: "requested changes"
+        }
+    }
+}
+
+extension [Check] {
+    /// "2 failed, 14 passed", with what matters most first.
+    public var announcement: String {
+        let words: [Check.State: String] = [
+            .failed: "failed", .needsAction: "waiting for someone", .running: "running", .passed: "passed", .skipped: "skipped",
+        ]
+        let parts = Check.State.allCases.compactMap { state in
+            count(state) > 0 ? "\(count(state)) \(words[state] ?? "")" : nil
+        }
+        return parts.isEmpty ? "No checks" : parts.prefix(2).joined(separator: ", ")
+    }
+}
+
+extension PostingProblem {
+    public var explanation: String {
+        switch self {
+        case .notSignedIn: "Connect GitHub to post a review."
+        case .mayNotWrite: "GitHub doesn’t let revbud post here. It takes a token that may write to this repository’s pull requests."
+        case .offline: "You’re offline, so nothing was posted. Connect to the internet and try again."
+        case .refused(let reason): "GitHub didn’t take the review: \(reason)"
+        case .unanswered: "GitHub didn’t answer, and may have posted the review all the same. Look at the pull request before you try again."
+        }
+    }
+}
+
 extension Comment {
     /// How it starts, in one paragraph, for where there is no room for all of it.
     public var excerpt: String {
@@ -86,9 +146,17 @@ extension Comment {
 
 extension ChangedFile {
     public var explanationWithoutLines: String {
-        change == .renamed && additions + deletions == 0
+        if content == .hunks([]) { return "Only whitespace changed." }
+        return change == .renamed && additions + deletions == 0
             ? "Renamed from \(previousPath ?? "another file"), with no other changes."
             : "GitHub didn’t send the lines of this file. It may be binary or too large."
+    }
+}
+
+extension Gap {
+    /// The function the next lines are in, or how many lines are left out.
+    public var label: String {
+        context ?? count.map { $0 == 1 ? "1 unchanged line" : "\($0.formatted()) unchanged lines" } ?? "Rest of the file"
     }
 }
 
