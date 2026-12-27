@@ -5,10 +5,11 @@ import Testing
 struct PaletteTests {
     @Test func comesWithEveryPalette() {
         #expect(PaletteCollection.all.map(\.name) == [
-            "Graphite", "Paper",
-            "Catppuccin Latte", "Catppuccin Mocha", "Dracula", "GitHub Dark", "GitHub Light",
-            "Gruvbox Dark", "Gruvbox Light", "Kanagawa", "Nord", "One Dark", "One Light",
-            "Rosé Pine", "Rosé Pine Dawn", "Solarized Dark", "Solarized Light",
+            "GitHub Light", "Graphite",
+            "Ayu Dark", "Ayu Light", "Ayu Mirage", "Catppuccin Latte", "Catppuccin Mocha", "Dracula",
+            "Everforest Dark", "Everforest Light", "GitHub Dark", "Gruvbox Dark", "Gruvbox Light",
+            "Kanagawa", "Light Owl", "Monokai", "Night Owl", "Nord", "One Dark", "One Light",
+            "Palenight", "Rosé Pine", "Rosé Pine Dawn", "Solarized Dark", "Solarized Light",
             "Tokyo Night", "Tokyo Night Day", "Vesper",
         ])
     }

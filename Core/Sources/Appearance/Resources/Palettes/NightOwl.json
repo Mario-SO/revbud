@@ -1,0 +1,28 @@
+{
+  "name": "Night Owl",
+  "isDark": true,
+  "surface": "#010e1a",
+  "background": "#011627",
+  "raised": "#0b2942",
+  "text": "#d6deeb",
+  "secondaryText": "#8ba3b8",
+  "pen": "#82aaff",
+  "onPen": "#010e1a",
+  "added": "#22da6e",
+  "removed": "#ef5350",
+  "syntax": {
+    "comment": "#708484",
+    "string": "#ecc48d",
+    "number": "#f78c6c",
+    "keyword": "#c792ea",
+    "operator": "#7fdbca",
+    "type": "#ffcb8b",
+    "function": "#82aaff",
+    "macro": "#c5e478",
+    "tag": "#caece6",
+    "attribute": "#c5e478",
+    "property": "#baebe2",
+    "constant": "#82aaff",
+    "punctuation": "#8ba3b8"
+  }
+}

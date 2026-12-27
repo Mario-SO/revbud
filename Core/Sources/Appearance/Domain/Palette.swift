@@ -1,7 +1,7 @@
 /// Every colour in the app. Swapping the palette restyles the whole window.
 ///
-/// `pen` is what the reviewer marks with: a highlighter's amber in revbud's own palettes, and
-/// the best-known accent of every other theme. It appears only on what the reviewer made or is
+/// `pen` is what the reviewer marks with: a highlighter's amber in Graphite, revbud's own
+/// palette, and the best-known accent of every other theme. It appears only on what the reviewer made or is
 /// about to do: a selection, a comment number, the main action. That is why it must not look
 /// like `added` or `removed`, which are the author's.
 public struct Palette: Hashable, Codable, Sendable, Identifiable {

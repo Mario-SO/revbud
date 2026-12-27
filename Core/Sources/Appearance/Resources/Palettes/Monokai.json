@@ -1,0 +1,28 @@
+{
+  "name": "Monokai",
+  "isDark": true,
+  "surface": "#1e1f1c",
+  "background": "#272822",
+  "raised": "#3e3d32",
+  "text": "#f8f8f2",
+  "secondaryText": "#b9b8a8",
+  "pen": "#fd971f",
+  "onPen": "#1e1f1c",
+  "added": "#a6e22e",
+  "removed": "#ff4c80",
+  "syntax": {
+    "comment": "#94907b",
+    "string": "#e6db74",
+    "number": "#ae81ff",
+    "keyword": "#ff4c80",
+    "operator": "#ff4c80",
+    "type": "#66d9ef",
+    "function": "#a6e22e",
+    "macro": "#66d9ef",
+    "tag": "#ff4c80",
+    "attribute": "#a6e22e",
+    "property": "#f8f8f2",
+    "constant": "#ae81ff",
+    "punctuation": "#cfcfc2"
+  }
+}

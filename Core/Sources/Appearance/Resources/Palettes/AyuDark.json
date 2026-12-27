@@ -1,0 +1,28 @@
+{
+  "name": "Ayu Dark",
+  "isDark": true,
+  "surface": "#0d1017",
+  "background": "#10141c",
+  "raised": "#1b202b",
+  "text": "#d1cec6",
+  "secondaryText": "#7d89a3",
+  "pen": "#e6b450",
+  "onPen": "#0d1017",
+  "added": "#70bf56",
+  "removed": "#f26d78",
+  "syntax": {
+    "comment": "#74818e",
+    "string": "#aad94c",
+    "number": "#d2a6ff",
+    "keyword": "#ff8f40",
+    "operator": "#f29668",
+    "type": "#59c2ff",
+    "function": "#ffb454",
+    "macro": "#f07178",
+    "tag": "#39bae6",
+    "attribute": "#ffb454",
+    "property": "#bfbdb6",
+    "constant": "#d2a6ff",
+    "punctuation": "#76829c"
+  }
+}

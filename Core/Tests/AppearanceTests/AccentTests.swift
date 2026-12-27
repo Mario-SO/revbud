@@ -24,12 +24,12 @@ struct AccentTests {
     }
 
     @Test func changesOnlyThePen() {
-        let paper = PaletteCollection.light
-        let marked = paper.withPen(.black)
+        let light = PaletteCollection.light
+        let marked = light.withPen(.black)
 
-        #expect(marked.text == paper.text)
-        #expect(marked.added == paper.added)
-        #expect(marked.name == paper.name)
+        #expect(marked.text == light.text)
+        #expect(marked.added == light.added)
+        #expect(marked.name == light.name)
     }
 
     @Test func themesOwnIsThePaletteAsItCame() {

@@ -1,0 +1,28 @@
+{
+  "name": "Ayu Mirage",
+  "isDark": true,
+  "surface": "#1f2430",
+  "background": "#242936",
+  "raised": "#2e3443",
+  "text": "#d6d3ca",
+  "secondaryText": "#939fb3",
+  "pen": "#ffcc66",
+  "onPen": "#1f2430",
+  "added": "#87d96c",
+  "removed": "#f27983",
+  "syntax": {
+    "comment": "#8493a6",
+    "string": "#d5ff80",
+    "number": "#dfbfff",
+    "keyword": "#ffa659",
+    "operator": "#f29e74",
+    "type": "#73d0ff",
+    "function": "#ffcd66",
+    "macro": "#f28779",
+    "tag": "#5ccfe6",
+    "attribute": "#ffcd66",
+    "property": "#cccac2",
+    "constant": "#dfbfff",
+    "punctuation": "#8d99ad"
+  }
+}

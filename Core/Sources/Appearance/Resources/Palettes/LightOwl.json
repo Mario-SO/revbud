@@ -1,0 +1,28 @@
+{
+  "name": "Light Owl",
+  "isDark": false,
+  "surface": "#f0f0f0",
+  "background": "#fbfbfb",
+  "raised": "#ffffff",
+  "text": "#403f53",
+  "secondaryText": "#6a6980",
+  "pen": "#19988e",
+  "onPen": "#0b2321",
+  "added": "#027a59",
+  "removed": "#cd2a2c",
+  "syntax": {
+    "comment": "#6b7182",
+    "string": "#b55554",
+    "number": "#aa0982",
+    "keyword": "#994cc3",
+    "operator": "#007f83",
+    "type": "#111111",
+    "function": "#416fce",
+    "macro": "#416fce",
+    "tag": "#994cc3",
+    "attribute": "#416fce",
+    "property": "#007f83",
+    "constant": "#b95252",
+    "punctuation": "#6a6980"
+  }
+}

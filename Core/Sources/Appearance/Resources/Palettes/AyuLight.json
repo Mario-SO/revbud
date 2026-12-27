@@ -1,0 +1,28 @@
+{
+  "name": "Ayu Light",
+  "isDark": false,
+  "surface": "#f3f4f5",
+  "background": "#fcfcfc",
+  "raised": "#ffffff",
+  "text": "#484d53",
+  "secondaryText": "#606f83",
+  "pen": "#c67902",
+  "onPen": "#2f1d09",
+  "added": "#377d02",
+  "removed": "#c33c52",
+  "syntax": {
+    "comment": "#727376",
+    "string": "#5c7d00",
+    "number": "#8961b1",
+    "keyword": "#b75700",
+    "operator": "#a95e50",
+    "type": "#037ab0",
+    "function": "#9a6a00",
+    "macro": "#c3494c",
+    "tag": "#097d9c",
+    "attribute": "#9a6a00",
+    "property": "#5c6166",
+    "constant": "#8961b1",
+    "punctuation": "#657488"
+  }
+}
