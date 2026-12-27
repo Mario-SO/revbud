@@ -39,7 +39,7 @@ The three apps share the same rules about pull requests, comments and prompts. T
 
 ## From a terminal
 
-Settings › Editor and terminal has the line that installs the `revbud` command.
+Settings › Editor and terminal installs the `revbud` command.
 
 ```sh
 revbud                  # the pull request of the branch you are on, found with gh

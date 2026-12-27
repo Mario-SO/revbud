@@ -109,37 +109,32 @@ private struct OwnCommand: View {
     }
 }
 
-/// How to get the `revbud` command. It is one line to run, because only the person may put
-/// something where the terminal looks for commands.
+/// The `revbud` command, which is installed from here.
 private struct TerminalSection: View {
-    @State private var isCopied = false
-
-    private var command: String {
-        let script = Bundle.main.url(forResource: "revbud", withExtension: "sh")?.path(percentEncoded: false) ?? ""
-        let quoted = "'" + script.replacing("'", with: "'\\''") + "'"
-        // Homebrew's folder needs no password. The other one is on every Mac.
-        return FileManager.default.fileExists(atPath: "/opt/homebrew/bin")
-            ? "ln -sf \(quoted) /opt/homebrew/bin/revbud"
-            : "sudo mkdir -p /usr/local/bin && sudo ln -sf \(quoted) /usr/local/bin/revbud"
-    }
+    @State private var standing = RevbudCommand.own.standing
+    @State private var isWorking = false
+    @State private var problem: LocalizedStringKey?
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Run this once in a terminal, to have a \(Text("revbud").monospaced()) command.")
-                HStack(alignment: .top) {
-                    Text(command)
-                        .font(.system(size: 12, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Button(isCopied ? "Copied" : "Copy") {
-                        command.copy()
-                        isCopied = true
-                    }
+            LabeledContent {
+                if isWorking {
+                    ProgressView().controlSize(.small)
+                } else {
+                    action
                 }
-                .padding(9)
-                .background(.palette(\.text).opacity(0.05), in: .rect(cornerRadius: 7))
+            } label: {
+                Text(title)
+                if let problem {
+                    Text(problem).foregroundStyle(.palette(\.removed))
+                } else if let explanation {
+                    Text(explanation).foregroundStyle(.palette(\.secondaryText))
+                }
             }
+            // It may change while Settings is behind a terminal or the Finder.
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in look() }
+            .onAppear(perform: look)
+
             example("revbud", "The pull request of the branch you are on")
             example("revbud 123", "Pull request 123 of this repository")
             example("revbud owner/repository#123", "Any other, or a link")
@@ -148,6 +143,53 @@ private struct TerminalSection: View {
         } footer: {
             Text("Finding the pull request of a branch takes GitHub’s own command, gh.")
                 .foregroundStyle(.palette(\.secondaryText))
+        }
+    }
+
+    private var title: LocalizedStringKey {
+        if case .installed = standing {
+            return isWorking ? "Removing the revbud command…" : "The revbud command is installed"
+        }
+        return isWorking ? "Installing the revbud command…" : "Install the revbud command"
+    }
+
+    private var explanation: LocalizedStringKey? {
+        switch standing {
+        case .installed(let link): "It is at \(link)."
+        case .taken(let link): "There is another command at \(link), which revbud leaves alone. Move it away to install this one."
+        case _ where RevbudCommand.isPassing: "Move revbud to your Applications folder first, and open it from there."
+        case .pointsElsewhere(let link): "The one at \(link) belongs to a copy of revbud that moved, or to another one."
+        case .notInstalled: "Opens pull requests from a terminal."
+        }
+    }
+
+    @ViewBuilder private var action: some View {
+        switch standing {
+        case .installed(let link):
+            Button("Remove") { change { await RevbudCommand.own.remove(at: link) } }
+        case .notInstalled, .pointsElsewhere:
+            Button("Install") { change { await RevbudCommand.own.install() } }
+                .disabled(RevbudCommand.isPassing)
+        case .taken:
+            EmptyView()
+        }
+    }
+
+    private func look() {
+        let now = RevbudCommand.own.standing
+        if now != standing { problem = nil }
+        standing = now
+    }
+
+    private func change(_ work: @escaping () async -> RevbudCommand.Ending) {
+        isWorking = true
+        problem = nil
+        Task {
+            let ending = await work()
+            look()
+            // When something else has the name, where it stands already says so.
+            if ending == .failed { problem = "That didn’t work. The folder for commands could not be changed." }
+            isWorking = false
         }
     }
 

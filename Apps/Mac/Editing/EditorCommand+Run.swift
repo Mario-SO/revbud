@@ -12,15 +12,6 @@ extension EditorCommand {
         shell.arguments = ["-c", script, "revbud", file, String(line), folder]
         shell.standardInput = FileHandle.nullDevice
 
-        let status = try await withCheckedThrowingContinuation { (done: CheckedContinuation<Int32, any Error>) in
-            shell.terminationHandler = { done.resume(returning: $0.terminationStatus) }
-            do {
-                try shell.run()
-            } catch {
-                shell.terminationHandler = nil
-                done.resume(throwing: error)
-            }
-        }
-        guard status == 0 else { throw Failed() }
+        guard try await shell.finished() == 0 else { throw Failed() }
     }
 }
