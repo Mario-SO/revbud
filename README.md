@@ -41,6 +41,4 @@ DEVELOPMENT_TEAM = ABCDE12345
 
 ## Docs
 
-- [Architecture](docs/architecture.md): the map, the rules and why they are the way they are.
-- [Code view and highlighting](docs/research/01-code-view-and-highlighting.md), [platform and GitHub](docs/research/02-platform-and-github.md): the research behind the open decisions.
 - [AGENTS.md](AGENTS.md): how to work on the code.

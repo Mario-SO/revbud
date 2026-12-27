@@ -5,3 +5,12 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 Config/Local.xcconfig
+
+# Notes, research and experiments stay on this Mac. Only what the apps need is in the repository.
+/docs/
+/research/
+/spikes/
+/*.md
+!/README.md
+!/AGENTS.md
+!/CLAUDE.md

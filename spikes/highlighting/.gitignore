@@ -1,8 +1,0 @@
-.build/
-.home/
-.tmp/
-.swiftpm/
-Grammar/
-parser.ts
-highlights.scm
-*.log
