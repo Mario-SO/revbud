@@ -1,0 +1,17 @@
+---
+import { newest } from '../../data/changelog';
+import { site } from '../../data/site';
+import DownloadButton from '../ui/DownloadButton.astro';
+---
+<section class="container section get">
+  <h2>Your next review<br />is waiting.</h2>
+  <div data-cheers><DownloadButton /></div>
+  <p>Version {newest.version}. {site.requirements}.</p>
+</section>
+
+<style>
+  .get { display: grid; justify-items: center; text-align: center; }
+  h2 { font-size: clamp(38px, 6.6vw, 80px); line-height: 1.02; letter-spacing: -0.045em; }
+  div { margin: clamp(24px, 3vw, 34px) 0 14px; }
+  p { color: var(--secondary-text); font-size: 15px; }
+</style>

@@ -1,0 +1,38 @@
+---
+/**
+ * The face from the app icon (Apps/AppIcon.icon): a removed half, an added half, and eyes that
+ * follow the pointer.
+ */
+---
+<svg class="buddy" viewBox="0 0 1024 1024" aria-hidden="true" data-buddy>
+  <defs>
+    <linearGradient id="buddy-old" x2="0" y2="1"><stop stop-color="var(--buddy-old-top)" /><stop offset="1" stop-color="var(--buddy-old)" /></linearGradient>
+    <linearGradient id="buddy-new" x2="0" y2="1"><stop stop-color="var(--buddy-new-top)" /><stop offset="1" stop-color="var(--buddy-new)" /></linearGradient>
+    <clipPath id="buddy-shape"><rect width="1024" height="1024" rx="236" /></clipPath>
+  </defs>
+  <g clip-path="url(#buddy-shape)">
+    <rect width="513" height="1024" fill="url(#buddy-old)" />
+    <rect x="512" width="512" height="1024" fill="url(#buddy-new)" />
+  </g>
+  <g class="eyes" fill="var(--buddy-face)">
+    <rect x="120" y="316" width="284" height="100" rx="50" />
+    <rect x="620" y="316" width="284" height="100" rx="50" />
+    <rect class="lid" x="712" y="224" width="100" height="284" rx="50" />
+  </g>
+  <path class="smile" fill="var(--buddy-face)" d="M801.27 600.86C825.1 614.82 833.1 645.45 819.14 669.27C755.07 778.63 641.39 841.08 517.87 843.24C396.43 845.37 283.01 788.58 221.38 688.15C206.94 664.61 214.31 633.83 237.85 619.38C261.39 604.94 292.17 612.31 306.62 635.85C348.94 704.83 428.75 744.79 516.13 743.26C605.74 741.69 686.96 697.07 732.86 618.73C746.82 594.9 777.45 586.9 801.27 600.86Z" />
+</svg>
+
+<script>
+  import { startLooking } from '../../scripts/buddy';
+  startLooking();
+</script>
+
+<style>
+  .buddy { width: 100%; height: auto; overflow: visible; }
+  /* `transform` belongs to src/scripts/buddy.ts, so a place that wants a wider smile sets `scale`. */
+  .smile, .lid { transform-box: fill-box; transform-origin: center; transition: scale 260ms var(--ease-land); }
+  /* It blinks by turning its plus into a minus. */
+  .lid { animation: blink 5.5s infinite; }
+  @keyframes blink { 0%, 94%, 100% { transform: none; } 96%, 98% { transform: scaleY(0.35); } }
+  @media (prefers-reduced-motion: reduce) { .lid { animation: none; } }
+</style>

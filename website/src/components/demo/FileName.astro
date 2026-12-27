@@ -1,0 +1,9 @@
+---
+import testIcon from '../../assets/file-icons/ts-test.svg?raw';
+import icon from '../../assets/file-icons/ts.svg?raw';
+
+interface Props { path: string; full?: boolean }
+const { path, full = false } = Astro.props;
+const [, folder, name] = /^(.*\/)?([^/]+)$/.exec(path)!;
+---
+<span class="file-name"><Fragment set:html={name.includes('.test.') ? testIcon : icon} /><span>{full && <i>{folder}</i>}{name}</span></span>

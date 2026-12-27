@@ -1,0 +1,28 @@
+{
+  "name": "revbud-website",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.3",
+  "scripts": {
+    "dev": "astro dev --port 4391",
+    "build": "astro build",
+    "check": "astro check && tsc --project tsconfig.worker.json",
+    "test": "bun test tests",
+    "preview": "bun run build && wrangler dev --local --port 4391 --upstream-protocol https",
+    "og": "swift scripts/og.swift",
+    "deploy": "bun run check && bun run test && bun run build && wrangler deploy"
+  },
+  "dependencies": {
+    "@fontsource-variable/mona-sans": "^6.0.1",
+    "@fontsource/commit-mono": "^6.0.0",
+    "@lucide/astro": "^1.96.0",
+    "astro": "^7.5.3"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/bun": "^1.5.0",
+    "shiki": "^4.8.2",
+    "typescript": "6.0.3",
+    "wrangler": "^4.177.0"
+  }
+}

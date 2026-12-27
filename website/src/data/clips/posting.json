@@ -1,0 +1,27 @@
+{
+  "length": 9.15,
+  "cues": [
+    {
+      "at": 0.66,
+      "keys": [
+        "⌥",
+        "⌘",
+        "P"
+      ],
+      "text": "Post it to GitHub instead"
+    },
+    {
+      "at": 2.24,
+      "keys": [],
+      "text": "Choose a verdict, and add a few words"
+    },
+    {
+      "at": 6.02,
+      "keys": [
+        "⌘",
+        "↩"
+      ],
+      "text": "Nothing is sent before this"
+    }
+  ]
+}

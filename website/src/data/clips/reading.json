@@ -1,0 +1,35 @@
+{
+  "length": 10.39,
+  "cues": [
+    {
+      "at": 0.15,
+      "keys": [
+        "t"
+      ],
+      "text": "Side by side, or in one column"
+    },
+    {
+      "at": 2.61,
+      "keys": [
+        "z",
+        "⇧O"
+      ],
+      "text": "The whole file, not only its changes"
+    },
+    {
+      "at": 5.68,
+      "keys": [
+        "i"
+      ],
+      "text": "The description, the checks and what others said"
+    },
+    {
+      "at": 8.0,
+      "keys": [
+        "]",
+        "t"
+      ],
+      "text": "And their comments, under the lines they are about"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+---
+import Page from '../../components/site/Page.astro';
+import { site } from '../../data/site';
+import Base from '../../layouts/Base.astro';
+---
+<Base title="Download unavailable" noindex>
+  <Page title="The download isn’t available right now" lead="Nothing was downloaded. Try again in a few minutes.">
+    <p><a class="button button--main" href="/download/latest">Try again</a></p>
+    <p style="margin-top:20px">If it keeps happening, write to <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>.</p>
+  </Page>
+</Base>

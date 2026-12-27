@@ -1,0 +1,24 @@
+---
+import { highlight } from '../../data/highlight';
+import { countLines, type ChangedFile } from '../../lib/review/diff';
+import FileName from './FileName.astro';
+
+interface Props { file: ChangedFile; index: number }
+const { file, index } = Astro.props;
+const tokens = highlight(file);
+const signs = { unchanged: '', added: '+', removed: '−' };
+---
+<section class="file" data-file={index} aria-label={file.path}>
+  <header>
+    <FileName path={file.path} full />
+    <span class="count"><b class="added">+{countLines(file, 'added')}</b>{countLines(file, 'removed') > 0 && <b class="removed">−{countLines(file, 'removed')}</b>}</span>
+  </header>
+  {file.lines.map((line, row) => (
+    <div class:list={['line', line.kind]} data-line={row}>
+      <span class="number">{line.oldNumber}</span>
+      <span class="number">{line.newNumber}</span>
+      <span class="sign">{signs[line.kind]}</span>
+      <code>{tokens[row].map(({ text, role }) => (role ? <span style={`color:var(--syntax-${role})`}>{text}</span> : text))}</code>
+    </div>
+  ))}
+</section>

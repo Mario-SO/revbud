@@ -1,0 +1,98 @@
+---
+import { Check, Copy, RotateCcw } from '@lucide/astro';
+import { files, sample } from '../../data/sample';
+import { countLines } from '../../lib/review/diff';
+import Buddy from '../ui/Buddy.astro';
+import CommentNumber from '../ui/CommentNumber.astro';
+import Keys from '../ui/Keys.astro';
+import DiffFile from './DiffFile.astro';
+import FileName from './FileName.astro';
+import './demo.css';
+
+const pullRequest = {
+  link: `${sample.owner}/${sample.repository} #${sample.number}`,
+  title: sample.title, branch: sample.branch, revision: sample.revision, files,
+};
+const start = {
+  file: files.findIndex((file) => file.path === sample.path),
+  lines: sample.lines, comment: sample.comment,
+};
+---
+<div class="demo" data-demo>
+  <script type="application/json" data-pull-request set:html={JSON.stringify({ pullRequest, start }).replaceAll('<', '\\u003c')} />
+
+  <aside>
+    <p class="title">{pullRequest.title}</p>
+    <p class="link">{pullRequest.link}</p>
+    <ul>
+      {files.map((file, index) => (
+        <li><button type="button" data-open={index}>
+          <FileName path={file.path} />
+          <span class="comments" data-numbers></span>
+          <span class="count"><b class="added">+{countLines(file, 'added')}</b>{countLines(file, 'removed') > 0 && <b class="removed">−{countLines(file, 'removed')}</b>}</span>
+        </button></li>
+      ))}
+    </ul>
+    <dl class="hints">
+      <div><dt><Keys keys={['j', 'k']} /></dt><dd>Move</dd></div>
+      <div><dt><Keys keys={['⇧J', '⇧K']} /></dt><dd>Mark lines</dd></div>
+      <div><dt><Keys keys={['c']} /></dt><dd>Comment</dd></div>
+      <div><dt><Keys keys={[']', 'c']} /></dt><dd>Next change</dd></div>
+    </dl>
+  </aside>
+
+  <div class="reading">
+    <div class="pane" tabindex="0" role="region" aria-label="Changed files. Press j and k to move, c to comment." data-pane>
+      {files.map((file, index) => <DiffFile file={file} index={index} />)}
+    </div>
+    <div class="bar" data-bar>
+      <span class="hint"><b data-place></b></span>
+      <button type="button" class="button button--main button--small" data-comment>Comment <kbd>c</kbd></button>
+    </div>
+  </div>
+
+  <section class="prompt" aria-label="Your prompt">
+    <header>
+      <h3>Your prompt</h3>
+      <button type="button" class="reset" data-reset hidden><RotateCcw size={14} /> Start over</button>
+    </header>
+    <div class="empty" data-empty>
+      <div class="waiting"><Buddy /></div>
+      <p>Comment on some lines, and this turns into the text you paste into Claude Code, Codex or whatever you use.</p>
+    </div>
+    <pre data-prompt hidden tabindex="0"></pre>
+    <button type="button" class="button button--main copy" data-copy hidden>
+      <span class="idle"><Copy size={16} /> Copy prompt</span>
+      <span class="done"><Check size={16} /> Prompt copied</span>
+    </button>
+  </section>
+  <p class="visually-hidden" role="status" data-status></p>
+
+  <template data-note>
+    <div class="note">
+      <span class="tie"></span><CommentNumber />
+      <div class="body"><p></p>
+        <div class="actions"><button type="button" data-edit>Edit</button><button type="button" data-delete>Delete</button></div>
+      </div>
+    </div>
+  </template>
+  <template data-composer>
+    <form class="note composer">
+      <span class="tie"></span><CommentNumber isDraft />
+      <div class="body">
+        <textarea rows="1" placeholder="What should change?" aria-label="What should change?"></textarea>
+        <div class="actions">
+          <span class="where"></span>
+          <button type="button" data-fill>Write it for me</button>
+          <button type="button" data-cancel>Cancel</button>
+          <button type="submit" class="button button--main button--small">Save <kbd>⌘↩</kbd></button>
+        </div>
+      </div>
+    </form>
+  </template>
+</div>
+
+<script>
+  import { startDemo } from '../../scripts/demo';
+  document.querySelectorAll<HTMLElement>('[data-demo]').forEach(startDemo);
+</script>

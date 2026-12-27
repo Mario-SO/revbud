@@ -1,0 +1,41 @@
+---
+import { EyeOff, KeyRound, SquarePen, Undo2 } from '@lucide/astro';
+
+const commands = [
+  ['revbud', 'the pull request of the branch you’re on'],
+  ['revbud 482', 'one of this repository, by number'],
+  ['revbud acme/relay#482', 'any other, or its link'],
+];
+const details = [
+  { icon: SquarePen, title: 'Opens in your editor', text: 'gf takes you to the line in Zed, Cursor, VS Code, a JetBrains one or Neovim.' },
+  { icon: EyeOff, title: 'Leaves out the noise', text: 'Hide generated files, tests or any pattern you’d write in a .gitignore. The sidebar says how many are hidden.' },
+  { icon: Undo2, title: 'Keeps what you wrote', text: 'Reviews are saved on your Mac as you go. A deleted comment can be put back.' },
+  { icon: KeyRound, title: 'Has no server', text: 'The app talks to GitHub directly. Your token stays in the Keychain.' },
+];
+---
+<section class="container section details">
+  <div class="terminal">
+    <h2>Start from the terminal</h2>
+    <p class="lead">Settings has the line that installs the command. It finds your pull request with gh.</p>
+    <dl>{commands.map(([command, meaning]) => <div><dt><code><i>$</i> {command}</code></dt><dd>{meaning}</dd></div>)}</dl>
+  </div>
+  <ul>{details.map(({ icon: Icon, title, text }) => (
+    <li><Icon size={20} stroke-width={1.75} /><div><h3>{title}</h3><p>{text}</p></div></li>
+  ))}</ul>
+</section>
+
+<style>
+  .details { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px clamp(40px, 7vw, 96px); align-items: start; }
+  h2 { margin-bottom: 14px; }
+  dl { margin-top: 28px; padding: 8px 20px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px var(--hairline); }
+  dl div { padding: 13px 0; }
+  dl div + div { border-top: 1px solid var(--hairline); }
+  dt code { font-size: 15px; }
+  dt i { color: var(--secondary-text); font-style: normal; }
+  dd { color: var(--secondary-text); font-size: 15px; }
+  ul { display: grid; gap: 26px; padding-top: 10px; }
+  li { display: flex; gap: 16px; }
+  li :global(svg) { flex: none; margin-top: 3px; color: var(--secondary-text); }
+  li p { margin-top: 2px; color: var(--secondary-text); font-size: 16px; }
+  @media (max-width: 860px) { .details { grid-template-columns: minmax(0, 1fr); } }
+</style>

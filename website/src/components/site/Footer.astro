@@ -1,0 +1,55 @@
+---
+import { site } from '../../data/site';
+import Buddy from '../ui/Buddy.astro';
+
+const groups = [
+  { name: 'On this site', links: [['Try it', '/#try'], ['Keys', '/#keys'], ['Themes', '/#themes']] },
+  { name: 'About revbud', links: [['Changelog', '/changelog/'], ['Privacy', '/privacy/'], [site.supportEmail, `mailto:${site.supportEmail}`]] },
+];
+---
+<footer>
+  <div class="container row">
+    {groups.map(({ name, links }) => (
+      <nav aria-label={name}>{links.map(([label, href]) => <a href={href}>{label}</a>)}</nav>
+    ))}
+  </div>
+  <div class="behind"><div class="rising"><div class="peeking"><Buddy /></div></div></div>
+</footer>
+
+<style>
+  /* The page ends as it starts: with the face looking over an edge, here the last one. Above it
+     there is room to come up further. */
+  footer { --buddy: clamp(230px, 40vw, 500px); position: relative; view-timeline: --ending; padding-top: calc(var(--buddy) * 0.34 + 32px); }
+  .row { display: flex; align-items: flex-end; justify-content: space-between; height: calc(var(--buddy) * 0.56); padding-bottom: 28px; }
+  nav { display: grid; font-size: 15px; }
+  nav:last-child { justify-items: end; }
+  a { padding-block: 6px; color: var(--secondary-text); text-decoration: none; }
+  @media (hover: hover) and (pointer: fine) { a:hover { color: var(--text); } }
+
+  .behind { position: absolute; bottom: 0; left: 50%; translate: -50%; overflow: clip; width: var(--buddy); height: var(--buddy); pointer-events: none; }
+  .peeking { translate: 0 44%; pointer-events: auto; transition: translate 420ms var(--ease-out); }
+
+  /* It comes up as the end of the page does. Written out, because the minifier folds a timeline into
+     the `animation` shorthand, where browsers don't accept it. */
+  @supports (animation-timeline: view()) {
+    .rising { animation-name: rise; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: --ending; animation-range: entry 35% entry 100%; }
+  }
+  @keyframes rise { from { translate: 0 56%; } }
+
+  /* And all the way for whoever is about to download. */
+  @media (hover: hover) and (pointer: fine) {
+    .peeking:hover, :global(body:has([data-cheers] a:hover)) .peeking { translate: 0 11%; }
+  }
+  :global(body:has([data-cheers] a:active)) .peeking :global(.lid) { scale: 1 0.35; transition-duration: 100ms; }
+
+  /* Too narrow for the links to stand beside it. */
+  @media (max-width: 760px) {
+    footer { padding-top: 56px; padding-bottom: calc(var(--buddy) * 0.56 + 40px); }
+    .row { align-items: flex-start; height: auto; padding-bottom: 0; }
+    a { padding-block: 9px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rising { animation: none; }
+    .peeking:hover, :global(body:has([data-cheers] a:hover)) .peeking { translate: 0 44%; }
+  }
+</style>

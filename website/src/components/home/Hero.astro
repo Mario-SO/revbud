@@ -1,0 +1,64 @@
+---
+import { ArrowDown } from '@lucide/astro';
+import { clips } from '../../data/clips';
+import { site } from '../../data/site';
+import Buddy from '../ui/Buddy.astro';
+import CommentNumber from '../ui/CommentNumber.astro';
+import DownloadButton from '../ui/DownloadButton.astro';
+import Recording from '../ui/Recording.astro';
+---
+<section class="container hero">
+  <div class="words">
+    <h1>
+      <span class="marked">Mark the lines.</span>
+      <span class="said"><span class="mark-number" aria-hidden="true"><CommentNumber number={1} /></span><span>Say what should change.</span></span>
+    </h1>
+    <p class="about"><strong>revbud is a Mac app for reviewing pull requests.</strong> It turns your comments into one prompt for your coding agent, or posts them to GitHub.</p>
+    <div class="actions">
+      <DownloadButton />
+      <a class="button" href="#try">Try it here <ArrowDown class="down" size={16} /></a>
+    </div>
+    <p class="needs">{site.requirements}</p>
+  </div>
+  <div class="stage">
+    <div class="behind"><div class="peeking"><Buddy /></div></div>
+    <Recording clip={clips.review} eager />
+  </div>
+</section>
+
+<style>
+  .hero { --buddy: clamp(132px, 25vw, 310px); position: relative; padding-top: clamp(40px, 7vw, 96px); }
+  h1 { font-size: clamp(36px, 6.6vw, 80px); line-height: 1.02; letter-spacing: -0.045em; }
+
+  /* The headline is what the app does to code: a line gets marked, the bracket runs on to a number,
+     and beside the number is what should change. Then the face comes to see. */
+  h1 { --stroke: max(3px, 0.05em); --arm: 0.24em; position: relative; isolation: isolate; }
+  .marked { position: relative; display: block; width: fit-content; padding: 0 0.22em 0 0.34em; }
+  .marked::before { content: ''; position: absolute; z-index: -1; inset: 0.02em 0 -0.06em; border-radius: 0.14em; background: var(--marked-line); animation: mark 620ms 350ms var(--ease-in-out) backwards; }
+  .marked::after { content: ''; position: absolute; top: 0.02em; left: 0; width: var(--arm); height: calc(1.52em + var(--stroke) / 2); border: solid var(--pen); border-width: var(--stroke) 0 var(--stroke) var(--stroke); border-radius: 0.14em 0 0 0.14em; animation: tie 480ms 640ms var(--ease-in-out) backwards; }
+  .said { display: flex; gap: 0.2em; margin-top: 0.02em; padding-left: calc(var(--arm) + 0.03em); }
+  .mark-number { flex: none; margin-top: 0.16em; animation: land 340ms 1040ms var(--ease-land) backwards; }
+  .mark-number :global(.comment-number) { display: grid; width: 1.7em; height: 1.7em; padding: 0; border-radius: 0.85em 0.85em 0.85em 0.3em; font-size: 0.42em; letter-spacing: 0; }
+  @keyframes mark { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  @keyframes tie { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+  @keyframes land { from { opacity: 0; scale: 0.7; } }
+
+  .about { max-width: 31em; margin-top: clamp(18px, 2.4vw, 28px); color: var(--secondary-text); font-size: clamp(18px, 2vw, 23px); line-height: 1.42; letter-spacing: -0.012em; }
+  .about strong { color: var(--text); font-weight: 500; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: clamp(24px, 3vw, 34px) 0 14px; }
+  .needs { color: var(--secondary-text); font-size: 15px; }
+  .stage { position: relative; margin-top: clamp(36px, 4.4vw, 56px); }
+
+  /* The face stands behind the window and looks over its edge. */
+  .behind { position: absolute; right: clamp(18px, 6vw, 84px); bottom: 100%; overflow: clip; overflow-clip-margin: 0; width: var(--buddy); height: calc(var(--buddy) * 1.02); pointer-events: none; }
+  .peeking { translate: 0 47%; pointer-events: auto; transition: translate 420ms var(--ease-out); animation: arrive 700ms 1120ms var(--ease-out) backwards; }
+  .actions :global(.down) { transition: translate 160ms var(--ease-out); }
+  @media (hover: hover) and (pointer: fine) {
+    .peeking:hover { translate: 0 6%; }
+    .button:hover :global(.down) { translate: 0 2px; }
+  }
+  @keyframes arrive { from { translate: 0 100%; } }
+  @media (max-width: 1000px) { .hero { --buddy: clamp(112px, 22vw, 210px); } }
+  @media (max-width: 720px) { .stage { margin-top: 92px; } .behind { right: 14px; } }
+  @media (prefers-reduced-motion: reduce) { .peeking:hover { translate: 0 47%; } }
+</style>

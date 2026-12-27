@@ -1,0 +1,50 @@
+---
+import { Moon, Sun } from '@lucide/astro';
+import DownloadButton from '../ui/DownloadButton.astro';
+
+const links = [
+  { label: 'Try it', href: '/#try' },
+  { label: 'Keys', href: '/#keys' },
+  { label: 'Themes', href: '/#themes' },
+  { label: 'Changelog', href: '/changelog/' },
+];
+---
+<header class="nav">
+  <div class="container row">
+    <a class="brand" href="/"><img src="/icon-64.png" alt="" width="32" height="32" /> revbud</a>
+    <nav aria-label="Main">{links.map(({ label, href }) => <a href={href}>{label}</a>)}</nav>
+    <button class="mode" type="button" aria-label="Switch between light and dark" data-mode>
+      <Sun class="sun" size={18} stroke-width={1.75} /><Moon class="moon" size={18} stroke-width={1.75} />
+    </button>
+    <DownloadButton small />
+  </div>
+</header>
+
+<script>
+  import { choosePalette, isDark, onPaletteChange } from '../../scripts/theme';
+
+  const button = document.querySelector<HTMLButtonElement>('[data-mode]')!;
+  button.addEventListener('click', (event) => choosePalette(isDark() ? 'github-light' : 'graphite', event));
+  onPaletteChange(() => button.toggleAttribute('data-dark', isDark()));
+</script>
+
+<style>
+  .nav { position: sticky; top: 0; z-index: 10; padding-top: env(safe-area-inset-top); background: color-mix(in srgb, var(--background) 88%, transparent); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); }
+  /* The edge shows once there is something under the bar. */
+  .nav::after { content: ''; position: absolute; inset: auto 0 0; height: 1px; background: var(--hairline); opacity: 0; }
+  @supports (animation-timeline: scroll()) { .nav::after { animation-name: edge; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: scroll(); animation-range: 0 72px; } }
+  @keyframes edge { to { opacity: 1; } }
+  @media (prefers-reduced-transparency: reduce) { .nav { background: var(--background); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+  .row { display: flex; align-items: center; gap: 12px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 9px; margin-right: auto; font-weight: 600; font-size: 20px; letter-spacing: -0.02em; text-decoration: none; }
+  nav { display: flex; gap: 2px; margin-right: 8px; }
+  nav a { padding: 7px 11px; border-radius: var(--radius-control); color: var(--secondary-text); font-size: 15px; font-weight: 500; text-decoration: none; }
+  .mode { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--secondary-text); cursor: pointer; transition: transform 140ms var(--ease-out); }
+  .mode:active { transform: scale(0.92); }
+  .mode :global(svg) { grid-area: 1 / 1; transition: opacity 160ms, transform 160ms var(--ease-out); }
+  .mode:not([data-dark]) :global(.moon), .mode[data-dark] :global(.sun) { opacity: 0; transform: rotate(-40deg) scale(0.7); }
+  @media (hover: hover) and (pointer: fine) {
+    nav a:hover, .mode:hover { background: var(--hover); color: var(--text); }
+  }
+  @media (max-width: 760px) { nav { display: none; } }
+</style>

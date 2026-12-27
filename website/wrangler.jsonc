@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "revbud-website",
+  "compatibility_date": "2026-12-01",
+  "account_id": "794741aea98465524663f1a2163a44cb",
+  "main": "worker/index.ts",
+  "d1_databases": [{
+    "binding": "DOWNLOADS",
+    "database_name": "revbud-downloads",
+    "database_id": "f4774f7d-92ba-4c6d-8575-bb7716f92895"
+  }],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Static files skip the Worker. It sees pages, for the www redirect, the
+    // clips, for byte ranges, and the download.
+    "run_worker_first": ["/*", "!/_astro/*", "!/og.png", "!/icon-*", "!/favicon.png", "!/robots.txt", "!/sitemap.xml"]
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "revbud.app", "custom_domain": true },
+    { "pattern": "www.revbud.app", "custom_domain": true }
+  ],
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}

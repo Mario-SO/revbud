@@ -1,0 +1,74 @@
+{
+  "length": 25.35,
+  "cues": [
+    {
+      "at": 0.15,
+      "keys": [
+        "⌘V"
+      ],
+      "text": "Paste a link, or pick one that waits for you"
+    },
+    {
+      "at": 3.58,
+      "keys": [
+        "]",
+        "c"
+      ],
+      "text": "Jump from change to change"
+    },
+    {
+      "at": 5.74,
+      "keys": [
+        "j"
+      ],
+      "text": "Move line by line"
+    },
+    {
+      "at": 6.56,
+      "keys": [
+        "⇧",
+        "J"
+      ],
+      "text": "Mark the lines you mean"
+    },
+    {
+      "at": 8.29,
+      "keys": [
+        "c"
+      ],
+      "text": "Say what should change"
+    },
+    {
+      "at": 12.9,
+      "keys": [
+        "⌘",
+        "↩"
+      ],
+      "text": "Save it. Comments get a number"
+    },
+    {
+      "at": 14.13,
+      "keys": [
+        "]",
+        "f"
+      ],
+      "text": "On to the next file"
+    },
+    {
+      "at": 17.42,
+      "keys": [
+        "c"
+      ],
+      "text": "Comment on a single line too"
+    },
+    {
+      "at": 22.87,
+      "keys": [
+        "⇧",
+        "⌘",
+        "C"
+      ],
+      "text": "Copy it all as one prompt for your agent"
+    }
+  ]
+}

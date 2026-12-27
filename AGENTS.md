@@ -1,6 +1,6 @@
 # Working on revbud
 
-One Swift package that knows about reviews (`Core/`) and three apps that show them (`Apps/Mac`, `Apps/Phone`, `Apps/Pad`). `docs/architecture.md` has the map and the reasons. It is kept out of the repository, so it is only there on some machines.
+One Swift package that knows about reviews (`Core/`) and three apps that show them (`Apps/Mac`, `Apps/Phone`, `Apps/Pad`). `website/` is revbud.app and `Release/` publishes the Mac app; each has a README. `docs/architecture.md` has the map and the reasons. It is kept out of the repository, so it is only there on some machines.
 
 ## Where code goes
 
@@ -10,7 +10,7 @@ Ask what the code is about before asking what kind of code it is.
 2. `Core/Sources/<Domain>/Application/`: what a person can do with them, and the protocols for what that needs from outside.
 3. `Core/Sources/Infrastructure/<Adapter>/`: one folder for each thing outside, implementing one of those protocols.
 4. `Core/Sources/DesignSystem/`: how a review looks and is worded in every app: colours, brackets, numbers, labels. Never a screen.
-5. `Apps/<Platform>/<Activity>/`: screens, by what the person is doing (`Starting`, `Opening`, `Reading`, `Commenting`, `Prompting`, `Browsing`, `Discussing`, `Posting`).
+5. `Apps/<Platform>/<Activity>/`: screens, by what the person is doing (`Starting`, `Opening`, `Reading`, `Commenting`, `Prompting`, `Browsing`, `Discussing`, `Posting`, `Updating`).
 
 A target may use another only if `Core/Package.swift` says so. Only an app's `RevbudApp.swift` may name `GitHub`, `Storage` or `Highlighting`. `LayeringTests` checks what the compiler can't.
 
@@ -30,6 +30,7 @@ Don't share a screen between apps, even when two look alike. Share the rule unde
 ## Building and testing
 
 - `make test`, `make mac`, `make phone`, `make pad`, or `make -j3 apps`. Each app builds into its own folder under `build/`, so they can run together.
+- The website reads the themes, the keys and the sample pull request from the app's source. After changing those, run `bun run test && bun run build` in `website/`.
 - New files need no project change: Xcode follows the folders.
 - Tests sit in `Core/Tests/<Module>Tests` and use the pull request in `Fixtures`.
 - GitHub allows 60 API requests an hour from one network without signing in, opening a pull request takes one, and reading its conversation about six. When the apps say GitHub is limiting requests, wait; it is not a bug.

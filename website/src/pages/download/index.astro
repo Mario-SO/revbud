@@ -1,0 +1,70 @@
+---
+import AppleLogo from '../../components/ui/AppleLogo.astro';
+import { newest, releasedOn } from '../../data/changelog';
+import { site } from '../../data/site';
+import Base from '../../layouts/Base.astro';
+
+const link = `${site.origin}/download/`;
+const mail = `mailto:?subject=${encodeURIComponent('revbud for Mac')}&body=${encodeURIComponent(link)}`;
+const steps = [
+  ['Open the disk image', `It’s in your Downloads folder, as revbud-${newest.version}.dmg.`],
+  ['Drag revbud to Applications', 'Then open it from there or from Spotlight.'],
+  ['Take the short tour', 'You review a small pull request to learn the keys. Skip it if you like.'],
+];
+---
+<Base title="Download" description={`Download revbud for Mac. ${site.requirements}.`}>
+  <article class="container download">
+    <img src="/icon-256.webp" alt="" width="112" height="112" />
+    <h1 data-title>Download revbud</h1>
+    <!-- Without a script, or away from a Mac, nothing starts by itself. -->
+    <div data-manual><a class="button button--main" href="/download/latest"><AppleLogo /> Download for Mac</a></div>
+    <p class="lead" data-starting hidden>If nothing happens, <a href="/download/latest">download it again</a>.</p>
+    <div class="elsewhere" data-elsewhere hidden>
+      <p class="lead">revbud runs on a Mac. Send yourself the link for later.</p>
+      <p class="actions"><button class="button button--main" type="button" data-copy-link={link}>Copy the link</button><a class="button" href={mail}>Email it to myself</a></p>
+    </div>
+    <p class="facts">Version {newest.version}, {releasedOn(newest)}. <a href="/changelog/">What’s in it</a><br />{site.requirements}.</p>
+    <ol data-steps>{steps.map(([title, text]) => <li><h2>{title}</h2><p>{text}</p></li>)}</ol>
+  </article>
+</Base>
+
+<script>
+  import { copyText } from '../../scripts/copy';
+
+  const find = (name: string) => document.querySelector<HTMLElement>(`[data-${name}]`)!;
+  // An iPad calls itself a Macintosh too, but it has a touch screen.
+  const isMac = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
+  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  const isWanted = visit?.type === 'navigate' && !new URLSearchParams(location.search).has('manual');
+
+  if (!isMac) {
+    find('manual').hidden = true;
+    find('steps').hidden = true;
+    find('elsewhere').hidden = false;
+    const button = find('copy-link');
+    button.addEventListener('click', async () => {
+      const link = button.dataset.copyLink!;
+      button.textContent = (await copyText(link)) ? 'Copied' : link.replace('https://', '');
+      setTimeout(() => { button.textContent = 'Copy the link'; }, 2400);
+    });
+  } else if (isWanted) {
+    find('title').textContent = 'Your download is starting';
+    find('manual').hidden = true;
+    find('starting').hidden = false;
+    setTimeout(() => { location.href = '/download/latest'; }, 700);
+  }
+</script>
+
+<style>
+  .download { display: grid; justify-items: center; gap: 22px; padding-top: clamp(48px, 8vw, 96px); text-align: center; }
+  h1 { font-size: clamp(36px, 6vw, 60px); }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+  [data-copy-link] { min-width: 150px; }
+  .facts { color: var(--secondary-text); font-size: 15px; }
+  ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; width: 100%; margin-top: 56px; text-align: left; counter-reset: step; }
+  li { padding-top: 18px; border-top: 1px solid var(--hairline-strong); counter-increment: step; }
+  li h2 { font-size: 18px; line-height: 1.3; letter-spacing: -0.012em; }
+  li h2::before { content: counter(step) '. '; color: var(--secondary-text); }
+  li p { margin-top: 6px; color: var(--secondary-text); font-size: 16px; }
+  @media (max-width: 720px) { ol { grid-template-columns: minmax(0, 1fr); gap: 22px; } }
+</style>

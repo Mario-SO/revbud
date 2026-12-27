@@ -1,0 +1,64 @@
+---
+import { chapters } from '../../data/tour';
+import Recording from '../ui/Recording.astro';
+---
+<section class="container section" id="tour">
+  <header class="statement"><h2>Read it properly, then read it again.</h2></header>
+  <div data-tour>
+    <div class="screen">{chapters.map(({ id, title, text, clip }, index) => (
+      <div class="chapter" role="tabpanel" id={`chapter-${id}`} aria-labelledby={`tab-${id}`} data-chapter hidden={index > 0}>
+        <div class="words"><h3>{title}</h3><p>{text}</p></div>
+        <Recording clip={clip} loop={false} />
+      </div>
+    ))}</div>
+    <div class="tabs" role="tablist" aria-label="What revbud does">
+      {chapters.map(({ id, title, text }, index) => (
+        <button type="button" role="tab" id={`tab-${id}`} aria-controls={`chapter-${id}`} aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1}>
+          <strong>{title}</strong><span>{text}</span>
+        </button>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  import { startTour } from '../../scripts/tour';
+  document.querySelectorAll<HTMLElement>('[data-tour]').forEach(startTour);
+</script>
+
+<style>
+  .words { display: none; }
+
+  /* One screen on which the chapters take turns. Either can be turned back halfway. */
+  .screen { display: grid; }
+  .screen::before { content: ''; align-self: start; aspect-ratio: 16 / 10; border-radius: 2.1% / 3.36%; background: var(--background); }
+  .screen::before, .chapter { grid-area: 1 / 1; min-width: 0; }
+  .chapter { transition: opacity 240ms, display 240ms allow-discrete; }
+  .chapter[hidden] { opacity: 0; transition-duration: 160ms; }
+  @starting-style { .chapter { opacity: 0; } }
+  .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin-top: 12px; }
+  .tabs button { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 20px 0 8px; border: 0; background: none; color: var(--secondary-text); font-size: 15.5px; line-height: 1.45; text-align: left; cursor: pointer; transition: transform 140ms var(--ease-out); }
+  .tabs button:active { transform: scale(0.98); }
+  strong { font-size: 18px; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; transition: color 140ms; }
+  .tabs button[aria-selected='true'] strong { color: var(--text); }
+  @media (hover: hover) and (pointer: fine) { .tabs button:hover strong { color: var(--text); } }
+
+  /* Fills up while its recording plays. */
+  .tabs button::before, .tabs button::after { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px; border-radius: 2px; background: var(--hairline); }
+  .tabs button::after { background: var(--text); scale: var(--progress, 0) 1; transform-origin: left; opacity: 0; transition: opacity 200ms, scale 0s 200ms; }
+  .tabs button[aria-selected='true']::after { opacity: 1; transition: scale 260ms linear; }
+
+  @media (max-width: 1000px) and (min-width: 721px) { .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  /* On a phone the chapters follow one another, where scrolling is easier than tabs. */
+  @media (max-width: 720px) {
+    .tabs { display: none; }
+    .screen { display: block; }
+    .screen::before { content: none; }
+    .chapter, .chapter[hidden] { display: block !important; opacity: 1; }
+    .chapter + .chapter { margin-top: 48px; }
+    .words { display: block; margin-bottom: 18px; }
+    .words h3 { margin-bottom: 6px; font-size: 22px; }
+    .words p { color: var(--secondary-text); }
+  }
+</style>

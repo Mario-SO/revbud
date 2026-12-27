@@ -1,0 +1,49 @@
+---
+import { paletteId, palettes } from '../../data/palettes';
+
+const lightFirst = palettes.toSorted((one, other) => Number(one.isDark) - Number(other.isDark));
+---
+<section class="container section" id="themes">
+  <header class="statement">
+    <h2>Make it look like your editor.</h2>
+    <p>Pick one of {palettes.length} themes and this page wears it, the review above included.</p>
+  </header>
+  <ul class="themes">
+    {lightFirst.map((palette) => (
+      <li><button type="button" data-swatch={paletteId(palette)} aria-pressed="false">
+        <span class="picture" aria-hidden="true">
+          <i class="removed"><b style="width:46%;background:var(--syntax-keyword)"></b><b style="width:22%;background:var(--syntax-function)"></b></i>
+          <i class="added"><b style="width:28%;background:var(--syntax-keyword)"></b><b style="width:42%;background:var(--syntax-string)"></b></i>
+          <i class="marked"><b style="width:34%;background:var(--syntax-type)"></b><b style="width:18%;background:var(--syntax-number)"></b></i>
+        </span>
+        <span class="name">{palette.name.replace(/([a-z])([A-Z])/g, '$1 $2').replace('Git Hub', 'GitHub')}</span>
+      </button></li>
+    ))}
+  </ul>
+</section>
+
+<script>
+  import { choosePalette, chosenPalette, onPaletteChange } from '../../scripts/theme';
+
+  const swatches = [...document.querySelectorAll<HTMLElement>('button[data-swatch]')];
+  swatches.forEach((swatch) => swatch.addEventListener('click', (event) => choosePalette(swatch.dataset.swatch!, event)));
+  onPaletteChange(() => swatches.forEach((swatch) =>
+    swatch.setAttribute('aria-pressed', String(swatch.dataset.swatch === chosenPalette()))));
+</script>
+
+<style>
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  button { width: 100%; padding: 10px 10px 9px; border: 0; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); text-align: left; cursor: pointer; transition: transform 140ms var(--ease-out); }
+  button:active { transform: scale(0.98); }
+  button[aria-pressed='true'] { box-shadow: 0 0 0 2.5px var(--pen); }
+  @media (hover: hover) and (pointer: fine) { button:not([aria-pressed='true']):hover { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text) 38%, transparent); } }
+  .picture { display: grid; gap: 3px; padding: 9px 0; border-radius: 6px; background: var(--background); }
+  i { position: relative; display: flex; gap: 5px; padding: 5px 12px; }
+  b { height: 4px; border-radius: 2px; }
+  .removed { background: color-mix(in srgb, var(--removed) 16%, transparent); }
+  .added { background: color-mix(in srgb, var(--added) 16%, transparent); }
+  .marked { background: color-mix(in srgb, var(--pen) 20%, transparent); }
+  .marked::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--pen); }
+  .name { display: block; margin-top: 9px; font-size: 14px; font-weight: 600; line-height: 1.3; }
+  @media (max-width: 480px) { .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>

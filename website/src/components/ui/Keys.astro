@@ -1,0 +1,22 @@
+---
+/** Keys to press one after the other, or together, as caps. */
+interface Props { keys: string[] }
+const { keys } = Astro.props;
+---
+<span class="keys">{keys.map((key) => <kbd>{key}</kbd>)}</span>
+
+<style is:global>
+  .keys { display: inline-flex; gap: 4px; vertical-align: middle; }
+  kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--raised);
+    box-shadow: 0 0 0 1px var(--hairline-strong), 0 1px 0 1px var(--hairline);
+    color: var(--text);
+    font: 400 13px/1 var(--font-code);
+  }
+</style>

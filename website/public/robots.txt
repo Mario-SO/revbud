@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /download/latest
+
+Sitemap: https://revbud.app/sitemap.xml

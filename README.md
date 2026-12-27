@@ -6,6 +6,8 @@ Paste a pull request link, read the diff, mark lines and say what should change.
 
 Public pull requests need no account. For private ones, connect GitHub in the Mac app’s settings. Nothing is posted to GitHub until you press the button for it, and you can turn posting off there so that revbud only reads.
 
+The Mac app is at [revbud.app](https://revbud.app). It needs macOS 27 and Apple silicon.
+
 ## Three apps
 
 | | How it is used |
@@ -27,7 +29,7 @@ On the Mac:
 - **Pick up** the pull requests waiting for your review, listed where you open one.
 - **Open a line in your editor** with `gf`: Zed, Cursor, VS Code, a JetBrains one, Neovim in your terminal, or a command of your own.
 - **Post the review** to GitHub with ⌥⌘P: each comment under the lines it is about, and a verdict. It takes a token that may write to pull requests.
-- **Make it yours** with 20 themes, your own accent, and the font you code in.
+- **Make it yours** with 28 themes, your own accent, and the font you code in.
 
 The first time it opens, a short tour lets you pick a theme, practise on a small pull request and connect GitHub. Help › Welcome Tour brings it back.
 
@@ -78,3 +80,5 @@ The second line is for the Mac app. Without it the Keychain asks about your GitH
 ## Docs
 
 - [AGENTS.md](AGENTS.md): how to work on the code.
+- [Release/README.md](Release/README.md): how to publish a version of the Mac app.
+- [website/README.md](website/README.md): revbud.app.

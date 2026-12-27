@@ -1,0 +1,24 @@
+---
+import Page from '../components/site/Page.astro';
+import { releasedOn, releases } from '../data/changelog';
+import Base from '../layouts/Base.astro';
+---
+<Base title="Changelog" description="What is new in every version of revbud for Mac.">
+  <Page title="Changelog">
+    {releases.map((release) => (
+      <section id={`v${release.version}`}>
+        <h2>{release.version}</h2>
+        <p class="date"><time datetime={release.date}>{releasedOn(release)}</time></p>
+        <p>{release.summary}</p>
+        <ul>{release.changes.map((change) => <li>{change}</li>)}</ul>
+      </section>
+    ))}
+  </Page>
+</Base>
+
+<style>
+  .date { margin-top: -8px; color: var(--secondary-text); font-size: 15px; }
+  ul { display: grid; gap: 10px; margin-top: 18px; }
+  li { position: relative; padding-left: 26px; }
+  li::before { content: '+'; position: absolute; left: 4px; color: var(--added); font-family: var(--font-code); }
+</style>

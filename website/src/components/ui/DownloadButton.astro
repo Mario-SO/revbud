@@ -1,0 +1,9 @@
+---
+import AppleLogo from './AppleLogo.astro';
+
+interface Props { small?: boolean }
+const { small = false } = Astro.props;
+---
+<a class:list={['button', 'button--main', { 'button--small': small }]} href="/download/">
+  {small ? 'Download' : <><AppleLogo /> Download for Mac</>}
+</a>

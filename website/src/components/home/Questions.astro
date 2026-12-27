@@ -1,0 +1,37 @@
+---
+import { Plus } from '@lucide/astro';
+import { site } from '../../data/site';
+
+const questions = [
+  ['Which coding agents does it work with?', 'Any that takes text. revbud copies a prompt with your comments, the code they are about and the commit you read, and you paste it into Claude Code, Codex or another agent.'],
+  ['Do I need a GitHub account?', 'Not for public pull requests, although GitHub limits how many you can open in an hour. For private ones, or to post a review, connect with a token you make on GitHub. revbud opens the form with the right access already chosen.'],
+  ['Does my code go anywhere?', 'revbud gets it from GitHub and keeps your reviews on your Mac. There is no revbud server. What you paste into an agent goes wherever that agent sends it.'],
+  ['Does it work with GitLab or Bitbucket?', 'No, only with pull requests on github.com.'],
+  ['Is there an iPhone or iPad app?', 'Not to download yet. For now revbud is a Mac app.'],
+];
+---
+<section class="container section questions">
+  <h2>Questions</h2>
+  <div>
+    {questions.map(([question, answer]) => (
+      <details><summary>{question}<Plus size={18} stroke-width={1.75} /></summary><div class="answer"><p>{answer}</p></div></details>
+    ))}
+    <p class="more">Something else? Write to <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>.</p>
+  </div>
+</section>
+
+<style>
+  .questions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px 48px; }
+  details { border-top: 1px solid var(--hairline); }
+  summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 14px 0; font-size: 18px; font-weight: 600; line-height: 1.35; list-style: none; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  summary :global(svg) { flex: none; color: var(--secondary-text); transition: transform 180ms var(--ease-out); }
+  details[open] summary :global(svg) { transform: rotate(45deg); }
+  /* A row that grows from nothing to its answer. Where that isn't known yet, it opens at once. */
+  details::details-content { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 160ms var(--ease-out), opacity 120ms, content-visibility 160ms allow-discrete; }
+  details[open]::details-content { grid-template-rows: 1fr; opacity: 1; transition-duration: 220ms, 220ms, 220ms; }
+  .answer { min-height: 0; overflow: hidden; }
+  .answer p { max-width: 62ch; padding-bottom: 22px; color: var(--secondary-text); }
+  .more { padding-top: 20px; border-top: 1px solid var(--hairline); color: var(--secondary-text); }
+  @media (max-width: 760px) { .questions { grid-template-columns: minmax(0, 1fr); } }
+</style>

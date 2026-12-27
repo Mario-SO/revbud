@@ -1,0 +1,53 @@
+{
+  "length": 11.86,
+  "cues": [
+    {
+      "at": 0.16,
+      "keys": [
+        "⌘",
+        "D"
+      ],
+      "text": "Split the window"
+    },
+    {
+      "at": 1.28,
+      "keys": [
+        "]",
+        "f"
+      ],
+      "text": "Each pane has its own place"
+    },
+    {
+      "at": 3.03,
+      "keys": [
+        "⌃W",
+        "s"
+      ],
+      "text": "Split down as well"
+    },
+    {
+      "at": 5.78,
+      "keys": [
+        "⌃W",
+        "H"
+      ],
+      "text": "Move a pane to another side"
+    },
+    {
+      "at": 7.28,
+      "keys": [
+        "⌃W",
+        "z"
+      ],
+      "text": "Zoom into one, and back"
+    },
+    {
+      "at": 9.87,
+      "keys": [
+        "⌘",
+        "/"
+      ],
+      "text": "Hide the sidebar"
+    }
+  ]
+}

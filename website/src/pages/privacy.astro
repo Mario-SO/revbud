@@ -1,0 +1,35 @@
+---
+// Every fact here is the app's or the Worker's own. Check it against the code when either changes.
+import Page from '../components/site/Page.astro';
+import { site } from '../data/site';
+import Base from '../layouts/Base.astro';
+---
+<Base title="Privacy" description="What revbud keeps on your Mac, what it asks GitHub for, and what this website counts.">
+  <Page title="Privacy" lead="revbud has no account, no analytics and no server of its own.">
+    <section>
+      <h2>On your Mac</h2>
+      <p>Your reviews are files in your Library folder. Each holds the pull request as you read it, your comments and which files you viewed. Your GitHub token is in the Keychain.</p>
+    </section>
+    <section>
+      <h2>GitHub</h2>
+      <p>The app asks GitHub for the pull requests you open, their files, checks and conversations, and for the list of those waiting for you once you connect. GitHub sees your IP address and, when you are connected, your account.</p>
+      <p>It sends something to a pull request only when you press the button to post a review.</p>
+    </section>
+    <section>
+      <h2>Your coding agent and your editor</h2>
+      <p>Copying a prompt puts it on the clipboard, with the code you commented on. Where it goes after that is up to you and the agent you paste it into.</p>
+    </section>
+    <section>
+      <h2>Updates</h2>
+      <p>The app checks once a day for a new version at downloads.revbud.app. The request holds the version you have, and no profile of your Mac. Nothing installs before you say so.</p>
+    </section>
+    <section>
+      <h2>This website</h2>
+      <p>There are no cookies and no analytics scripts. We count how many times the app is downloaded each day, and nothing about who did. The theme you pick stays in your browser. Cloudflare hosts the site and handles its traffic, IP addresses included.</p>
+    </section>
+    <section>
+      <h2>Questions</h2>
+      <p>Write to <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>. Last changed on December 27, 2026.</p>
+    </section>
+  </Page>
+</Base>

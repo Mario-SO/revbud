@@ -1,0 +1,65 @@
+---
+import grotesk from '@fontsource-variable/mona-sans/files/mona-sans-latin-wght-normal.woff2?url';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import Footer from '../components/site/Footer.astro';
+import Nav from '../components/site/Nav.astro';
+import { paletteCss, palettes } from '../data/palettes';
+import { site } from '../data/site';
+
+interface Props {
+  title?: string;
+  description?: string;
+  noindex?: boolean;
+}
+const { title, description = site.description, noindex = false } = Astro.props;
+const fullTitle = title ? `${title} · revbud` : site.title;
+const canonical = new URL(Astro.url.pathname, site.origin).toString();
+const [light, dark] = palettes;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="preload" href={grotesk} as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content={light.background} media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content={dark.background} media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={`${site.origin}/og.png`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="revbud. Mark the lines. Say what should change." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style is:inline set:html={paletteCss}></style>
+    <!-- Before the first paint: the theme chosen last time, if there was one. -->
+    <script is:inline>
+      try {
+        const palette = localStorage.getItem('palette');
+        if (palette) document.documentElement.dataset.palette = palette;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip button button--small" href="#main">Skip to content</a>
+    <Nav />
+    <main id="main" tabindex="-1"><slot /></main>
+    <Footer />
+  </body>
+</html>
+
+<style>
+  main { outline: none; }
+  .skip { position: fixed; top: 12px; left: 12px; z-index: 20; background: var(--raised); }
+  .skip:not(:focus-visible) { clip-path: inset(50%); }
+</style>
