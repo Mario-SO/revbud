@@ -8,6 +8,9 @@ CURRENT_PROJECT_VERSION = $(MARKETING_VERSION)
 // A sandboxed app can't start a terminal or an editor's command.
 ENABLE_APP_SANDBOX = NO
 ENABLE_HARDENED_RUNTIME = YES
+// Rex says through AppleScript which session it shows. No other terminal is asked anything.
+CODE_SIGN_ENTITLEMENTS = Config/Mac.entitlements
+INFOPLIST_KEY_NSAppleEventsUsageDescription = revbud asks your terminal which session it shows, to open Neovim there.
 INFOPLIST_FILE = Config/Mac-Info.plist
 CODE_SIGN_IDENTITY = $(MAC_SIGN_IDENTITY)
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/../Frameworks
