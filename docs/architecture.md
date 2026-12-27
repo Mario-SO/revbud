@@ -50,6 +50,7 @@ Apps/
   Mac/               Opening, Reading, Commenting, Prompting, Settings, Window, Controls
   Phone/             Opening, Reading, Commenting, Prompting
   Pad/               Opening, Reading, Commenting, Prompting
+  AppIcon.icon       the one icon all three use, made in Icon Composer
 Config/              build settings; the Xcode project itself holds almost none
 docs/research/       the reports behind the open decisions
 spikes/              the experiments behind the reports

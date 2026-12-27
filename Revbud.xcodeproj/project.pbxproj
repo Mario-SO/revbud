@@ -10,6 +10,9 @@
 		7E0000000000000000000001 /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = 7E0000000000000000000002 /* Core */; };
 		7E0000000000000000000003 /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = 7E0000000000000000000004 /* Core */; };
 		7E0000000000000000000005 /* Core in Frameworks */ = {isa = PBXBuildFile; productRef = 7E0000000000000000000006 /* Core */; };
+		7E00000000000000000000A1 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 7E00000000000000000000A0 /* AppIcon.icon */; };
+		7E00000000000000000000A2 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 7E00000000000000000000A0 /* AppIcon.icon */; };
+		7E00000000000000000000A3 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 7E00000000000000000000A0 /* AppIcon.icon */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -23,6 +26,7 @@
 		7E000000000000000000000E /* Mac.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Mac.xcconfig; sourceTree = "<group>"; };
 		7E000000000000000000000F /* Phone.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Phone.xcconfig; sourceTree = "<group>"; };
 		7E0000000000000000000010 /* Pad.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Pad.xcconfig; sourceTree = "<group>"; };
+		7E00000000000000000000A0 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -87,6 +91,7 @@
 				7E0000000000000000000011 /* Mac */,
 				7E0000000000000000000012 /* Phone */,
 				7E0000000000000000000013 /* Pad */,
+				7E00000000000000000000A0 /* AppIcon.icon */,
 			);
 			path = Apps;
 			sourceTree = "<group>";
@@ -224,16 +229,19 @@
 		7E000000000000000000001F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				7E00000000000000000000A1 /* AppIcon.icon in Resources */,
 			);
 		};
 		7E0000000000000000000023 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				7E00000000000000000000A2 /* AppIcon.icon in Resources */,
 			);
 		};
 		7E0000000000000000000027 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				7E00000000000000000000A3 /* AppIcon.icon in Resources */,
 			);
 		};
 /* End PBXResourcesBuildPhase section */
