@@ -21,11 +21,11 @@ const links = [
 </header>
 
 <script>
-  import { choosePalette, isDark, onPaletteChange } from '../../scripts/theme';
+  import { choosePalette, chosenPair, onPaletteChange, shownSide } from '../../scripts/theme';
 
   const button = document.querySelector<HTMLButtonElement>('[data-mode]')!;
-  button.addEventListener('click', (event) => choosePalette(isDark() ? 'github-light' : 'graphite', event));
-  onPaletteChange(() => button.toggleAttribute('data-dark', isDark()));
+  button.addEventListener('click', (event) => choosePalette(chosenPair()[shownSide() === 'dark' ? 'light' : 'dark'], event));
+  onPaletteChange(() => button.toggleAttribute('data-dark', shownSide() === 'dark'));
 </script>
 
 <style>

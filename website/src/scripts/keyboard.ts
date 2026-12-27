@@ -1,8 +1,11 @@
 import { capOf, matching, strokeOf, typedAfter } from '../lib/keyboard';
 import { keystrokes, type KeyBinding } from '../lib/swift';
 
-/** A keyboard to press, on the page or for real. After the first key of several it shows what can follow. */
-export function startKeyboard(root: HTMLElement) {
+/**
+ * A keyboard to press, on the page or for real. After the first key of several it shows what can follow,
+ * and `?` shows them all, as in the app.
+ */
+export function startKeyboard(root: HTMLElement, showAll: () => void) {
   const bindings: KeyBinding[] = JSON.parse(root.querySelector('[data-bindings]')!.textContent!);
   const caps = [...root.querySelectorAll<HTMLButtonElement>('[data-cap]')];
   const answer = root.querySelector<HTMLElement>('[data-answer]')!;
@@ -15,21 +18,23 @@ export function startKeyboard(root: HTMLElement) {
     const next = new Set(isWhole ? [] : found.map(({ keys }) => capOf(keystrokes(keys)[typed.length])));
     const pressed = new Set(typed.map(capOf));
 
-    caps.forEach((cap) => {
-      const name = cap.dataset.cap!;
-      cap.toggleAttribute('data-next', next.has(name));
-      cap.toggleAttribute('data-pressed', pressed.has(name)
+    caps.forEach((button) => {
+      const name = button.dataset.cap!;
+      button.toggleAttribute('data-next', next.has(name));
+      button.toggleAttribute('data-pressed', pressed.has(name)
         || (name === 'control' && (held.control || typed.some((stroke) => stroke.startsWith('⌃'))))
         || (name === 'shift' && held.shift));
     });
-    answer.replaceChildren(...found.map(({ keys, title }) => {
-      const row = document.createElement('p');
-      const names = document.createElement('span');
-      names.className = 'keys';
-      names.append(...keystrokes(keys).map((key) => Object.assign(document.createElement('kbd'), { textContent: key })));
-      row.append(names, title);
+    const names = document.createElement('p');
+    names.className = 'typed';
+    names.append(...typed.map(cap));
+    const list = document.createElement('ul');
+    list.append(...found.map(({ keys, title }) => {
+      const row = document.createElement('li');
+      row.append(...keystrokes(keys).slice(typed.length).map(cap), title);
       return row;
     }));
+    answer.replaceChildren(...(found.length ? [names, list] : []));
     answer.toggleAttribute('data-whole', isWhole);
   }
 
@@ -37,10 +42,11 @@ export function startKeyboard(root: HTMLElement) {
     typed = typedAfter(bindings, typed, stroke);
     held.control = held.shift = false;
     draw();
+    if (stroke === '?') showAll();
   }
 
-  caps.forEach((cap) => cap.addEventListener('click', () => {
-    const name = cap.dataset.cap!;
+  caps.forEach((button) => button.addEventListener('click', () => {
+    const name = button.dataset.cap!;
     if (name === 'control' || name === 'shift') {
       held[name] = !held[name];
       draw();
@@ -52,10 +58,14 @@ export function startKeyboard(root: HTMLElement) {
   new IntersectionObserver(([entry]) => { isInView = entry.isIntersecting; }, { threshold: 0.6 })
     .observe(root.querySelector('[data-caps]')!);
   document.addEventListener('keydown', (event) => {
-    const isElsewhere = event.target instanceof Element && event.target.closest('input, textarea, [data-pane]');
+    const isElsewhere = event.target instanceof Element && event.target.closest('input, textarea, dialog, [data-pane]');
     if (!isInView || isElsewhere || event.metaKey || event.altKey || event.key.length > 1 || event.key === ' ') return;
+    // Or it would be typed into the field that opens.
+    if (event.key === '?') event.preventDefault();
     press(event.ctrlKey ? `⌃${event.key.toUpperCase()}` : event.key);
   });
 
   draw();
 }
+
+const cap = (key: string) => Object.assign(document.createElement('kbd'), { textContent: key });

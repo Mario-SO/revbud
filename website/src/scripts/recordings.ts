@@ -1,4 +1,4 @@
-import { isDark, onPaletteChange } from './theme';
+import { shownSide, onPaletteChange } from './theme';
 
 const reducesMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const started = new WeakSet<HTMLElement>();
@@ -18,7 +18,7 @@ function follow(root: HTMLElement) {
   const button = root.querySelector<HTMLButtonElement>('[data-play]')!;
   const cues = [...root.querySelectorAll<HTMLElement>('[data-at]')];
   /** The take that fits the page now. The other may still be on screen while this one loads. */
-  let video = isDark() ? dark : light;
+  let video = shownSide() === 'dark' ? dark : light;
   let isWanted = !reducesMotion.matches;
   let isInView = false;
 
@@ -53,9 +53,9 @@ function follow(root: HTMLElement) {
   });
 
   onPaletteChange(() => {
-    darkPicture.media = isDark() ? 'all' : 'not all';
+    darkPicture.media = shownSide() === 'dark' ? 'all' : 'not all';
     const other = video;
-    video = isDark() ? dark : light;
+    video = shownSide() === 'dark' ? dark : light;
     if (video === other || !other.hasAttribute('data-shown')) return;
     // Both takes keep the same time, so this one goes on where the other is.
     const catchUp = () => { video.currentTime = other.currentTime; };

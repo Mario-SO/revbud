@@ -1,11 +1,19 @@
 ---
 import { highlight } from '../../data/highlight';
 import { countLines, type ChangedFile } from '../../lib/review/diff';
+import CommentNumber from '../ui/CommentNumber.astro';
 import FileName from './FileName.astro';
 
-interface Props { file: ChangedFile; index: number }
-const { file, index } = Astro.props;
+interface Props {
+  file: ChangedFile;
+  index?: number;
+  /** One that is already there, about these lines of the new side. */
+  comment?: { lines: [first: number, last: number]; text: string };
+}
+const { file, index, comment } = Astro.props;
 const tokens = highlight(file);
+const [first, last] = comment?.lines.map((number) => file.lines.findIndex((line) => line.newNumber === number)) ?? [-1, -1];
+const isAbout = (row: number) => comment && row >= first && row <= last;
 const signs = { unchanged: '', added: '+', removed: '−' };
 ---
 <section class="file" data-file={index} aria-label={file.path}>
@@ -13,12 +21,13 @@ const signs = { unchanged: '', added: '+', removed: '−' };
     <FileName path={file.path} full />
     <span class="count"><b class="added">+{countLines(file, 'added')}</b>{countLines(file, 'removed') > 0 && <b class="removed">−{countLines(file, 'removed')}</b>}</span>
   </header>
-  {file.lines.map((line, row) => (
-    <div class:list={['line', line.kind]} data-line={row}>
+  {file.lines.map((line, row) => <>
+    <div class:list={['line', line.kind, isAbout(row) && 'marked bracket', comment && row === first && 'opens']} data-line={row}>
       <span class="number">{line.oldNumber}</span>
       <span class="number">{line.newNumber}</span>
       <span class="sign">{signs[line.kind]}</span>
       <code>{tokens[row].map(({ text, role }) => (role ? <span style={`color:var(--syntax-${role})`}>{text}</span> : text))}</code>
     </div>
-  ))}
+    {comment && row === last && <div class="note"><span class="tie"></span><CommentNumber number={1} /><div class="body"><p>{comment.text}</p></div></div>}
+  </>)}
 </section>

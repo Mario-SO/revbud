@@ -1,49 +1,103 @@
 ---
+import { ChevronsLeftRight } from '@lucide/astro';
 import { paletteId, palettes } from '../../data/palettes';
+import { files, sample } from '../../data/sample';
+import DiffFile from '../demo/DiffFile.astro';
+import '../demo/review.css';
 
-const lightFirst = palettes.toSorted((one, other) => Number(one.isDark) - Number(other.isDark));
+const [light, dark] = palettes;
+const sides = [
+  { side: 'light', title: 'Light', start: light, themes: palettes.filter((palette) => !palette.isDark) },
+  { side: 'dark', title: 'Dark', start: dark, themes: palettes.filter((palette) => palette.isDark) },
+];
+const title = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace('Git Hub', 'GitHub');
 ---
 <section class="container section" id="themes">
   <header class="statement">
     <h2>Make it look like your editor.</h2>
-    <p>Pick one of {palettes.length} themes and this page wears it, the review above included.</p>
+    <p>Pick a light and a dark theme out of {palettes.length}, and revbud switches when your Mac does. This page wears the one you pick.</p>
   </header>
-  <ul class="themes">
-    {lightFirst.map((palette) => (
-      <li><button type="button" data-swatch={paletteId(palette)} aria-pressed="false">
-        <span class="picture" aria-hidden="true">
-          <i class="removed"><b style="width:46%;background:var(--syntax-keyword)"></b><b style="width:22%;background:var(--syntax-function)"></b></i>
-          <i class="added"><b style="width:28%;background:var(--syntax-keyword)"></b><b style="width:42%;background:var(--syntax-string)"></b></i>
-          <i class="marked"><b style="width:34%;background:var(--syntax-type)"></b><b style="width:18%;background:var(--syntax-number)"></b></i>
-        </span>
-        <span class="name">{palette.name.replace(/([a-z])([A-Z])/g, '$1 $2').replace('Git Hub', 'GitHub')}</span>
-      </button></li>
+
+  <div class="themes" data-themes>
+    <div class="stage" data-stage>
+      {sides.map(({ side, start }) => (
+        <div class="half review" data-half={side} data-swatch={paletteId(start)} aria-hidden="true">
+          {files.map((file) => <DiffFile file={file} comment={file.path === sample.path ? { lines: sample.lines, text: sample.comment } : undefined} />)}
+          <span class="shown" data-shown={side}>{title(start.name)}</span>
+        </div>
+      ))}
+      <div class="divider" data-divider>
+        <button type="button" role="slider" aria-label="How much of the review is in the light theme" aria-valuemin="0" aria-valuemax="100" aria-valuenow="44"><ChevronsLeftRight size={18} /></button>
+      </div>
+    </div>
+
+    {sides.map(({ side, title: heading, themes }) => (
+      <fieldset class={side} data-names>
+        <legend>{heading}</legend>
+        {themes.map((palette) => (
+          <label>
+            <input type="radio" name={side} value={paletteId(palette)} data-name={title(palette.name)} />
+            <span class="colors" data-swatch={paletteId(palette)} aria-hidden="true"><i></i><i></i><i></i></span>
+            {title(palette.name)}
+          </label>
+        ))}
+      </fieldset>
     ))}
-  </ul>
+  </div>
 </section>
 
 <script>
-  import { choosePalette, chosenPalette, onPaletteChange } from '../../scripts/theme';
-
-  const swatches = [...document.querySelectorAll<HTMLElement>('button[data-swatch]')];
-  swatches.forEach((swatch) => swatch.addEventListener('click', (event) => choosePalette(swatch.dataset.swatch!, event)));
-  onPaletteChange(() => swatches.forEach((swatch) =>
-    swatch.setAttribute('aria-pressed', String(swatch.dataset.swatch === chosenPalette()))));
+  import { startThemes } from '../../scripts/themes';
+  document.querySelectorAll<HTMLElement>('[data-themes]').forEach(startThemes);
 </script>
 
 <style>
-  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-  button { width: 100%; padding: 10px 10px 9px; border: 0; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent); color: var(--text); text-align: left; cursor: pointer; transition: transform 140ms var(--ease-out); }
-  button:active { transform: scale(0.98); }
-  button[aria-pressed='true'] { box-shadow: 0 0 0 2.5px var(--pen); }
-  @media (hover: hover) and (pointer: fine) { button:not([aria-pressed='true']):hover { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text) 38%, transparent); } }
-  .picture { display: grid; gap: 3px; padding: 9px 0; border-radius: 6px; background: var(--background); }
-  i { position: relative; display: flex; gap: 5px; padding: 5px 12px; }
-  b { height: 4px; border-radius: 2px; }
-  .removed { background: color-mix(in srgb, var(--removed) 16%, transparent); }
-  .added { background: color-mix(in srgb, var(--added) 16%, transparent); }
-  .marked { background: color-mix(in srgb, var(--pen) 20%, transparent); }
-  .marked::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--pen); }
-  .name { display: block; margin-top: 9px; font-size: 14px; font-weight: 600; line-height: 1.3; }
-  @media (max-width: 480px) { .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* The light names stand beside the light half, and the dark ones beside the dark half. */
+  .themes { display: grid; grid-template: 'light stage dark' / 196px minmax(0, 1fr) 196px; gap: 18px; align-items: start; }
+  .light { grid-area: light; }
+  .dark { grid-area: dark; }
+
+  .stage { grid-area: stage; position: relative; display: grid; overflow: clip; height: 640px; border-radius: var(--radius-window); box-shadow: var(--shadow-window); cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .half { --row: 26px; grid-area: 1 / 1; position: relative; isolation: isolate; min-width: 0; height: 640px; overflow: clip; background: var(--background); color: var(--text); font-size: 14px; }
+  .half :global(.line) { cursor: inherit; font-size: 14.5px; }
+  .half[data-half='dark'] { clip-path: inset(0 0 0 44%); }
+  .shown { position: absolute; bottom: 14px; left: 14px; z-index: 3; padding: 6px 13px; border-radius: 16px; background: var(--raised); box-shadow: 0 0 0 1px var(--hairline), 0 6px 18px -6px rgb(0 0 0 / 30%); font-size: 13px; font-weight: 600; line-height: 20px; }
+  .half[data-half='dark'] .shown { right: 14px; left: auto; }
+
+  /* As wide as the window, so that moving it by a share of itself needs no layout. */
+  .divider { grid-area: 1 / 1; position: relative; z-index: 4; pointer-events: none; transform: translateX(44%); }
+  .divider::before { content: ''; position: absolute; inset: 0 auto 0 -1px; width: 2px; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 25%); }
+  .divider button { position: absolute; top: 50%; left: 0; display: grid; place-items: center; width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 25%), 0 4px 14px rgb(0 0 0 / 28%); color: #1f2328; cursor: grab; pointer-events: auto; transition: scale 140ms var(--ease-out); }
+  .stage:active .divider button { scale: 0.92; cursor: grabbing; }
+  .stage[data-smooth] .divider { transition: transform 520ms var(--ease-out); }
+  .stage[data-smooth] .half { transition: clip-path 520ms var(--ease-out); }
+
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  legend { padding: 0 0 8px 10px; color: var(--secondary-text); font-size: 14px; font-weight: 500; line-height: 20px; }
+  label { position: relative; display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 10px; border-radius: var(--radius-control); font-size: 15px; font-weight: 500; white-space: nowrap; }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  label:has(:checked) { background: color-mix(in srgb, var(--text) 9%, transparent); font-weight: 600; }
+  label:has(:focus-visible) { outline: 2px solid var(--text); outline-offset: 1px; }
+  @media (hover: hover) and (pointer: fine) { label:not(:has(:checked)):hover { background: var(--hover); } }
+
+  .colors { display: flex; flex: none; align-items: center; justify-content: center; gap: 3px; width: 32px; height: 20px; border-radius: 6px; background: var(--background); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+  i { width: 5px; height: 9px; border-radius: 2px; background: var(--pen); }
+  i:nth-child(2) { background: var(--syntax-keyword); }
+  i:nth-child(3) { background: var(--syntax-string); }
+
+  @media (max-width: 1080px) {
+    .themes { grid-template: 'stage stage' 'light dark' / 1fr 2fr; }
+    fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-content: start; }
+  }
+  /* On a phone each side is a row to swipe through. */
+  @media (max-width: 720px) {
+    .themes { grid-template: 'stage' 'light' 'dark' / minmax(0, 1fr); gap: 16px; }
+    .stage, .half { height: 480px; }
+    .half { --row: 24px; }
+    .half :global(.line) { font-size: 12.5px; }
+    .stage { margin-inline: calc(-1 * var(--gutter) + 8px); }
+    fieldset { display: flex; gap: 6px; margin-inline: calc(-1 * var(--gutter)); padding: 2px var(--gutter); overflow-x: auto; scrollbar-width: none; }
+    legend { padding-left: 0; }
+    label { flex: none; height: 44px; padding: 0 16px 0 12px; border-radius: 22px; box-shadow: inset 0 0 0 1px var(--hairline); }
+  }
 </style>

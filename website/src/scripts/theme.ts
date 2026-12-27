@@ -1,18 +1,27 @@
+import { isFromKey } from './clicks';
+
 /** The page's theme: one of the app's palettes, or the system's light or dark until one is chosen. */
 const root = document.documentElement;
 const systemIsDark = matchMedia('(prefers-color-scheme: dark)');
 const reducesMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+export type Side = 'light' | 'dark';
+
+/** The themes last picked for each side, as the app keeps one of each. */
+const pair: Record<Side, string> = { light: saved('light-palette') ?? 'github-light', dark: saved('dark-palette') ?? 'graphite' };
+
 export const chosenPalette = () => root.dataset.palette ?? (systemIsDark.matches ? 'graphite' : 'github-light');
 
-export const isDark = () => getComputedStyle(root).colorScheme === 'dark';
+export const shownSide = (): Side => (getComputedStyle(root).colorScheme === 'dark' ? 'dark' : 'light');
+
+/** The light and the dark theme, one of which the page wears. */
+export const chosenPair = (): Record<Side, string> => ({ ...pair, [shownSide()]: chosenPalette() });
 
 /** Wears a palette. After a click it spreads from there; after a key it is just on. */
-export function choosePalette(id: string, { detail, clientX, clientY }: MouseEvent) {
+export function choosePalette(id: string, event: MouseEvent) {
   if (id === chosenPalette() && root.dataset.palette) return;
-  const isKey = detail === 0;
-  if (isKey || reducesMotion.matches || !document.startViewTransition) wear(id);
-  else spread(() => wear(id), clientX, clientY);
+  if (isFromKey(event) || reducesMotion.matches || !document.startViewTransition) wear(id);
+  else spread(() => wear(id), event.clientX, event.clientY);
 }
 
 export function onPaletteChange(listener: () => void) {
@@ -21,9 +30,18 @@ export function onPaletteChange(listener: () => void) {
   listener();
 }
 
+/** Without storage, the page forgets when it closes. */
+function saved(key: string) { try { return localStorage.getItem(key); } catch { return null; } }
+function save(key: string, value: string) { try { localStorage.setItem(key, value); } catch {} }
+
 function wear(id: string) {
+  // The one it takes off stays its side's.
+  Object.assign(pair, chosenPair());
   root.dataset.palette = id;
-  try { localStorage.setItem('palette', id); } catch {}
+  const side = shownSide();
+  pair[side] = id;
+  save('palette', id);
+  save(`${side}-palette`, id);
   const background = getComputedStyle(root).getPropertyValue('--background');
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', background));
   dispatchEvent(new Event('palettechange'));

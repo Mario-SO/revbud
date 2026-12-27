@@ -8,6 +8,7 @@ import Keys from '../ui/Keys.astro';
 import DiffFile from './DiffFile.astro';
 import FileName from './FileName.astro';
 import './demo.css';
+import './review.css';
 
 const pullRequest = {
   link: `${sample.owner}/${sample.repository} #${sample.number}`,
@@ -18,7 +19,7 @@ const start = {
   lines: sample.lines, comment: sample.comment,
 };
 ---
-<div class="demo" data-demo>
+<div class="demo review" data-demo>
   <script type="application/json" data-pull-request set:html={JSON.stringify({ pullRequest, start }).replaceAll('<', '\\u003c')} />
 
   <aside>

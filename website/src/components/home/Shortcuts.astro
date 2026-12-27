@@ -1,9 +1,9 @@
 ---
-import { ChevronDown } from '@lucide/astro';
 import { keyCount, keyGroups } from '../../data/keys';
 import { capOf } from '../../lib/keyboard';
 import { keystrokes } from '../../lib/swift';
 import Keys from '../ui/Keys.astro';
+import KeyList from './KeyList.astro';
 
 const bindings = keyGroups.flatMap((group) => group.bindings);
 const used = new Set(bindings.flatMap(({ keys }) => keystrokes(keys).map(capOf)));
@@ -27,7 +27,7 @@ const names: Record<string, string> = { shift: 'Shift', control: 'Control' };
     <p>They follow Vim wherever it has one for the same thing. Press a few, here or on your own keyboard.</p>
   </header>
 
-  <div data-keyboard>
+  <div class="keyboard" data-keyboard>
     <script type="application/json" data-bindings set:html={JSON.stringify(bindings).replaceAll('<', '\\u003c')} />
     <div class="caps" data-caps>
       {rows.map((row) => (
@@ -36,76 +36,49 @@ const names: Record<string, string> = { shift: 'Shift', control: 'Control' };
           : <span class="cap" style={`flex-grow:${units}`} aria-hidden="true">{label}</span>)}</div>
       ))}
     </div>
-    <div class="answer" aria-live="polite" data-answer></div>
-  </div>
-
-  <details>
-    <summary>All {keyCount} keys <ChevronDown size={18} /></summary>
-    <label class="search">
-      <span class="visually-hidden">Find a key</span>
-      <input type="search" placeholder="Find a key, such as “comment” or “]c”" autocomplete="off" spellcheck="false" data-find-key />
-    </label>
-    <div class="groups" data-keys>
-      {keyGroups.map(({ name, bindings }) => (
-        <div class="group">
-          <h3>{name}</h3>
-          <dl>{bindings.map(({ keys, title }) => (
-            <div data-words={`${keys} ${title}`.toLowerCase()} data-exact={keys}><dt><Keys keys={keystrokes(keys)} /></dt><dd>{title}</dd></div>
-          ))}</dl>
-        </div>
-      ))}
+    <div class="below">
+      <div class="answer" aria-live="polite" data-answer></div>
+      <button type="button" class="button button--small all" data-show-keys>All {keyCount} keys <Keys keys={['?']} /></button>
     </div>
-    <p data-no-key hidden>No key does that. Press ⌘K in the app to look through every command.</p>
-  </details>
+  </div>
+  <KeyList />
 </section>
 
 <script>
+  import { startKeyList } from '../../scripts/key-list';
   import { startKeyboard } from '../../scripts/keyboard';
-  document.querySelectorAll<HTMLElement>('[data-keyboard]').forEach(startKeyboard);
 
-  const field = document.querySelector<HTMLInputElement>('[data-find-key]')!;
-  const bindings = [...document.querySelectorAll<HTMLElement>('[data-words]')];
-
-  field.addEventListener('input', () => {
-    const words = field.value.trim();
-    const isShown = ({ dataset }: HTMLElement) => dataset.exact!.startsWith(words) || dataset.words!.includes(words.toLowerCase());
-    bindings.forEach((binding) => { binding.hidden = !isShown(binding); });
-    document.querySelectorAll<HTMLElement>('[data-keys] .group').forEach((group) => {
-      group.hidden = !group.querySelector('[data-words]:not([hidden])');
-    });
-    document.querySelector<HTMLElement>('[data-no-key]')!.hidden = bindings.some((binding) => !binding.hidden);
-  });
+  const show = startKeyList(document.querySelector<HTMLDialogElement>('[data-key-list]')!);
+  document.querySelector('[data-show-keys]')!.addEventListener('click', show);
+  document.querySelectorAll<HTMLElement>('[data-keyboard]').forEach((keyboard) => startKeyboard(keyboard, show));
 </script>
 
 <style>
-  [data-keyboard] { container-type: inline-size; }
-  .caps { --gap: clamp(3px, 0.7cqw, 8px); display: grid; gap: var(--gap); padding: clamp(6px, 1.4cqw, 16px); border-radius: clamp(10px, 2cqw, 24px); background: var(--surface); box-shadow: var(--shadow-window); user-select: none; -webkit-user-select: none; }
+  .keyboard { container-type: inline-size; border-radius: clamp(14px, 2vw, 24px); background: var(--surface); box-shadow: var(--shadow-window); }
+  .caps { --gap: clamp(3px, 0.7cqw, 8px); display: grid; gap: var(--gap); padding: clamp(6px, 1.4cqw, 16px); user-select: none; -webkit-user-select: none; }
   .row { display: flex; gap: var(--gap); }
   .cap { display: grid; flex: 1 1 0; place-items: center; min-width: 0; height: clamp(30px, 5.9cqw, 68px); padding: 0; border: 0; border-radius: clamp(4px, 0.9cqw, 11px); color: color-mix(in srgb, var(--secondary-text) 45%, transparent); font: 500 clamp(11px, 1.7cqw, 19px)/1 var(--font); box-shadow: inset 0 0 0 1px var(--hairline); }
   button.cap { background: var(--raised); box-shadow: 0 0 0 1px var(--hairline), 0 clamp(1px, 0.3cqw, 3px) 0 1px var(--hairline-strong); color: var(--text); cursor: pointer; touch-action: manipulation; }
   button.cap[data-next] { background: color-mix(in srgb, var(--text) 13%, var(--raised)); }
   button.cap[data-pressed], button.cap:active { background: var(--text); box-shadow: none; color: var(--background); translate: 0 clamp(1px, 0.3cqw, 3px); }
 
-  /* As tall as the longest answer, what follows ⌃W, so nothing below moves. */
-  .answer { columns: 3 260px; column-gap: 40px; min-height: 218px; margin-top: 28px; }
-  .answer :global(p) { display: flex; align-items: center; gap: 14px; min-height: 36px; break-inside: avoid; color: var(--secondary-text); font-size: 16px; line-height: 1.3; }
-  .answer[data-whole] { columns: auto; }
-  .answer[data-whole] :global(p) { min-height: 64px; gap: 20px; color: var(--text); font-size: clamp(22px, 2.6vw, 30px); font-weight: 600; letter-spacing: -0.02em; }
-  .answer[data-whole] :global(kbd) { min-width: 44px; height: 44px; border-radius: 10px; font-size: 21px; }
+  /* What the keys did, or what can follow them. Four rows hold the longest answer, what follows ⌃W, so
+     nothing below ever moves. */
+  .below { display: flex; align-items: flex-start; gap: 24px; padding: 14px clamp(12px, 2cqw, 24px) 20px; }
+  .answer { display: flex; flex: 1; align-items: flex-start; gap: 28px; min-width: 0; height: 128px; }
+  .answer :global(.typed) { display: flex; flex: none; gap: 6px; }
+  .answer :global(.typed kbd) { min-width: 44px; height: 44px; border-radius: 10px; font-size: 20px; }
+  .answer :global(ul) { display: grid; grid-template-rows: repeat(4, 32px); grid-auto-flow: column; column-gap: 28px; }
+  .answer :global(li) { display: flex; align-items: center; gap: 10px; color: var(--secondary-text); font-size: 14.5px; line-height: 1.25; white-space: nowrap; }
+  .answer[data-whole] :global(ul) { grid-template-rows: 44px; }
+  .answer[data-whole] :global(li) { color: var(--text); font-size: clamp(18px, 2.2cqw, 24px); font-weight: 600; letter-spacing: -0.02em; white-space: normal; }
+  .all { flex: none; height: 44px; padding-right: 10px; background: var(--raised); box-shadow: 0 0 0 1px var(--hairline); }
 
-  summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; list-style: none; cursor: pointer; }
-  summary::-webkit-details-marker { display: none; }
-  summary :global(svg) { transition: rotate 180ms var(--ease-out); }
-  details[open] summary :global(svg) { rotate: 180deg; }
-  details::details-content { opacity: 0; transition: opacity 120ms, content-visibility 120ms allow-discrete; }
-  details[open]::details-content { opacity: 1; transition-duration: 220ms; }
-  .search { display: block; max-width: 420px; margin: 16px 0 32px; }
-  input { width: 100%; height: 46px; padding: 0 18px; border: 0; border-radius: 23px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--text); font: 400 16px var(--font); outline-offset: 2px; }
-  input::placeholder { color: var(--secondary-text); opacity: 1; }
-  .groups { columns: 3 300px; column-gap: 48px; }
-  .group { margin-bottom: 32px; }
-  h3 { margin-bottom: 8px; break-after: avoid; }
-  dl > div { display: grid; grid-template-columns: 74px 1fr; align-items: baseline; gap: 10px; padding: 5px 0; break-inside: avoid; }
-  dd { color: var(--secondary-text); font-size: 15px; line-height: 1.4; }
-  @media (max-width: 720px) { .answer { min-height: 560px; } .answer[data-whole] { min-height: 560px; } }
+  /* Too narrow for the longest answer beside its keys: it scrolls. */
+  @media (max-width: 1160px) { .answer :global(ul) { flex: 1; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } }
+  @media (max-width: 720px) {
+    .below { flex-direction: column; gap: 14px; }
+    .answer { flex: none; gap: 16px; width: 100%; }
+    .all { width: 100%; }
+  }
 </style>
