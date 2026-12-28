@@ -37,7 +37,8 @@ struct PaintedDiff: View {
             ),
             paper: Paper(
                 palette: palette, font: codeStyle.font.resolve(in: fonts).ctFont,
-                numberFont: codeStyle.font(scaledBy: 0.88).resolve(in: fonts).ctFont, tabWidth: codeStyle.tabWidth
+                numberFont: codeStyle.font(scaledBy: 0.88).resolve(in: fonts).ctFont,
+                contextFont: codeStyle.font(scaledBy: 0.86).resolve(in: fonts).ctFont, tabWidth: codeStyle.tabWidth
             ),
             matches: reader.matches, jump: pane.jump, highlighter: highlighter,
             header: { [pane] in PaintedFileHeader(file: $0, pane: pane) },
@@ -67,6 +68,7 @@ private struct Paper: Equatable {
     let palette: Palette
     let font: CTFont
     let numberFont: CTFont
+    let contextFont: CTFont
     let tabWidth: Int
 }
 
@@ -89,6 +91,7 @@ private struct PaintedScroll: NSViewRepresentable {
         view.automaticallyAdjustsContentInsets = false
         view.drawsBackground = false
         view.contentView.postsBoundsChangedNotifications = true
+        view.contentView.postsFrameChangedNotifications = true
         return view
     }
 
@@ -127,7 +130,7 @@ private final class DiffPage: NSView {
     }
 
     private struct Colors {
-        let background, text, secondary, added, removed, addedLine, removedLine, empty, divider, gap: CGColor
+        let background, text, secondary, added, removed, addedLine, removedLine, empty, divider, separator, gap, gapContext: CGColor
 
         init(_ palette: Palette) {
             background = .of(palette.background)
@@ -139,23 +142,27 @@ private final class DiffPage: NSView {
             removedLine = .of(palette.removed, opacity: 0.12)
             empty = .of(palette.text, opacity: 0.03)
             divider = .of(palette.text, opacity: 0.08)
+            // That of a `Divider`.
+            separator = CGColor(gray: palette.isDark ? 1 : 0, alpha: 0.1)
             gap = .of(palette.raised, opacity: 0.6)
+            gapContext = .of(palette.secondaryText, opacity: 0.8)
         }
     }
 
-    private let ruler = DiffRuler()
+    private let ruler = DiffRuler(isExact: true)
     private var page: DiffRuler.Page?
     private var paper: Paper?
     private var type: CodeType?
     private var colors: Colors?
     private var parts: [Part] = []
+    private var total: CGFloat = 0
     private var matches: SearchMatches?
     private var coloring: [String: (file: ChangedFile, highlights: SyntaxHighlights, words: WordChanges)] = [:]
     private var beingColored: [String: Task<Void, Never>] = [:]
     private var headers: [String: NSHostingView<AnyView>] = [:]
     private var spareHeaders: [NSHostingView<AnyView>] = []
     private var jump: ReadingPane.Jump?
-    private var following: (any NSObjectProtocol)?
+    private var following: [any NSObjectProtocol] = []
 
     private static let stripHeight: CGFloat = 200
     /// By their place on the page, counted from the top.
@@ -167,14 +174,35 @@ private final class DiffPage: NSView {
     private var icons: [String: NSImage] = [:]
     private var resting: Task<Void, Never>?
 
+    private var scale: CGFloat { window?.backingScaleFactor ?? 2 }
+
     override var isFlipped: Bool { true }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        guard let paper else { return }
+        // Everything is on other pixels now.
+        guard let page else { return }
+        self.page = nil
+        show(page, on: paper, matches: matches)
+    }
 
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
-        guard let clip = superview as? NSClipView else { return following = nil }
-        following = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: clip, queue: nil) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scrolled() }
-        }
+        following.forEach(NotificationCenter.default.removeObserver)
+        guard let clip = superview as? NSClipView else { return following = [] }
+        following = [
+            NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: clip, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.scrolled() }
+            },
+            // There may be lines to show before there is any room for them, and it may grow.
+            NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: clip, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.fit()
+                    self?.scrolled()
+                }
+            },
+        ]
     }
 
     // MARK: What is on it
@@ -189,10 +217,10 @@ private final class DiffPage: NSView {
         let known = Dictionary(parts.map { ($0.file.path, $0) }) { first, _ in first }
         let isSplitAsBefore = self.page?.style.isSplit == page.style.isSplit
         (self.page, self.paper) = (page, paper)
-        type = CodeType(font: paper.font, tabWidth: paper.tabWidth, palette: paper.palette)
+        type = CodeType(font: paper.font, tabWidth: paper.tabWidth, palette: paper.palette, scale: scale)
         colors = Colors(paper.palette)
 
-        let heights = ruler.heights(of: page, font: paper.font)
+        let heights = ruler.heights(of: page, font: paper.font, scale: scale)
         parts = zip(page.files, heights.files).map { file, place in
             let isFolded = page.folded.contains(file.path)
             let before = known[file.path].flatMap { isSplitAsBefore && !$0.isFolded && $0.file == file ? $0.rows : nil }
@@ -202,12 +230,20 @@ private final class DiffPage: NSView {
                 gutter: Gutter(for: file, style: page.style, isNarrow: page.isNarrow), isFolded: isFolded
             )
         }
-        setFrameSize(CGSize(width: page.width, height: max(heights.total, enclosingScrollView?.contentSize.height ?? 0)))
+        total = heights.total
+        fit()
         for path in Array(headers.keys) { putAway(path) }
         for header in paintedHeaders.values { header.needsDisplay = true }
         placeStrips()
         placeHeaders()
         rest(after: .zero)
+    }
+
+    /// As tall as all of it, and never less than the pane.
+    private func fit() {
+        guard let page else { return }
+        let size = CGSize(width: page.width, height: max(total, superview?.bounds.height ?? 0))
+        if size != frame.size { setFrameSize(size) }
     }
 
     private func scrolled() {
@@ -392,40 +428,52 @@ private final class DiffPage: NSView {
 
         func draw(_ image: NSImage?, at x: CGFloat, width: CGFloat) -> CGFloat {
             guard let image else { return x + width }
-            let size = image.size
-            image.draw(
-                in: CGRect(x: x + (width - size.width) / 2, y: (frame.midY - size.height / 2).rounded(), width: size.width, height: size.height),
-                from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil
-            )
+            self.draw(image, around: CGPoint(x: x + width / 2, y: frame.midY))
             return x + width
         }
         let mono = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular) as CTFont
-        let baseline = (frame.midY + (CTFontGetAscent(mono) - CTFontGetDescent(mono)) / 2).rounded()
+        /// Where a `Text` in the middle of the header has its baseline.
+        func baseline(_ font: CTFont) -> CGFloat { self.baseline(of: font, around: frame.midY) }
 
         var x: CGFloat = 10
         if page?.folded != nil {
-            x = draw(symbol(part.isFolded ? "chevron.right" : "chevron.down", size: 9, .bold, paper.palette.secondaryText), at: x, width: 12) + 6
+            // Turned like the real one, because the one that points down has another shape.
+            context.saveGState()
+            context.translateBy(x: x + 6, y: frame.midY)
+            if !part.isFolded { context.rotate(by: .pi / 2) }
+            if let chevron = symbol("chevron.right", size: 9, .bold, paper.palette.secondaryText) {
+                let size = chevron.size
+                chevron.draw(
+                    in: CGRect(x: -size.width / 2 + 0.25, y: -size.height / 2 - 0.25, width: size.width, height: size.height),
+                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil
+                )
+            }
+            context.restoreGState()
+            x += 12 + 6
         }
         let icon = icon(of: file.path)
         x = draw(icon, at: x, width: icon?.size.width ?? 16) + 6
 
-        let viewedStart = frame.maxX - max(10, trailingInset) - 77
+        let isViewed = isViewed(file)
+        let ink = isViewed ? paper.palette.text : paper.palette.secondaryText
+        let box = symbol(isViewed ? "checkmark.square.fill" : "square", size: 11.5, .regular, ink)
+        let plain = NSFont.systemFont(ofSize: 11.5) as CTFont
+        let words = CTLine.of("Viewed", plain, .of(ink))
+        let boxWidth: CGFloat = 13
+        let viewedStart = frame.maxX - max(10, trailingInset) - 7 - onPixels(words.width) - 5 - boxWidth
         context.saveGState()
-        context.clip(to: CGRect(x: 0, y: 0, width: max(0, viewedStart - 60), height: frame.height))
-        if let folder = file.folder { x += write(folder + "/", mono, colors.secondary, at: x, baseline, context) }
-        x += write(file.name, mono, colors.text, at: x, baseline, context) + 8
+        context.clip(to: CGRect(x: 0, y: 0, width: max(0, viewedStart - 67), height: frame.height))
+        if let folder = file.folder { x += write(folder + "/", mono, colors.secondary, at: x, baseline(mono), context) }
+        x += write(file.name, mono, colors.text, at: x, baseline(mono), context) + 8
         context.restoreGState()
 
         let small = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular) as CTFont
-        if file.additions > 0 { x += write("+\(file.additions)", small, colors.added, at: x, baseline, context) + 5 }
-        if file.deletions > 0 { write("−\(file.deletions)", small, colors.removed, at: x, baseline, context) }
+        if file.additions > 0 { x += write("+\(file.additions)", small, colors.added, at: x, baseline(small), context) + 5 }
+        if file.deletions > 0 { write("−\(file.deletions)", small, colors.removed, at: x, baseline(small), context) }
 
-        let isViewed = isViewed(file)
-        let ink = isViewed ? paper.palette.text : paper.palette.secondaryText
-        let words = draw(symbol(isViewed ? "checkmark.square.fill" : "square", size: 11.5, .regular, ink), at: viewedStart + 7, width: 13) + 5
-        write("Viewed", NSFont.systemFont(ofSize: 11.5) as CTFont, .of(ink), at: words, baseline, context)
+        words.draw(at: draw(box, at: viewedStart, width: boxWidth) + 5, baseline(plain), in: context)
 
-        context.setFillColor(colors.divider)
+        context.setFillColor(colors.separator)
         context.fill(CGRect(x: 0, y: frame.maxY - 1, width: frame.width, height: 1))
     }
 
@@ -490,7 +538,7 @@ private final class DiffPage: NSView {
                     context.setFillColor(colors.divider)
                     context.fill(CGRect(x: side, y: frame.minY, width: 1, height: frame.height))
                 case .gap(let gap):
-                    paint(gap, gutter: part.gutter, colors: colors, in: frame, context)
+                    paint(gap, in: part.file, gutter: part.gutter, colors: colors, in: frame, context)
                 case .comment, .draft, .discussion: break
                 }
             }
@@ -523,7 +571,7 @@ private final class DiffPage: NSView {
         }
 
         let top = frame.minY + LineRow.margin
-        let baseline = top + CTFontGetAscent(look.type.font)
+        let baseline = top + look.type.ascent
         let code = frame.minX + gutter.width
         for (index, number) in numbers.enumerated() {
             guard let number else { continue }
@@ -538,14 +586,44 @@ private final class DiffPage: NSView {
         ).draw(at: CGPoint(x: code, y: top), in: context)
     }
 
-    private func paint(_ gap: Gap, gutter: Gutter, colors: Colors, in frame: CGRect, _ context: CGContext) {
+    private func paint(_ gap: Gap, in file: ChangedFile, gutter: Gutter, colors: Colors, in frame: CGRect, _ context: CGContext) {
         context.setFillColor(colors.gap)
         context.fill(frame)
         let title = gap.count.map { $0 == 1 ? "1 unchanged line" : "\($0) unchanged lines" } ?? "Rest of the file"
-        let font = NSFont.systemFont(ofSize: 11.5) as CTFont
-        let baseline = frame.midY + 4
-        let width = write(title, font, colors.secondary, at: gutter.width, baseline, context)
-        if let words = gap.context { write(words, paper!.numberFont, colors.secondary, at: gutter.width + width + 10, baseline, context) }
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .regular) as CTFont
+        var x = frame.minX + gutter.width
+        x += write(title, font, colors.secondary, at: x, baseline(of: font, around: frame.midY), context) + 10
+        if let words = gap.context, let paper {
+            let line = CTLine.of(words, paper.contextFont, colors.gapContext)
+            // The margin, and the space before the empty room at the end.
+            line.cut(to: frame.maxX - 10 - 10 - x, ending: CTLine.of("…", paper.contextFont, colors.gapContext))
+                .draw(at: x, baseline(of: paper.contextFont, around: frame.midY), in: context)
+        }
+
+        let arrows = GapRow.arrows(for: gap, in: file)
+        let arrowsStart = frame.minX + (gutter.width - gutter.sign - GapRow.Arrow.width * CGFloat(arrows.count)) / 2
+        for (index, arrow) in arrows.enumerated() {
+            guard let paper, let image = symbol(arrow.symbol, size: 9, .bold, paper.palette.secondaryText) else { continue }
+            let middle = CGPoint(x: arrowsStart + GapRow.Arrow.width * (CGFloat(index) + 0.5), y: frame.midY)
+            draw(image, around: middle, width: image.alignmentRect.width)
+        }
+    }
+
+    /// The way views are rounded: up, to the next pixel.
+    private func onPixels(_ length: CGFloat) -> CGFloat { (length * scale - 0.01).rounded(.up) / scale }
+
+    private func baseline(of font: CTFont, around middle: CGFloat) -> CGFloat {
+        let (ascent, height) = CodeType.measures(of: font)
+        return onPixels(middle - height / 2) + ascent
+    }
+
+    /// - Parameter width: What counts for the middle, when that isn't all of it.
+    private func draw(_ image: NSImage, around middle: CGPoint, width: CGFloat? = nil) {
+        let size = image.size
+        image.draw(
+            in: CGRect(x: onPixels(middle.x - (width ?? size.width) / 2), y: onPixels(middle.y - size.height / 2), width: size.width, height: size.height),
+            from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil
+        )
     }
 
     private func explain(_ part: Part, with colors: Colors, in context: CGContext) {
@@ -560,12 +638,26 @@ private final class DiffPage: NSView {
         _ text: String, _ font: CTFont, _ color: CGColor, at start: CGFloat = 0, endingAt end: CGFloat? = nil,
         _ baseline: CGFloat, _ context: CGContext
     ) -> CGFloat {
-        let attributes = [kCTFontAttributeName: font, kCTForegroundColorAttributeName: color] as CFDictionary
-        let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, attributes))
-        let width = CTLineGetTypographicBounds(line, nil, nil, nil)
-        context.textPosition = CGPoint(x: end.map { $0 - width } ?? start, y: baseline)
-        CTLineDraw(line, context)
+        let line = CTLine.of(text, font, color)
+        let width = onPixels(line.width)
+        line.draw(at: end.map { $0 - width } ?? start, baseline, in: context)
         return width
+    }
+}
+
+private extension CTLine {
+    static func of(_ text: String, _ font: CTFont, _ color: CGColor) -> CTLine {
+        let attributes = [kCTFontAttributeName: font, kCTForegroundColorAttributeName: color] as CFDictionary
+        return CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, attributes))
+    }
+
+    var width: CGFloat { CTLineGetTypographicBounds(self, nil, nil, nil) }
+
+    func cut(to width: CGFloat, ending: CTLine) -> CTLine { CTLineCreateTruncatedLine(self, width, .end, ending) ?? self }
+
+    func draw(at x: CGFloat, _ baseline: CGFloat, in context: CGContext) {
+        context.textPosition = CGPoint(x: x, y: baseline)
+        CTLineDraw(self, context)
     }
 }
 

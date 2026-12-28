@@ -39,8 +39,18 @@ final class DiffRuler {
     /// Kept, because writing a comment changes the height of one file with each letter.
     private var measured: [String: (part: Part, heights: FileHeights)] = [:]
 
-    func heights(of page: Page, font: CTFont) -> DiffHeights {
-        let character = Self.size(of: font)
+    private var scale: CGFloat = 2
+    /// Whether to find out how each line wraps, for when rows are painted where this says they are.
+    /// It takes a moment longer than to estimate it.
+    private let isExact: Bool
+
+    init(isExact: Bool = false) { self.isExact = isExact }
+
+    /// - Parameter scale: How many pixels a point has.
+    func heights(of page: Page, font: CTFont, scale: CGFloat = 2) -> DiffHeights {
+        if scale != self.scale { measured = [:] }
+        self.scale = scale
+        let character = CodeType.size(of: font)
         let comments = Dictionary(grouping: page.comments, by: \.subject.path)
         let discussions = Dictionary(grouping: page.discussions, by: \.path)
 
@@ -56,22 +66,24 @@ final class DiffRuler {
             )
             if let known = measured[file.path], known.part == part { return (file.path, known.heights) }
 
-            let heights = Self.heights(of: part, character: character)
+            let heights = heights(of: part, font: font, character: character)
             measured[file.path] = (part, heights)
             return (file.path, heights)
         }
         return DiffHeights(files, bottom: page.bottom)
     }
 
-    private static func heights(of part: Part, character: CGSize) -> FileHeights {
+    private func heights(of part: Part, font: CTFont, character: CGSize) -> FileHeights {
         let file = part.file
         let gutter = Gutter(for: file, style: part.style, isNarrow: part.isNarrow)
         let side = part.style.isSplit ? (part.width - 1) / 2 : part.width
-        let columns = (side - gutter.width) / character.width
 
         func height(of line: DiffLine) -> CGFloat {
-            let count = Wrapping.lineCount(
-                of: line.text, columns: columns, tabWidth: part.style.tabWidth, indentShare: HangingIndent.largestShare
+            let width = side - gutter.width
+            let count = isExact ? TypesetCode.rowCount(
+                of: line.text, font: font, character: character.width, tabWidth: part.style.tabWidth, width: width, scale: scale
+            ) : Wrapping.lineCount(
+                of: line.text, columns: width / character.width, tabWidth: part.style.tabWidth, indentShare: HangingIndent.largestShare
             )
             return CGFloat(count) * character.height + LineRow.margin * 2
         }
@@ -106,18 +118,6 @@ final class DiffRuler {
         return FileHeights(
             header: WindowLayout.headerHeight,
             rows: file.hunks.isEmpty ? rows + [(nil, 56)] : rows
-        )
-    }
-
-    /// Of one character, where all are as wide.
-    private static func size(of font: CTFont) -> CGSize {
-        var letter: UniChar = 0x30
-        var glyph = CGGlyph()
-        CTFontGetGlyphsForCharacters(font, &letter, &glyph, 1)
-        return CGSize(
-            width: CTFontGetAdvancesForGlyphs(font, .horizontal, &glyph, nil, 1),
-            // Lines are set on whole points.
-            height: (CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)).rounded(.up)
         )
     }
 }
