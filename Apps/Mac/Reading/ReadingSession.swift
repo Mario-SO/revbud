@@ -50,6 +50,8 @@ final class ReadingSession {
     private(set) var sent: Sent?
     /// Whether what was said on GitHub shows in the diff.
     var showsDiscussions = true
+    /// Whether someone asked for GitHub's conversation here. Without an account it waits for that.
+    var wantsConversation = false
     /// What of GitHub's conversation was folded or unfolded by hand: it starts by how long it is.
     var toggledMessages: Set<String> = []
     /// Goes up each time search is asked for, so the field can take the keyboard again.

@@ -6,15 +6,16 @@ extension GitHubPullRequestSource {
     public func conversation(on pullRequest: PullRequest) async throws(PullRequestProblem) -> Conversation {
         let repository = "repos/\(pullRequest.link.repositoryName)"
         let number = pullRequest.link.number
+        let silence = silences.take(pullRequest.link)
 
         async let comments = result { () async throws(PullRequestProblem) in
-            try await all(MessageResponse.self, at: "\(repository)/issues/\(number)/comments")
+            silence.hasNoComments ? [] : try await all(MessageResponse.self, at: "\(repository)/issues/\(number)/comments")
         }
         async let reviews = result { () async throws(PullRequestProblem) in
             try await all(MessageResponse.self, at: "\(repository)/pulls/\(number)/reviews")
         }
         async let notes = result { () async throws(PullRequestProblem) in
-            try await all(MessageResponse.self, at: "\(repository)/pulls/\(number)/comments")
+            silence.hasNoNotes ? [] : try await all(MessageResponse.self, at: "\(repository)/pulls/\(number)/comments")
         }
         async let checks = checks(on: pullRequest.head.revision, in: repository)
         async let resolved = resolvedDiscussions(on: pullRequest.link)

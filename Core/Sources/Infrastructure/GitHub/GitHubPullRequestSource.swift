@@ -6,6 +6,7 @@ import Synchronization
 public struct GitHubPullRequestSource: PullRequestSource {
     let api: GitHubAPI
     let publicRepositories = PublicRepositories()
+    let silences = Silences()
 
     public init(account: GitHubAccount? = nil) {
         self.init(session: .withoutTraces, account: account)
@@ -27,6 +28,7 @@ public struct GitHubPullRequestSource: PullRequestSource {
             try await api.get(PullRequestResponse.self, at: path)
         }
         publicRepositories.note(link, isPublic: response.isPublic)
+        silences.note(link, hasNoComments: response.comments == 0, hasNoNotes: response.reviewComments == 0)
 
         // The same two commits always have the same diff.
         if let earlier, earlier.link == link,
@@ -148,5 +150,24 @@ final class PublicRepositories: Sendable {
     func note(_ link: PullRequestLink, isPublic: Bool) {
         let name = link.repositoryName.lowercased()
         names.withLock { if isPublic { _ = $0.insert(name) } else { $0.remove(name) } }
+    }
+}
+
+/// Where GitHub just said that nobody wrote anything. Without an account every request counts, and
+/// asking for an empty list is one. It holds for one reading right after: later someone may have.
+final class Silences: Sendable {
+    typealias Silence = (hasNoComments: Bool, hasNoNotes: Bool)
+
+    private let heard = Mutex<[PullRequestLink: (silence: Silence, at: ContinuousClock.Instant)]>([:])
+
+    func note(_ link: PullRequestLink, hasNoComments: Bool, hasNoNotes: Bool) {
+        heard.withLock { $0[link] = ((hasNoComments, hasNoNotes), .now) }
+    }
+
+    func take(_ link: PullRequestLink) -> Silence {
+        guard let last = heard.withLock({ $0.removeValue(forKey: link) }), last.at.duration(to: .now) < .seconds(10) else {
+            return (false, false)
+        }
+        return last.silence
     }
 }

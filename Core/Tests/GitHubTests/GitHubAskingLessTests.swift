@@ -54,6 +54,27 @@ extension GitHubTests {
             #expect(addresses.dropFirst(before) == ["api.github.com/repos/acme/relay/pulls/7"])
         }
 
+        @Test func asksForNoListThatIsEmptyRightAfterOpening() async throws {
+            let source = source { address in
+                if address.hasSuffix(".diff") { return .init(body: GitHubPullRequestSourceTests.diff) }
+                if address.hasSuffix("/pulls/7") {
+                    let quiet = GitHubPullRequestSourceTests.pullRequest(files: 1).replacing("{", with: #"{"comments":0,"review_comments":0,"#, maxReplacements: 1)
+                    return .json(quiet)
+                }
+                return .json(address.hasSuffix("/status") ? #"{"statuses":[]}"# : address.hasSuffix("/check-runs") ? #"{"check_runs":[]}"# : "[]")
+            }
+            let lists: Set = ["api.github.com/repos/acme/relay/issues/7/comments", "api.github.com/repos/acme/relay/pulls/7/comments"]
+            let pullRequest = try await source.pullRequest(at: link)
+
+            _ = try await source.conversation(on: pullRequest)
+            #expect(lists.isDisjoint(with: addresses))
+            #expect(addresses.contains("api.github.com/repos/acme/relay/pulls/7/reviews"))
+
+            // Someone may have written by now.
+            _ = try await source.conversation(on: pullRequest)
+            #expect(lists.isSubset(of: addresses))
+        }
+
         @Test func takesWhatElseIsNewFromGitHub() async throws {
             let source = source { _ in .json(GitHubPullRequestSourceTests.pullRequest(files: 1)) }
             let earlier = PullRequest(

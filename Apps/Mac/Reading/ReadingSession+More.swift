@@ -69,7 +69,9 @@ extension ReadingSession {
     }
 
     func toggleConversation() {
-        if UserDefaults.standard.bool(forKey: ReadingPreference.isConversationShown) { hideConversation() } else { showConversation() }
+        if UserDefaults.standard.bool(forKey: ReadingPreference.isConversationShown) { return hideConversation() }
+        wantsConversation = true
+        showConversation()
     }
 
     func showConversation() { UserDefaults.standard.set(true, forKey: ReadingPreference.isConversationShown) }

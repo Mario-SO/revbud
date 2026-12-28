@@ -87,9 +87,10 @@ struct ReviewView: View {
     }
 
     /// Without an account GitHub answers few requests an hour, and this takes several. Then it is
-    /// only read when someone wants to see it.
+    /// only read when someone asks for it, and not because the panel was left open.
     private var needsConversation: Bool {
-        desk.conversation == nil && (isConversationShown || (showsDiscussions && account.connection != nil))
+        guard desk.conversation == nil else { return false }
+        return account.connection == nil ? session.wantsConversation : isConversationShown || showsDiscussions
     }
 
     private func offerUndo() {

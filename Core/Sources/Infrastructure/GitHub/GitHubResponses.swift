@@ -30,6 +30,9 @@ struct PullRequestResponse: Decodable {
     let state: String?
     let draft: Bool?
     let merged: Bool?
+    /// How many messages are under it, and how many are on its code. Not known for every answer.
+    var comments: Int?
+    var reviewComments: Int?
 
     /// Whether everyone can see it, and not only the members of an organization.
     var isPublic: Bool { base.repo?.visibility == "public" }

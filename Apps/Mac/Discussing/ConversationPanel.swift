@@ -11,6 +11,9 @@ struct ConversationPanel: View {
     @Environment(ReviewDesk.self) private var desk
     @Environment(ReadingSession.self) private var session
     @Environment(Markup.self) private var markup
+    @Environment(Account.self) private var account
+    @Environment(\.openSettings) private var openSettings
+    @AppStorage(SettingsPane.key) private var settingsPane = SettingsPane.gitHub
 
     var body: some View {
         ScrollView {
@@ -26,6 +29,8 @@ struct ConversationPanel: View {
                     // Up here, where checks would be, or nobody would notice that they are missing.
                     if let problem = desk.conversationProblem {
                         trouble(problem)
+                    } else if account.isKnown, account.connection == nil, !session.wantsConversation {
+                        invitation
                     } else {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
@@ -160,6 +165,22 @@ struct ConversationPanel: View {
                 VStack(alignment: .leading, spacing: 18) {
                     ForEach(messages) { MessageView(message: $0) }
                 }
+            }
+        }
+    }
+
+    /// The panel stays open from one pull request to the next, and reading all of this for each
+    /// would soon use up what GitHub answers without an account.
+    private var invitation: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            quiet("Connect GitHub to see checks and comments automatically. Without an account it answers only 60 requests an hour.")
+            HStack(spacing: 8) {
+                Button("Show them now") { session.wantsConversation = true }
+                Button("Connect…") {
+                    settingsPane = .gitHub
+                    openSettings()
+                }
+                .buttonStyle(WordButtonStyle())
             }
         }
     }
