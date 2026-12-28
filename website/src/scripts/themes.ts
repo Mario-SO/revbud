@@ -25,7 +25,7 @@ export function startThemes(root: HTMLElement) {
     split = Math.min(reach.most, Math.max(reach.least, to));
     stage.toggleAttribute('data-smooth', isSmooth);
     halves.dark.style.clipPath = `inset(0 0 0 ${split}%)`;
-    divider.style.transform = `translateX(${split}%)`;
+    divider.style.left = `${split}%`;
     handle.setAttribute('aria-valuenow', String(Math.round(split)));
   }
 

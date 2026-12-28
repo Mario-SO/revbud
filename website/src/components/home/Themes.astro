@@ -64,12 +64,13 @@ const title = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace
   .shown { position: absolute; bottom: 14px; left: 14px; z-index: 3; padding: 6px 13px; border-radius: 16px; background: var(--raised); box-shadow: 0 0 0 1px var(--hairline), 0 6px 18px -6px rgb(0 0 0 / 30%); font-size: 13px; font-weight: 600; line-height: 20px; }
   .half[data-half='dark'] .shown { right: 14px; left: auto; }
 
-  /* As wide as the window, so that moving it by a share of itself needs no layout. */
-  .divider { grid-area: 1 / 1; position: relative; z-index: 4; pointer-events: none; transform: translateX(44%); }
+  /* Moved with `left`, not a transform: Safari can keep painting a transform where its transition ended,
+     if a drag starts as the page finishes changing theme, and the dark half then moves without it. */
+  .divider { grid-area: 1 / 1; position: relative; z-index: 4; left: 44%; pointer-events: none; }
   .divider::before { content: ''; position: absolute; inset: 0 auto 0 -1px; width: 2px; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 25%); }
   .divider button { position: absolute; top: 50%; left: 0; display: grid; place-items: center; width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 0.5px rgb(0 0 0 / 25%), 0 4px 14px rgb(0 0 0 / 28%); color: #1f2328; cursor: grab; pointer-events: auto; transition: scale 140ms var(--ease-out); }
   .stage:active .divider button { scale: 0.92; cursor: grabbing; }
-  .stage[data-smooth] .divider { transition: transform 520ms var(--ease-out); }
+  .stage[data-smooth] .divider { transition: left 520ms var(--ease-out); }
   .stage[data-smooth] .half { transition: clip-path 520ms var(--ease-out); }
 
   fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
