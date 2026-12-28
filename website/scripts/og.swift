@@ -22,7 +22,7 @@ let picture = website.appending(path: "public/og.png")
     }
 
     func save() async throws {
-        _ = try await view.callAsyncJavaScript("await document.fonts.ready", contentWorld: .page)
+        _ = try await view.callAsyncJavaScript("await document.fonts.ready; await Promise.all([...document.images].map(image => image.decode()))", contentWorld: .page)
         let options = WKSnapshotConfiguration()
         options.snapshotWidth = 1200
         let image = try await view.takeSnapshot(configuration: options)

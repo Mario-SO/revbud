@@ -10,8 +10,8 @@ import Recording from '../ui/Recording.astro';
 <section class="container hero">
   <div class="words">
     <h1>
-      <span class="marked">Mark the lines.</span>
-      <span class="said"><span class="mark-number" aria-hidden="true"><CommentNumber number={1} /></span><span>Say what should change.</span></span>
+      <span class="marked">Looks good to me.</span>
+      <span class="said"><span class="mark-number" aria-hidden="true"><CommentNumber number={1} /></span><span>Except line 9.</span></span>
     </h1>
     <p class="about"><strong>revbud is a Mac app for reviewing pull requests.</strong> It turns your comments into one prompt for your coding agent, or posts them to GitHub.</p>
     <div class="actions">
@@ -31,7 +31,7 @@ import Recording from '../ui/Recording.astro';
   h1 { font-size: clamp(36px, 6.6vw, 80px); line-height: 1.02; letter-spacing: -0.045em; }
 
   /* The headline is what the app does to code: a line gets marked, the bracket runs on to a number,
-     and beside the number is what should change. Then the face comes to see. */
+     and beside the number is what is wrong with it. Then the face comes to see. */
   h1 { --stroke: max(3px, 0.05em); --arm: 0.24em; position: relative; isolation: isolate; }
   .marked { position: relative; display: block; width: fit-content; padding: 0 0.22em 0 0.34em; }
   .marked::before { content: ''; position: absolute; z-index: -1; inset: 0.02em 0 -0.06em; border-radius: 0.14em; background: var(--marked-line); animation: mark 620ms 350ms var(--ease-in-out) backwards; }
