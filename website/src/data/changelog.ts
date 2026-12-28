@@ -9,6 +9,17 @@ export interface Release {
 /** Every public version, the newest first. The app's version is in Config/Shared.xcconfig. */
 export const releases: Release[] = [
   {
+    version: '0.3.1',
+    date: '2026-12-28',
+    summary: 'Tabs that drag without the window, and filters for what to open.',
+    changes: [
+      'Dragging a tab, a file’s header or the top of a divider no longer moves the whole window along.',
+      'Where you open a pull request, show only those to review, yours or recent ones, also with ⌘1 to ⌘4.',
+      'Choose one repository there, or hide drafts. revbud remembers what you chose.',
+      'The disk image shows where to drag revbud to install it.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-12-28',
     summary: 'Smooth scrolling in very large pull requests, and Settings that make sense.',
