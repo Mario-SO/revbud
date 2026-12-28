@@ -17,7 +17,9 @@ struct PaneView: View {
         let isAlone = reader.openPanes.count == 1
         let buttons = PaneButtons(pane: pane, isAlone: isAlone, paneWidth: frame.width)
 
-        DiffView(review: review, pane: pane)
+        Group {
+            if PaintedDiff.isOn { PaintedDiff(review: review, pane: pane) } else { DiffView(review: review, pane: pane) }
+        }
             .environment(\.headerTrailingInset, buttons.width)
             .environment(\.isPaneNarrow, frame.width < 300)
             .overlay { if pane.content == .nothing { NoFileOpen() } else if reader.files(in: pane).isEmpty { nothingHere } }

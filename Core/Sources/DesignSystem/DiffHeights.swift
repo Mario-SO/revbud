@@ -16,7 +16,7 @@ public struct DiffPlace: Hashable {
 public struct FileHeights {
     fileprivate let rows: [DiffRow.ID?]
     /// Where each row starts, counted from the top of the file, and where the last one ends.
-    fileprivate let edges: [CGFloat]
+    public let edges: [CGFloat]
     private let indexes: [DiffRow.ID?: Int]
 
     /// - Parameters:
@@ -49,7 +49,8 @@ public struct DiffHeights {
     }
 
     public let total: CGFloat
-    private let files: [(path: String, top: CGFloat, heights: FileHeights)]
+    /// Every file, and where it starts.
+    public let files: [(path: String, top: CGFloat, heights: FileHeights)]
     private let indexes: [String: Int]
 
     /// - Parameter bottom: The room left under the last file.
