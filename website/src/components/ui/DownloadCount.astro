@@ -1,0 +1,50 @@
+---
+/**
+ * How many times the Mac app was downloaded, on a board of falling digits. A download is one more
+ * line, so the board opens with the plus of a diff. Until the Worker answers it keeps its place empty.
+ */
+---
+<span class="downloads" data-downloads>
+  <button class="board" type="button" aria-label="Play the download counter again">
+    <span class="sign" aria-hidden="true">+</span>
+    <template>
+      <span class="digit" aria-hidden="true">
+        <span class="top"></span><span class="bottom"></span>
+        <span class="top front"></span><span class="bottom back"></span>
+      </span>
+    </template>
+  </button>
+  <span><span class="visually-hidden" data-total></span><span data-word>downloads</span></span>
+</span>
+
+<script>
+  import { startDownloadCounts } from '../../scripts/download-count';
+  // Without the count the page is whole, so nothing is said about it.
+  startDownloadCounts().catch(() => {});
+</script>
+
+<style>
+  .downloads { display: inline-flex; align-items: center; gap: 9px; visibility: hidden; }
+  .downloads[data-ready] { visibility: visible; }
+  @media (scripting: none) { .downloads { display: none; } }
+
+  .board { --leaf: var(--raised); --edge: color-mix(in srgb, var(--raised), var(--text) 9%); display: inline-flex; flex: none; gap: 2px; padding: 2px; border: 0; border-radius: 7px; background: color-mix(in srgb, var(--background), var(--text) 20%); color: var(--text); font: 400 17px/1 var(--font-code); cursor: pointer; transition: transform 140ms var(--ease-out); }
+  .board:active { transform: scale(0.97); }
+  .sign, .digit { position: relative; width: 18px; height: 24px; }
+  .sign { display: grid; place-items: center; border-radius: 5px 2px 2px 5px; background: var(--buddy-new); color: var(--buddy-face); }
+  .digit { perspective: 120px; }
+  /* Thousands stand apart, without a comma on a leaf. */
+  .digit:nth-last-child(3n + 4) { margin-right: 3px; }
+
+  /* Each digit is two halves, with two more in front of them that fall. */
+  .digit > span { position: absolute; inset-inline: 0; height: 50%; overflow: hidden; }
+  .digit > span::before { content: attr(data-digit); display: grid; place-items: center; height: 24px; }
+  .top { top: 0; border-radius: 2px 2px 0 0; background: linear-gradient(var(--leaf), var(--edge)); transform-origin: bottom; }
+  .bottom { bottom: 0; border-radius: 0 0 2px 2px; background: var(--leaf); transform-origin: top; }
+  .bottom::before { translate: 0 -50%; }
+  .digit:last-child > .top { border-top-right-radius: 5px; }
+  .digit:last-child > .bottom { border-bottom-right-radius: 5px; }
+  .front, .back { transform: rotateX(90deg); }
+  .digit::after { content: ''; position: absolute; inset: calc(50% - 0.5px) 0 auto; height: 1px; background: rgb(0 0 0 / 18%); }
+  @media (prefers-reduced-motion: reduce) { .board { pointer-events: none; } }
+</style>
