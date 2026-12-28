@@ -11,6 +11,9 @@ struct OpeningView: View {
     @Environment(Inbox.self) private var inbox
     @Environment(Updater.self) private var updater
     @AppStorage(OpeningPreference.showsWaitingList) private var showsWaitingList = true
+    @AppStorage(OpeningPreference.section) private var section: OpeningList.Section?
+    @AppStorage(OpeningPreference.repository) private var repository: String?
+    @AppStorage(OpeningPreference.hidesDrafts) private var hidesDrafts = false
     @State private var text = ""
     /// Set by Return on something that isn't a link, until it changes.
     @State private var isNoLink = false
@@ -26,7 +29,10 @@ struct OpeningView: View {
         ScrollViewReader { scroll in
             ScrollView {
                 VStack(spacing: 28) {
-                    linkField
+                    VStack(spacing: 12) {
+                        linkField
+                        if waiting != nil || repositories.count > 1 { filterBar }
+                    }
                     lists
                 }
                 .frame(maxWidth: 560)
@@ -66,13 +72,33 @@ struct OpeningView: View {
             isNoLink = false
             selected = isFiltering ? links.first : nil
         }
+        .onChange(of: filter) { selected = isFiltering ? links.first : nil }
     }
 
     private var isFiltering: Bool { link == nil && !text.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private var list: OpeningList {
-        OpeningList(
-            waiting: showsWaitingList ? inbox.list : nil, reviews: desk.recentReviews, words: isFiltering ? text : ""
+        OpeningList(waiting: waiting, reviews: desk.recentReviews, words: isFiltering ? text : "", filter: filter)
+    }
+
+    private var waiting: WaitingList? { showsWaitingList ? inbox.list : nil }
+
+    private var repositories: [String] { OpeningList.repositories(waiting: waiting, reviews: desk.recentReviews) }
+
+    /// What was chosen, but for what there is nothing of now: a list GitHub hasn't sent, or a
+    /// repository whose last pull request is gone.
+    private var filter: OpeningFilter {
+        OpeningFilter(
+            section: waiting == nil ? nil : section,
+            repository: repository.flatMap { chosen in repositories.first { $0.lowercased() == chosen.lowercased() } },
+            hidesDrafts: hidesDrafts
+        )
+    }
+
+    private var filterBar: some View {
+        OpeningFilterBar(
+            section: $section, repository: Binding { filter.repository } set: { repository = $0 }, hidesDrafts: $hidesDrafts,
+            counts: waiting == nil ? nil : list.counts, repositories: repositories
         )
     }
 
@@ -84,7 +110,7 @@ struct OpeningView: View {
 
     /// Fewer beside a problem, which needs room to be explained.
     private func shown<Row>(_ rows: [Row], of section: OpeningList.Section) -> ArraySlice<Row> {
-        rows.prefix(isFiltering || unfolded.contains(section) ? .max : desk.problem == nil ? 6 : 3)
+        rows.prefix(isFiltering || filter.section == section || unfolded.contains(section) ? .max : desk.problem == nil ? 6 : 3)
     }
 
     private var link: PullRequestLink? { PullRequestLink(text) }
@@ -144,7 +170,7 @@ struct OpeningView: View {
         }
     }
 
-    private var hasLists: Bool { !list.toReview.isEmpty || !list.opened.isEmpty || !desk.recentReviews.isEmpty }
+    private var hasLists: Bool { !repositories.isEmpty }
 
     @ViewBuilder
     private var lists: some View {
@@ -156,7 +182,19 @@ struct OpeningView: View {
             section("Recent", list.recent, as: .recent) { review in
                 RecentReviewRow(review: review, isSelected: review.id == selected)
             }
-            if showsWaitingList, !isFiltering { WaitingNews() }
+            if list.isEmpty, hasLists, filter != OpeningFilter() {
+                HStack(spacing: 8) {
+                    Text("Nothing matches the filter.")
+                    Button("Show all") { (section, repository, hidesDrafts) = (nil, nil, false) }
+                        .buttonStyle(WordButtonStyle())
+                        .focusable(false)
+                }
+                .font(.callout)
+                .foregroundStyle(.palette(\.secondaryText))
+                .padding(.horizontal, 18)
+            } else if showsWaitingList, !isFiltering, filter.section != .recent {
+                WaitingNews()
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -177,8 +215,8 @@ struct OpeningView: View {
 
         if !rows.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                // Recent reviews alone need no name.
-                if kind != .recent || inbox.list?.isEmpty == false {
+                // Recent reviews alone need no name, and a chosen list has it above.
+                if filter.section == nil, kind != .recent || inbox.list?.isEmpty == false {
                     HStack(spacing: 6) {
                         Text(title)
                         if rows.count > shown.count { Text(rows.count, format: .number).monospacedDigit().opacity(0.7) }
