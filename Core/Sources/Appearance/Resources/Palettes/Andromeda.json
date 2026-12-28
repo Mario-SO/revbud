@@ -1,0 +1,28 @@
+{
+  "name": "Andromeda",
+  "isDark": true,
+  "surface": "#1b1d23",
+  "background": "#23262e",
+  "raised": "#2f333d",
+  "text": "#d5ced9",
+  "secondaryText": "#a0a1a7",
+  "pen": "#00e8c6",
+  "onPen": "#23262e",
+  "added": "#96e072",
+  "removed": "#ee5d43",
+  "syntax": {
+    "comment": "#a0a1a7",
+    "string": "#96e072",
+    "number": "#f39c12",
+    "keyword": "#cb5bee",
+    "operator": "#ee5d43",
+    "type": "#ffe66d",
+    "function": "#ffe66d",
+    "macro": "#ffe66d",
+    "tag": "#fa4787",
+    "attribute": "#ffe66d",
+    "property": "#00e8c6",
+    "constant": "#ee5d43",
+    "punctuation": "#d5ced9"
+  }
+}

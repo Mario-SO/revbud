@@ -6,11 +6,12 @@ struct PaletteTests {
     @Test func comesWithEveryPalette() {
         #expect(PaletteCollection.all.map(\.name) == [
             "GitHub Light", "Graphite",
-            "Ayu Dark", "Ayu Light", "Ayu Mirage", "Catppuccin Latte", "Catppuccin Mocha", "Dracula",
-            "Everforest Dark", "Everforest Light", "GitHub Dark", "Gruvbox Dark", "Gruvbox Light",
-            "Kanagawa", "Light Owl", "Monokai", "Night Owl", "Nord", "One Dark", "One Light",
-            "Palenight", "Rosé Pine", "Rosé Pine Dawn", "Solarized Dark", "Solarized Light",
-            "Tokyo Night", "Tokyo Night Day", "Vesper",
+            "Alucard", "Andromeda", "Ayu Dark", "Ayu Light", "Bluloco Light", "Catppuccin Latte",
+            "Catppuccin Mocha", "Dracula", "Eva Light", "GitHub Dark", "Gruvbox Dark",
+            "Gruvbox Light", "Kanagawa", "Kanagawa Lotus", "Material", "Material Lighter",
+            "Min Light", "Monokai", "Night Owl", "Noctis Lux", "Nord", "One Dark", "One Light",
+            "Quiet Light", "Solarized Dark", "Solarized Light", "SynthWave '84", "Tokyo Night",
+            "Tokyo Night Day", "VS Code Dark", "VS Code Light", "Vesper",
         ])
     }
 

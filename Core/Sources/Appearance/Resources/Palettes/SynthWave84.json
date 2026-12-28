@@ -1,0 +1,28 @@
+{
+  "name": "SynthWave '84",
+  "isDark": true,
+  "surface": "#241b2f",
+  "background": "#262335",
+  "raised": "#34294f",
+  "text": "#ffffff",
+  "secondaryText": "#b6b1c9",
+  "pen": "#ff7edb",
+  "onPen": "#262335",
+  "added": "#72f1b8",
+  "removed": "#fe4652",
+  "syntax": {
+    "comment": "#848bbd",
+    "string": "#ff8b39",
+    "number": "#f97e72",
+    "keyword": "#fede5d",
+    "operator": "#fede5d",
+    "type": "#fe4652",
+    "function": "#36f9f6",
+    "macro": "#36f9f6",
+    "tag": "#72f1b8",
+    "attribute": "#fede5d",
+    "property": "#ff7edb",
+    "constant": "#f97e72",
+    "punctuation": "#ffffff"
+  }
+}

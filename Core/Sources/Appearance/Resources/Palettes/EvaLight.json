@@ -1,0 +1,28 @@
+{
+  "name": "Eva Light",
+  "isDark": false,
+  "surface": "#e1e4eb",
+  "background": "#ebeef5",
+  "raised": "#d8dce6",
+  "text": "#5d5d5f",
+  "secondaryText": "#616163",
+  "pen": "#3968c9",
+  "onPen": "#ffffff",
+  "added": "#297429",
+  "removed": "#cd0000",
+  "syntax": {
+    "comment": "#6c6c6d",
+    "string": "#3e783e",
+    "number": "#b24c0d",
+    "keyword": "#b232b0",
+    "operator": "#00787b",
+    "type": "#00787b",
+    "function": "#3968c9",
+    "macro": "#3968c9",
+    "tag": "#aa5057",
+    "attribute": "#00787b",
+    "property": "#aa5057",
+    "constant": "#b232b0",
+    "punctuation": "#6b6c70"
+  }
+}
