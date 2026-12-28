@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { capOf, matching, strokeOf, typedAfter } from '../src/lib/keyboard';
+import { capOf, matching, strokeOf, takesShift, typedAfter } from '../src/lib/keyboard';
 
 const binding = (keys: string) => ({ keys, title: keys, group: 'Any' });
 const bindings = ['c', 'C', ']c', ']f', '⌃w v', '?'].map(binding);
@@ -13,6 +13,10 @@ test('types what the held keys make of a cap', () => {
   expect(strokeOf('w', { ...held, control: true })).toBe('⌃W');
   expect(strokeOf('c', { ...held, shift: true })).toBe('C');
   expect(strokeOf('/', { ...held, shift: true })).toBe('?');
+});
+
+test('knows which keystrokes take Shift', () => {
+  expect(['G', '?', 'g', ']', '⌃W'].map(takesShift)).toEqual([true, true, false, false, false]);
 });
 
 test('shows what can follow the first key', () => {

@@ -9,6 +9,9 @@ export function capOf(stroke: string): string {
   return shifted[key] ?? key.toLowerCase();
 }
 
+/** Whether a keystroke takes Shift, as `G` and `?` do. */
+export const takesShift = (stroke: string) => !stroke.startsWith('⌃') && stroke !== capOf(stroke);
+
 /** What a cap types with the modifiers held. */
 export function strokeOf(cap: string, held: { control: boolean; shift: boolean }): string {
   if (held.control) return `⌃${cap.toUpperCase()}`;
