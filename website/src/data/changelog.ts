@@ -9,6 +9,22 @@ export interface Release {
 /** Every public version, the newest first. The app's version is in Config/Shared.xcconfig. */
 export const releases: Release[] = [
   {
+    version: '0.2.0',
+    date: '2026-12-28',
+    summary: 'Files in tabs, comments on GitHub in one click, and large pull requests that keep up.',
+    changes: [
+      'Read files in tabs, if you like: choose it in Settings, under Interface. Drag a tab to a side to split the pane.',
+      'Post your comments to GitHub in one click and read on. Approving and asking for changes have a menu beside it.',
+      'A comment you posted no longer shows twice, once from revbud and once from GitHub.',
+      'Open lines in Neovim inside Rex.',
+      'Install the revbud command for the terminal with a button in Settings.',
+      'The sidebar slides in and out, however you show or hide it.',
+      'The scroll bar moves steadily in long diffs, where it used to jump.',
+      'Large pull requests open, colour and scroll faster, and saving a comment writes far less.',
+      'revbud asks GitHub for less, so without an account you can open more before its hourly limit.',
+    ],
+  },
+  {
     version: '0.1.0',
     date: '2026-12-27',
     summary: 'The first version anyone can download.',
