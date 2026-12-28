@@ -34,6 +34,9 @@ public final class Reader {
     public internal(set) var landing: PaneLayout.Landing?
 
     private var panes: [PaneLayout.PaneID: ReadingPane]
+    /// The ways through the diff that were asked for last.
+    @ObservationIgnored private var knownCourses: [KnownCourse] = []
+    @ObservationIgnored private var shownFiles = ShownFiles()
 
     public init(_ pullRequest: PullRequest, files: [ChangedFile], folded: Set<String> = []) {
         let pane = ReadingPane(id: 0, content: .everything)
@@ -60,24 +63,36 @@ extension Reader {
     ///
     /// - Parameter quoted: The lines that comments are about, by path. They always show.
     public func read(_ pullRequest: PullRequest, files: [ChangedFile], quoted: [String: [DiffLine]] = [:]) {
-        if pullRequest.head != original.head { extent.forgetTexts() }
+        if pullRequest.head != original.head {
+            extent.forgetTexts()
+            shownFiles = ShownFiles()
+        }
         original = pullRequest
-        _ = extent.quote(quoted)
+        _ = quote(quoted)
         show(files.map(\.path))
     }
 
     /// Takes the lines that comments are about, after one was written or removed.
     public func keep(_ quoted: [String: [DiffLine]]) {
-        if extent.quote(quoted) { show(files.map(\.path)) }
+        if quote(quoted) { show(files.map(\.path)) }
+    }
+
+    /// Changes nothing when the lines are the same, so that no view hears of it.
+    private func quote(_ lines: [String: [DiffLine]]) -> Bool {
+        var extent = extent
+        guard extent.quote(lines) else { return false }
+        self.extent = extent
+        return true
     }
 
     /// Works out what every file looks like now, and keeps every pane in its place.
     private func show(_ paths: [String]) {
-        let before = files.map(\.path)
-        let shown = original.files.map { extent($0) }
+        let (before, filesBefore) = (files.map(\.path), files)
+        let shown = original.files.map { shownFiles(extent.parts(of: $0)) }
         let byPath = Dictionary(shown.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
         pullRequest = original.showing(shown)
         files = paths.compactMap { byPath[$0] }
+        knownCourses = []
 
         if usesTabs { closeTabs { byPath[$0] == nil } }
         for pane in openPanes {
@@ -90,7 +105,7 @@ extension Reader {
                 pane.path = self.files(in: pane).first(after: path, in: before)?.path
             }
         }
-        if let matches { self.matches = SearchMatches(of: matches.text, in: files) }
+        if let matches, files != filesBefore { self.matches = SearchMatches(of: matches.text, in: files) }
     }
 
     public func files(in pane: ReadingPane) -> [ChangedFile] {
@@ -129,12 +144,30 @@ extension Reader {
     }
 
     func course(in pane: ReadingPane) -> DiffCourse {
-        DiffCourse(
-            through: files(in: pane),
-            folded: pane.content == .everything ? folded : [],
-            isSplit: isSplitDiff
-        )
+        course(through: files(in: pane), folded: pane.content == .everything ? folded : [])
     }
+
+    /// Every key that moves the cursor needs a course, and making one looks at every line. So the
+    /// last two are kept: one to move along, and one through folded files too, for comments and
+    /// matches. The files only change in `show`, which forgets them. Until then they share their
+    /// lines with those here, and comparing them takes no time.
+    private func course(through files: [ChangedFile], folded: Set<String>) -> DiffCourse {
+        let isSplit = isSplitDiff
+        if let known = knownCourses.first(where: { $0.isSplit == isSplit && $0.folded == folded && $0.files == files }) {
+            return known.course
+        }
+        let course = DiffCourse(through: files, folded: folded, isSplit: isSplit)
+        knownCourses = [KnownCourse(files: files, folded: folded, isSplit: isSplit, course: course)] + knownCourses.prefix(1)
+        return course
+    }
+}
+
+/// A way through the diff, and what it was made of.
+private struct KnownCourse {
+    let files: [ChangedFile]
+    let folded: Set<String>
+    let isSplit: Bool
+    let course: DiffCourse
 }
 
 // MARK: - More than the changes
@@ -283,7 +316,7 @@ extension Reader {
     /// Goes to the closest of some lines, round and round.
     public func moveToNext(of places: [DiffCursor], backwards: Bool) {
         let here = focusedPane.cursor ?? (usesTabs ? focusedPane.path.flatMap(start(of:)) : nil)
-        let next = DiffCourse(through: filesInReach, isSplit: isSplitDiff)
+        let next = course(through: filesInReach, folded: [])
             .next(among: places, from: here, backwards: backwards)
         if let next { show(next) }
     }

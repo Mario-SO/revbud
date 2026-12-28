@@ -6,11 +6,16 @@ extension ChangedFile {
     public func ignoringWhitespace(keeping kept: Set<LinePosition> = []) -> ChangedFile {
         guard case .hunks(let hunks) = content else { return self }
 
-        var runs = Runs()
-        for hunk in hunks {
+        let quiet = hunks.map { hunk in
             let lines = hunk.lines.ignoringWhitespace(keeping: kept)
-            let isNear = lines.isNearAChange(or: kept)
-            var context = hunk.context
+            return (context: hunk.context, lines: lines ?? hunk.lines, isNear: (lines ?? hunk.lines).isNearAChange(or: kept), isSame: lines == nil)
+        }
+        // Most files. The very same one is known at a glance not to have changed.
+        if !hunks.isEmpty, quiet.allSatisfy({ $0.isSame && !$0.isNear.contains(false) }) { return self }
+
+        var runs = Runs()
+        for (hunkContext, lines, isNear, _) in quiet {
+            var context = hunkContext
 
             for (line, isNear) in zip(lines, isNear) where isNear {
                 runs.add(line, context: context)
@@ -30,27 +35,44 @@ extension ChangedFile {
 }
 
 private extension [DiffLine] {
-    func ignoringWhitespace(keeping kept: Set<LinePosition>) -> [DiffLine] {
+    /// Nil when that leaves every line as it is.
+    func ignoringWhitespace(keeping kept: Set<LinePosition>) -> [DiffLine]? {
         var result: [DiffLine] = []
+        var isSame = true
         var rest = self[...]
 
         while !rest.isEmpty {
-            result += rest.prefix { $0.kind != .removed }
-            rest = rest.drop { $0.kind != .removed }
+            let before = rest.prefix { $0.kind != .removed }
+            result += before
+            rest = rest[before.endIndex...]
 
             let removed = rest.prefix { $0.kind == .removed }
             let added = rest[removed.endIndex...].prefix { $0.kind == .added }
             rest = rest[added.endIndex...]
 
-            let isQuoted = (removed + added).contains { kept.contains($0.id) }
-            result += isQuoted ? Array(removed + added) : Self.matching(Array(removed), Array(added))
+            let isQuoted = !kept.isEmpty && (removed + added).contains { kept.contains($0.id) }
+            if !isQuoted, let matching = Self.matching(Array(removed), Array(added)) {
+                result += matching
+                isSame = false
+            } else {
+                result += removed
+                result += added
+            }
         }
-        return result
+        return isSame ? nil : result
     }
 
-    /// Lines that differ in whitespace alone become one unchanged line, with its new text.
-    static func matching(_ removed: [DiffLine], _ added: [DiffLine]) -> [DiffLine] {
-        let difference = added.map(\.textWithoutWhitespace).difference(from: removed.map(\.textWithoutWhitespace))
+    /// Lines that differ in whitespace alone become one unchanged line, with its new text. Nil
+    /// when there are none.
+    static func matching(_ removed: [DiffLine], _ added: [DiffLine]) -> [DiffLine]? {
+        guard !removed.isEmpty, !added.isEmpty else { return nil }
+        let (old, new) = (removed.map(\.textWithoutWhitespace), added.map(\.textWithoutWhitespace))
+        // Looking for the difference takes long where everything is different, as it mostly is.
+        guard !Set(old).isDisjoint(with: new) else { return nil }
+        return matching(removed, added, by: new.difference(from: old))
+    }
+
+    static func matching(_ removed: [DiffLine], _ added: [DiffLine], by difference: CollectionDifference<String>) -> [DiffLine] {
         var gone = Set<Int>()
         var new = Set<Int>()
         for change in difference {
@@ -90,5 +112,9 @@ private extension [DiffLine] {
 }
 
 private extension DiffLine {
-    var textWithoutWhitespace: String { text.filter { !$0.isWhitespace } }
+    var textWithoutWhitespace: String {
+        // Taking a text apart into characters is slow, and code hardly ever needs it.
+        guard text.utf8.allSatisfy({ $0 < 0x80 }) else { return text.filter { !$0.isWhitespace } }
+        return String(decoding: text.utf8.filter { $0 != 0x20 && !(0x09...0x0D).contains($0) }, as: UTF8.self)
+    }
 }

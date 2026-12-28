@@ -80,6 +80,16 @@ struct WhitespaceTests {
         #expect(file.ignoringWhitespace().content == .hunks([]))
     }
 
+    @Test func leavesAFileAloneWhenNothingInItIsWhitespaceOnly() {
+        let file = ChangedFile(patch: "@@ -1,3 +1,3 @@\n a\n-b\n+c\n d\n@@ -20,3 +20,4 @@ f\n x\n+y\n z\n q")
+        #expect(file.ignoringWhitespace() == file)
+    }
+
+    @Test func knowsEveryKindOfWhitespace() {
+        let file = ChangedFile(patch: "@@ -1,2 +1,2 @@\n-\ta\u{A0}é\n-\tb\n+a é\n+b\u{0C}\n c")
+        #expect(file.ignoringWhitespace().content == .hunks([]))
+    }
+
     @Test func keepsWhatACommentIsAbout() {
         let file = ChangedFile(patch: "@@ -1,2 +1,2 @@\n-\ta\n+    a\n b")
         #expect(file.ignoringWhitespace(keeping: [.old(1)]).hunks == file.hunks)

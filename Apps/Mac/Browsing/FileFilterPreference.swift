@@ -56,8 +56,28 @@ extension FileFilterPreference {
     }
 
     private func filesOfInterest(in review: Review) -> [ChangedFile] {
-        wrappedValue.files(in: review.pullRequest, keeping: review.pathsWithComments)
+        let (shown, kept) = (shownPaths(in: review), review.pathsWithComments)
+        return review.pullRequest.files.filter { shown.contains($0.path) || kept.contains($0.path) }
     }
+
+    /// The diff, the list and the lines around it all ask this after every change, and finding out
+    /// what a file is for takes reading how it starts. So the last answer is kept.
+    private func shownPaths(in review: Review) -> Set<String> {
+        let question = Question(filter: saved, repository: review.id.repositoryName, files: review.pullRequest.files)
+        if let known = Self.known, known.question == question { return known.paths }
+
+        let paths = Set(wrappedValue.files(in: review.pullRequest).map(\.path))
+        Self.known = (question, paths)
+        return paths
+    }
+
+    private struct Question: Equatable {
+        let filter: String?
+        let repository: String
+        let files: [ChangedFile]
+    }
+
+    private static var known: (question: Question, paths: Set<String>)?
 
     private func unhiddenFiles(in review: Review) -> [ChangedFile] {
         let files = filesOfInterest(in: review)

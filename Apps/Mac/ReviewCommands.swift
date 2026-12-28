@@ -27,15 +27,17 @@ struct ReviewCommands: Commands {
             button("Go to File…", .goToFile)
             button("Commands…", .showCommands)
         }
-        CommandGroup(replacing: .saveItem) { closing }
+        CommandGroup(replacing: .saveItem) { MenuPart { closing } }
 
         CommandGroup(after: .textEditing) {
             button("Find in Diff…", .search)
-            Group {
-                button("Find Next", .moveToMatch(backwards: false))
-                button("Find Previous", .moveToMatch(backwards: true))
+            MenuPart {
+                Group {
+                    button("Find Next", .moveToMatch(backwards: false))
+                    button("Find Previous", .moveToMatch(backwards: true))
+                }
+                .disabled(session?.reader.matches == nil)
             }
-            .disabled(session?.reader.matches == nil)
         }
 
         CommandGroup(replacing: .sidebar) {
@@ -50,8 +52,9 @@ struct ReviewCommands: Commands {
             codeSizes
         }
 
-        CommandMenu("Review") { review }
-        CommandMenu("Pane") { panes }
+        // The preference is read here, because only the menus as a whole hear when it changes.
+        CommandMenu("Review") { MenuPart { [postsReviews] in review(isPostingOn: postsReviews) } }
+        CommandMenu("Pane") { MenuPart { panes } }
 
         CommandGroup(replacing: .help) {
             Button("Welcome Tour") {
@@ -103,10 +106,10 @@ struct ReviewCommands: Commands {
     }
 
     @ViewBuilder
-    private var review: some View {
+    private func review(isPostingOn: Bool) -> some View {
         button("Copy Prompt", .copyPrompt)
             .disabled(desk.review?.comments.isEmpty ?? true)
-        if postsReviews {
+        if isPostingOn {
             if desk.review?.unpostedComments.isEmpty == false {
                 button("Post Comments to GitHub", .postComments).disabled(session?.isPosting == true)
                 button("Approve or Request Changes…", .finishReview).disabled(session?.isPosting == true)
@@ -154,4 +157,12 @@ struct ReviewCommands: Commands {
         button("Show Only This File", .toggleWholeDiff)
             .disabled(session?.reader.usesTabs == true)
     }
+}
+
+/// Buttons that look at the review for themselves. When it changes they are made again, and the
+/// other menus are not.
+private struct MenuPart<Buttons: View>: View {
+    @ViewBuilder let buttons: () -> Buttons
+
+    var body: some View { buttons() }
 }

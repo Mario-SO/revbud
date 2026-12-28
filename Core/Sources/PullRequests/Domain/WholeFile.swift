@@ -42,6 +42,7 @@ extension ChangedFile {
 
     /// The same change with more of its unchanged lines around it. Hunks that meet become one.
     public func showing(_ more: [DiffLine], lineCount: Int? = nil) -> ChangedFile {
+        guard !more.isEmpty || lineCount != self.lineCount else { return self }
         let shown = Set(hunks.lazy.flatMap(\.lines).compactMap(\.newNumber))
         var more = more
             .filter { $0.kind == .unchanged && !shown.contains($0.newNumber ?? 0) }

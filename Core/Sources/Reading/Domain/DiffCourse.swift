@@ -4,7 +4,9 @@ import PullRequests
 public struct DiffCourse: Sendable {
     /// One row on screen. Split diffs have a line on both sides of some rows.
     fileprivate struct Stop: Sendable {
-        let path: String
+        /// The place of its file. Without the path itself, thousands of stops are made and
+        /// looked through without counting references to a text.
+        let file: Int
         let old: LinePosition?
         let new: LinePosition?
         let isChange: Bool
@@ -18,26 +20,37 @@ public struct DiffCourse: Sendable {
     }
 
     private let stops: [Stop]
+    private let paths: [String]
+    /// Which stops are in each file.
+    private let files: [Range<Int>]
+    private let places: [String: Int]
 
     /// - Parameter folded: Files drawn as a header alone, where the cursor stops once.
     public init(through files: [ChangedFile], folded: Set<String> = [], isSplit: Bool = false) {
-        stops = files.flatMap { file -> [Stop] in
-            guard !folded.contains(file.path), !file.hunks.isEmpty else {
-                return [Stop(path: file.path, old: nil, new: nil, isChange: false)]
-            }
-            return file.hunks.flatMap { hunk in
-                if isSplit {
-                    hunk.pairs.map { pair in
-                        Stop(
-                            path: file.path, old: pair.old?.id, new: pair.new?.id,
-                            isChange: (pair.old ?? pair.new)?.kind != .unchanged
-                        )
-                    }
-                } else {
-                    hunk.lines.map { Stop(path: file.path, old: nil, new: $0.id, isChange: $0.kind != .unchanged) }
+        var stops: [Stop] = []
+        stops.reserveCapacity(files.reduce(0) { $0 + $1.hunks.reduce(0) { $0 + $1.lines.count } } + files.count)
+
+        self.files = files.enumerated().map { place, file in
+            let first = stops.count
+            if folded.contains(file.path) || file.hunks.isEmpty {
+                stops.append(Stop(file: place, old: nil, new: nil, isChange: false))
+            } else if isSplit {
+                for pair in file.hunks.lazy.flatMap(\.pairs) {
+                    stops.append(Stop(
+                        file: place, old: pair.old?.id, new: pair.new?.id,
+                        isChange: (pair.old ?? pair.new)?.kind != .unchanged
+                    ))
+                }
+            } else {
+                for hunk in file.hunks {
+                    for line in hunk.lines { stops.append(Stop(file: place, old: nil, new: line.id, isChange: line.kind != .unchanged)) }
                 }
             }
+            return first..<stops.count
         }
+        self.stops = stops
+        paths = files.map(\.path)
+        places = Dictionary(paths.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     public var start: DiffCursor? { stops.first.map { cursor(at: $0, on: .new) } }
@@ -64,58 +77,80 @@ public struct DiffCourse: Sendable {
 
     /// The closest of some places after the cursor, or before it, going round at the ends.
     public func next(among places: [DiffCursor], from cursor: DiffCursor?, backwards: Bool = false) -> DiffCursor? {
-        let indexes = indexes
-        let order = places
-            .compactMap { place in
-                let index = place.position.map { indexes[Line(path: place.path, position: $0)] } ?? index(of: place)
-                return index.map { (index: $0, place: place) }
-            }
-            .sorted { $0.index < $1.index }
+        let wanted = byFile(places)
         let here = cursor.flatMap(index(of:)) ?? -1
 
         return backwards
-            ? (order.last { $0.index < here } ?? order.last)?.place
-            : (order.first { $0.index > here } ?? order.first)?.place
+            ? closest(of: wanted, in: 0..<max(here, 0), backwards: true)
+                ?? closest(of: wanted, in: max(here, 0)..<stops.count, backwards: true)
+            : closest(of: wanted, in: (here + 1)..<stops.count, backwards: false)
+                ?? closest(of: wanted, in: 0..<(here + 1), backwards: false)
     }
 
     public func contains(_ cursor: DiffCursor) -> Bool { index(of: cursor) != nil }
 }
 
 private extension DiffCourse {
-    struct Line: Hashable {
-        let path: String
-        let position: LinePosition
+    /// Places by the file they are in. Those of one file mostly come together, and then it is
+    /// looked up once.
+    func byFile(_ cursors: [DiffCursor]) -> [Int: [DiffCursor]] {
+        var byFile: [Int: [DiffCursor]] = [:]
+        var rest = cursors[...]
+        while let path = rest.first?.path {
+            let together = rest.prefix { $0.path == path }
+            if let file = places[path] { byFile[file, default: []] += together }
+            rest = rest[together.endIndex...]
+        }
+        return byFile
     }
 
-    /// For looking up many lines at once. There can be thousands of matches in as many lines.
-    var indexes: [Line: Int] {
-        var indexes: [Line: Int] = [:]
-        for (index, stop) in stops.enumerated() {
-            if let old = stop.old { indexes[Line(path: stop.path, position: old)] = index }
-            if let new = stop.new { indexes[Line(path: stop.path, position: new)] = index }
+    /// The first of some places in a part of the course, or the last. There can be thousands of
+    /// them, so it goes from file to file and stops at the first one it meets.
+    func closest(of wanted: [Int: [DiffCursor]], in part: Range<Int>, backwards: Bool) -> DiffCursor? {
+        for file in wanted.keys.sorted(by: backwards ? (>) : (<)) {
+            let stretch = files[file].clamped(to: part)
+            guard !stretch.isEmpty, let cursors = wanted[file] else { continue }
+
+            // Of two places in one row, the first one counts, or the last when going back.
+            let order = Dictionary(
+                cursors.enumerated().map { ($1.position, $0) },
+                uniquingKeysWith: { backwards ? max($0, $1) : min($0, $1) }
+            )
+            func place(at index: Int) -> DiffCursor? {
+                var found: [Int] = []
+                if let old = stops[index].old, let place = order[old] { found.append(place) }
+                if let new = stops[index].new, let place = order[new] { found.append(place) }
+                // Without a line it is the top of the file.
+                if index == files[file].lowerBound, let place = order[nil] { found.append(place) }
+                return (backwards ? found.max() : found.min()).map { cursors[$0] }
+            }
+            let place = backwards
+                ? stretch.reversed().lazy.compactMap(place).first
+                : stretch.lazy.compactMap(place).first
+            if let place { return place }
         }
-        return indexes
+        return nil
     }
 
     func cursor(at stop: Stop, on side: Motion.Side) -> DiffCursor {
-        DiffCursor(path: stop.path, position: stop.position(on: side), side: side)
+        DiffCursor(path: paths[stop.file], position: stop.position(on: side), side: side)
     }
 
     func index(of cursor: DiffCursor) -> Int? {
-        stops.firstIndex {
-            $0.path == cursor.path && (cursor.position == nil || $0.old == cursor.position || $0.new == cursor.position)
-        }
+        guard let stretch = places[cursor.path].map({ files[$0] }) else { return nil }
+        guard let position = cursor.position else { return stretch.first }
+        return stretch.first { stops[$0].old == position || stops[$0].new == position }
     }
 
     /// Counts by the new lines, or by the old ones in a file that has no others.
     func index(ofLine number: Int, in path: String) -> Int? {
-        let lines = stops.enumerated().filter { $0.element.path == path }
-        let isDeleted = !lines.contains { $0.element.new?.isNew == true }
+        guard let stretch = places[path].map({ files[$0] }) else { return nil }
+        let isDeleted = !stretch.contains { stops[$0].new?.isNew == true }
 
-        return lines.first { line in
-            guard let position = line.element.new ?? line.element.old else { return false }
+        return stretch.first { index in
+            guard let position = stops[index].new ?? stops[index].old else { return false }
             return position.isNew != isDeleted && position.number >= number
-        }?.offset ?? lines.last?.offset
+        } ?? stretch.last
     }
 
     func startsChange(at index: Int) -> Bool {
@@ -124,7 +159,7 @@ private extension DiffCourse {
     }
 
     func startsFile(at index: Int) -> Bool {
-        index == 0 || stops[index - 1].path != stops[index].path
+        index == 0 || stops[index - 1].file != stops[index].file
     }
 
     /// The nth place that starts something. Going back from the middle of one, its own start is

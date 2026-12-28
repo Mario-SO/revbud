@@ -1,4 +1,5 @@
 import Fixtures
+import Observation
 import PullRequests
 import Reading
 import Testing
@@ -87,16 +88,56 @@ struct ExtentTests {
         #expect(reader.pullRequest == spaces)
     }
 
+    /// Each file is remembered the way it was shown last.
+    @Test func showsACommentedLineWithoutWhitespaceToo() {
+        let spaces = PullRequest(patch: "@@ -1,2 +1,2 @@\n-a\n+ a\n b")
+        let reader = Reader(spaces, files: spaces.files)
+        reader.ignoresWhitespace = true
+        #expect(count(reader) == 0)
+        reader.keep([path: [.removed("a", old: 1)]])
+        #expect(count(reader) == 3)
+        reader.ignoresWhitespace = false
+        reader.keep([:])
+        reader.ignoresWhitespace = true
+        #expect(count(reader) == 0)
+    }
+
+    @Test func forgetsHowFilesLookedAtAnotherCommit() {
+        let reader = reader()
+        reader.take(text, of: path)
+        reader.showWhole(path, true)
+        let next = PullRequest(patch: "@@ -1,1 +1,1 @@\n-1\n+one", revision: "8d1f0ac")
+        reader.read(next, files: next.files)
+        #expect(count(reader) == 2)
+        #expect(reader.needsText(of: path))
+    }
+
+    @Test func nobodyHearsOfTheSameQuotedLines() {
+        let reader = reader()
+        reader.keep([path: [.unchanged("5", old: 5, new: 5)]])
+        let hears = Hears()
+        withObservationTracking {
+            _ = (reader.files, reader.pullRequest, reader.isWhole(path))
+        } onChange: { hears.something = true }
+        reader.keep([path: [.unchanged("5", old: 5, new: 5)]])
+        #expect(!hears.something)
+        reader.keep([:])
+        #expect(hears.something)
+    }
+
     private func reader() -> Reader { Reader(pullRequest, files: pullRequest.files) }
     private func gaps(_ reader: Reader) -> [Gap?] { reader.files[0].gaps }
     private func count(_ reader: Reader) -> Int { reader.files[0].hunks.reduce(0) { $0 + $1.lines.count } }
 }
 
+private final class Hears: @unchecked Sendable { var something = false }
+
 private extension PullRequest {
-    init(patch: String) {
+    init(patch: String, revision: String? = nil) {
         let relay = PullRequest.fixture()
         self.init(
-            link: relay.link, title: "", author: "", base: relay.base, head: relay.head, files: [.fixture("a.txt", patch: patch)]
+            link: relay.link, title: "", author: "", base: relay.base, head: revision.map { Branch(name: "a", revision: Revision($0)) } ?? relay.head,
+            files: [.fixture("a.txt", patch: patch)]
         )
     }
 }

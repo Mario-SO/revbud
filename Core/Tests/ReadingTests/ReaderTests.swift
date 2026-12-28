@@ -152,6 +152,49 @@ struct ReaderTests {
         #expect(cursor == DiffCursor(path: "src/worker.rs"))
     }
 
+    /// The way through the diff is kept from one key to the next, and has to change with it.
+    @Test func movesThroughWhatIsShownNow() {
+        reader.move(.lines(1))
+        reader.fold(["src/retry.rs"], true)
+        reader.move(.toBottom)
+        #expect(cursor == DiffCursor(path: "src/retry.rs"))
+
+        reader.fold(["src/retry.rs"], false)
+        reader.move(.toBottom)
+        #expect(cursor == DiffCursor(path: "src/retry.rs", position: .new(3)))
+
+        reader.move(.toTop)
+        reader.move(.lines(1))
+        #expect(cursor?.position == .old(11))
+        reader.isSplitDiff = true
+        reader.move(.lines(1))
+        #expect(cursor?.position == .new(12))
+
+        reader.read(reader.pullRequest, files: [reader.files[0]])
+        reader.move(.toBottom)
+        #expect(cursor == DiffCursor(path: "src/worker.rs", position: .new(15)))
+    }
+
+    @Test func everyPaneHasItsOwnWay() {
+        reader.move(.lines(1))
+        let whole = reader.focusedPane
+        reader.split(towards: .right, showing: "src/worker.rs")
+        reader.move(.toBottom)
+        #expect(cursor == DiffCursor(path: "src/worker.rs", position: .new(15)))
+        reader.focus(whole)
+        reader.move(.toBottom)
+        #expect(cursor == DiffCursor(path: "src/retry.rs", position: .new(3)))
+    }
+
+    @Test func findsMatchesInLinesThatCameLater() async {
+        await reader.search(for: "unseen")
+        #expect(reader.matches?.places.isEmpty == true)
+        reader.keep(["src/worker.rs": [.unchanged("unseen", old: 1, new: 1)]])
+        #expect(reader.matches?.places == [DiffCursor(path: "src/worker.rs", position: .new(1))])
+        reader.keep([:])
+        #expect(reader.matches?.places.isEmpty == true)
+    }
+
     @Test func countsTheOldLinesOfADeletedFile() {
         let gone = ChangedFile.fixture("gone.rs", patch: "@@ -1,3 +0,0 @@\n-one\n-two\n-three")
         reader.read(reader.pullRequest.showing([gone]), files: [gone])

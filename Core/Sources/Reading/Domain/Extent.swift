@@ -49,14 +49,52 @@ struct Extent {
         asked = [:]
     }
 
-    func callAsFunction(_ file: ChangedFile) -> ChangedFile {
-        let quoted = quoted[file.path] ?? []
+    /// What decides how a file looks.
+    func parts(of file: ChangedFile) -> Parts {
+        Parts(
+            file: file, text: texts[file.path] ?? nil, ignoresWhitespace: ignoresWhitespace, isWhole: isWhole(file.path),
+            quoted: quoted[file.path] ?? [], asked: asked[file.path] ?? []
+        )
+    }
+
+    struct Parts: Equatable {
+        /// As GitHub sent it.
+        let file: ChangedFile
+        let text: String?
+        let ignoresWhitespace: Bool
+        let isWhole: Bool
+        let quoted: [DiffLine]
+        let asked: Set<Int>
+    }
+}
+
+/// Every file as it was shown last, with whitespace and without. Most stay the same when one
+/// changes, and then the very same lines are used again: nothing has to compare or draw them.
+struct ShownFiles {
+    private var files: [Look: (parts: Extent.Parts, file: ChangedFile)] = [:]
+
+    private struct Look: Hashable {
+        let path: String
+        let ignoresWhitespace: Bool
+    }
+
+    mutating func callAsFunction(_ parts: Extent.Parts) -> ChangedFile {
+        let look = Look(path: parts.file.path, ignoresWhitespace: parts.ignoresWhitespace)
+        if let known = files[look], known.parts == parts { return known.file }
+
+        let file = parts.shown
+        files[look] = (parts, file)
+        return file
+    }
+}
+
+private extension Extent.Parts {
+    var shown: ChangedFile {
         let file = ignoresWhitespace ? file.ignoringWhitespace(keeping: Set(quoted.map(\.id))) : file
 
-        guard let text = texts[file.path] ?? nil, let leftOut = file.linesLeftOut(of: text) else { return file.showing(quoted) }
-        if isWhole(file.path) { return file.showingEverything(leftOut) }
+        guard let text, let leftOut = file.linesLeftOut(of: text) else { return file.showing(quoted) }
+        if isWhole { return file.showingEverything(leftOut) }
 
-        let asked = asked[file.path] ?? []
         let known = file.hunks.reduce(0) { $0 + $1.lines.count { $0.newNumber != nil } }
         return file.showing(
             leftOut.filter { asked.contains($0.newNumber ?? 0) } + quoted,

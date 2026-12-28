@@ -198,7 +198,7 @@ extension Review {
     public func hasViewed(_ file: ChangedFile) -> Bool { viewed.contains(file.path) }
 
     private mutating func sortComments() {
-        let place = ReadingOrder(of: pullRequest)
+        let place = ReadingOrder(of: pullRequest, in: Set(comments.compactMap(\.subject.path)))
         comments = comments
             .enumerated()
             .map { (comment: $1, place: place(of: $1.subject) + [$0]) }
@@ -212,13 +212,14 @@ private struct ReadingOrder {
     private let places: [String: [LinePosition: Int]]
     private let files: [String: Int]
 
-    init(of pullRequest: PullRequest) {
+    /// - Parameter paths: The files whose lines matter. Those of the others are not looked at.
+    init(of pullRequest: PullRequest, in paths: Set<String>) {
         files = Dictionary(
             pullRequest.files.enumerated().map { ($1.path, $0) },
             uniquingKeysWith: { first, _ in first }
         )
         places = Dictionary(
-            pullRequest.files.map { file in
+            pullRequest.files.lazy.filter { paths.contains($0.path) }.map { file in
                 let lines = file.hunks.flatMap(\.lines).enumerated().map { ($1.id, $0) }
                 return (file.path, Dictionary(lines, uniquingKeysWith: { first, _ in first }))
             },
