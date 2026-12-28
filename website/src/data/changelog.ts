@@ -9,6 +9,12 @@ export interface Release {
 /** Every public version, the newest first. The app's version is in Config/Shared.xcconfig. */
 export const releases: Release[] = [
   {
+    version: '0.2.1',
+    date: '2026-12-28',
+    summary: 'A clearer update button.',
+    changes: ['The button that offers a new version shows an up arrow where it had three dots.'],
+  },
+  {
     version: '0.2.0',
     date: '2026-12-28',
     summary: 'Files in tabs, comments on GitHub in one click, and large pull requests that keep up.',
