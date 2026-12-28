@@ -3,7 +3,7 @@ import { latestRelease } from './release';
 
 export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  DOWNLOADS?: { prepare(sql: string): { run(): Promise<unknown> } };
+  DOWNLOADS?: { prepare(sql: string): { run(): Promise<unknown>; first(column: string): Promise<number | null> } };
 }
 
 type Context = { waitUntil(task: Promise<unknown>): void };
@@ -26,6 +26,7 @@ export default {
         ? download(request, env, context)
         : new Response(null, { status: 405, headers: { Allow: 'GET, HEAD', ...noStore } });
     }
+    if (url.pathname.replace(/\/$/, '') === '/download/count' && isReading) return total(request, env);
     if (url.pathname.startsWith('/clips/') && isReading) return clip(request, env.ASSETS);
     return permanent(await env.ASSETS.fetch(request));
   },
@@ -48,6 +49,20 @@ async function count(env: Env): Promise<void> {
   } catch (error) {
     console.error('Download was not counted', error);
   }
+}
+
+/** Every download so far, for the counter on the pages. */
+async function total(request: Request, env: Env): Promise<Response> {
+  try {
+    const total = await env.DOWNLOADS?.prepare('SELECT SUM(requests) AS total FROM daily_downloads').first('total');
+    if (total != null) {
+      const response = Response.json({ total }, { headers: { 'Cache-Control': 'public, max-age=300' } });
+      return request.method === 'HEAD' ? new Response(null, response) : response;
+    }
+  } catch (error) {
+    console.error('Downloads could not be added up', error);
+  }
+  return new Response(null, { status: 503, headers: noStore });
 }
 
 async function unavailable(request: Request, env: Env): Promise<Response> {

@@ -5,6 +5,7 @@ import { site } from '../../data/site';
 import Buddy from '../ui/Buddy.astro';
 import CommentNumber from '../ui/CommentNumber.astro';
 import DownloadButton from '../ui/DownloadButton.astro';
+import DownloadCount from '../ui/DownloadCount.astro';
 import Recording from '../ui/Recording.astro';
 ---
 <section class="container hero">
@@ -17,6 +18,7 @@ import Recording from '../ui/Recording.astro';
     <div class="actions">
       <DownloadButton />
       <a class="button" href="#try">Try it here <ArrowDown class="down" size={16} /></a>
+      <span class="count"><DownloadCount /></span>
     </div>
     <p class="needs">{site.requirements}</p>
   </div>
@@ -48,7 +50,9 @@ import Recording from '../ui/Recording.astro';
 
   .about { max-width: 31em; margin-top: clamp(18px, 2.4vw, 28px); color: var(--secondary-text); font-size: clamp(18px, 2vw, 23px); line-height: 1.42; letter-spacing: -0.012em; }
   .about strong { color: var(--text); font-weight: 500; }
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: clamp(24px, 3vw, 34px) 0 14px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: clamp(24px, 3vw, 34px) 0 14px; }
+  .count { margin-left: 8px; color: var(--secondary-text); font-size: 15px; }
+  @media (max-width: 480px) { .count { margin-left: 0; font-size: 14px; } }
   .needs { color: var(--secondary-text); font-size: 15px; }
   .stage { position: relative; margin-top: clamp(36px, 4.4vw, 56px); }
 

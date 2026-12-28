@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import worker, { type Env } from '../worker/index';
 import { latestRelease } from '../worker/release';
@@ -18,11 +19,11 @@ function setUp() {
         return new Response(pathname.startsWith('/clips/') ? '0123456789' : pathname, { headers: { ETag: '"a"' } });
       },
     },
-    DOWNLOADS: { prepare: () => ({ run }) },
+    DOWNLOADS: { prepare: () => ({ run, first: async () => null }) },
   };
   const tasks: Promise<unknown>[] = [];
   const visit = (url: string, init?: RequestInit) => worker.fetch(new Request(url, init), env, { waitUntil: (task) => tasks.push(task) });
-  return { visit, run };
+  return { visit, run, env, tasks };
 }
 
 describe('the download', () => {
@@ -55,6 +56,34 @@ describe('the download', () => {
 
   test('takes no other method', async () => {
     expect((await setUp().visit('https://revbud.app/download/latest', { method: 'POST' })).status).toBe(405);
+  });
+});
+
+describe('the count', () => {
+  test('adds up every day, with the download just made', async () => {
+    globalThis.fetch = answering(release);
+    const { visit, env, tasks } = setUp();
+    const database = new Database(':memory:');
+    database.run(await Bun.file(new URL('../migrations/0001_downloads.sql', import.meta.url)).text());
+    database.run("INSERT INTO daily_downloads VALUES ('2026-01-01', 10)");
+    env.DOWNLOADS = {
+      prepare: (sql) => ({
+        run: async () => database.run(sql),
+        first: async (column) => (database.query(sql).get() as Record<string, number | null>)[column],
+      }),
+    };
+    await visit('https://revbud.app/download/latest');
+    await Promise.all(tasks);
+    const response = await visit('https://revbud.app/download/count');
+    expect(await response.json()).toEqual({ total: 11 });
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=300');
+  });
+
+  test('is left out when nothing was counted or the database is away', async () => {
+    const { visit, env } = setUp();
+    expect((await visit('https://revbud.app/download/count')).status).toBe(503);
+    env.DOWNLOADS = undefined;
+    expect((await visit('https://revbud.app/download/count')).status).toBe(503);
   });
 });
 

@@ -19,7 +19,7 @@ bun run deploy    # checks, tests, builds, then puts it on revbud.app
 | `src/components/demo` | The review people can try. |
 | `src/components/site`, `ui` | What every page has, and the small parts they share. |
 | `src/lib/review` | The rules of the demo: marking, comments and the prompt. No page in it, so the tests run it as it is. |
-| `src/scripts` | What makes the built page move: the demo, the keyboard, the tour, and the face that looks at the pointer. |
+| `src/scripts` | What makes the built page move: the demo, the keyboard, the tour, the download counter, and the face that looks at the pointer. |
 | `src/data` | The words and facts: versions, clips, the changelog. |
 | `worker` | The `www` redirect, the download, and byte ranges for the clips. |
 
@@ -32,6 +32,8 @@ The themes, the keys and the demo’s pull request are read from the app’s own
 ```sh
 bunx wrangler d1 execute revbud-downloads --remote --command "select * from daily_downloads order by day desc"
 ```
+
+`/download/count` adds the days up for the counter on the landing and download pages, and may be five minutes old. It counts downloads that were started from the site: a file that was never finished counts too, and an update of an installed copy doesn’t.
 
 [Release/README.md](../Release/README.md) says how to publish a version.
 
