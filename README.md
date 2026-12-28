@@ -83,3 +83,9 @@ The second line is for the Mac app. Without it the Keychain asks about your GitH
 - [AGENTS.md](AGENTS.md): how to work on the code.
 - [Release/README.md](Release/README.md): how to publish a version of the Mac app.
 - [website/README.md](website/README.md): revbud.app.
+
+## License
+
+The source is available under the [PolyForm Shield License 1.0.0](LICENSE.md). You may use, change and share revbud, also at work, but not to provide a product that competes with it, paid or free.
+
+Highlight.js, the icons and other work by others keep their own licenses.

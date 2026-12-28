@@ -12,6 +12,7 @@ Config/Local.xcconfig
 /spikes/
 /*.md
 !/README.md
+!/LICENSE.md
 !/AGENTS.md
 !/CLAUDE.md
 
