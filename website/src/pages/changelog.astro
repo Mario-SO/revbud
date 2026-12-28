@@ -1,24 +1,159 @@
 ---
-import Page from '../components/site/Page.astro';
-import { releasedOn, releases } from '../data/changelog';
+import Buddy from '../components/ui/Buddy.astro';
+import Keys from '../components/ui/Keys.astro';
+import { newest, releasedOn, releases, type Change } from '../data/changelog';
 import Base from '../layouts/Base.astro';
+import { plural } from '../lib/plural';
+
+const shortDate = (date: string) => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(date));
+const now = (change: Change) => (typeof change === 'string' ? change : change.now);
+const was = (change: Change) => (typeof change === 'string' ? '' : change.was);
+/** A bar is as tall as its line is long, so the timeline has the outline of the text. */
+const tall = (words: string) => `${Math.min(46, Math.round(6 + words.length * 0.32))}px`;
+const low = (words: string) => `${Math.min(24, Math.round(4 + words.length * 0.22))}px`;
+
+/** The oldest first, each with whether its day is a new one. */
+const timeline = releases.toReversed().map((release, index, all) => ({ ...release, startsDay: release.date !== all[index - 1]?.date }));
 ---
-<Base title="Changelog" description="What is new in every version of revbud for Mac.">
-  <Page title="Changelog">
-    {releases.map((release) => (
-      <section id={`v${release.version}`}>
-        <h2>{release.version}</h2>
-        <p class="date"><time datetime={release.date}>{releasedOn(release)}</time></p>
-        <p>{release.summary}</p>
-        <ul>{release.changes.map((change) => <li>{change}</li>)}</ul>
-      </section>
-    ))}
-  </Page>
+<Base title="Changelog" description={`What is new in every version of revbud for Mac. The newest is ${newest.version}.`}>
+  <article class="page" data-changelog>
+    <header class="container top">
+      <h1>Changelog</h1>
+      <p class="lead">Everything that changed in revbud, line by line. Drag along the timeline<span class="keyed">, or press <Keys keys={['j', 'k']} /> to go through it</span>.</p>
+    </header>
+
+    <div class="container ledge" aria-hidden="true"><div class="walking" data-walking><Buddy /></div></div>
+
+    <div class="dock" data-dock>
+      <div class="container">
+        <div class="strip" style={`grid-template-columns: ${timeline.map(({ changes }) => `minmax(min(var(--least), 100% / ${timeline.length}), ${changes.length}fr)`).join(' ')}`} role="group" aria-label="Every version, the oldest first. Drag along them, or use the arrow keys." data-strip>
+          <span class="mark" aria-hidden="true" data-mark></span>
+          {timeline.map(({ version, date, changes, startsDay }) => (
+            <a href={`#v${version}`} aria-label={`${version}, ${releasedOn({ date })}, ${plural(changes.length, 'change')}`} data-version={version} data-short={changes.length < 4}>
+              <span class="name">{version}</span>
+              <span class="bars">
+                {/* Down the page is back in time, and so is to the left. */}
+                {changes.toReversed().map((change) => (
+                  <span class="slot" data-slot>
+                    <span class="now" style={`height: ${tall(now(change))}`}></span>
+                    {was(change) && <span class="was" style={`height: ${low(was(change))}`}></span>}
+                  </span>
+                ))}
+              </span>
+              <span class="date">{startsDay && shortDate(date)}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <div class="container releases">
+      {releases.map((release) => {
+        const fixed = release.changes.filter(was).length;
+        return (
+          <section id={`v${release.version}`} aria-labelledby={`n${release.version}`} data-release={release.version}>
+            <header>
+              <h2 id={`n${release.version}`}><a href={`#v${release.version}`}>{release.version}</a></h2>
+              <p><time datetime={release.date}>{releasedOn(release)}</time></p>
+              <p class="sum" aria-hidden="true"><span class="plus">+{release.changes.length}</span>{fixed > 0 && <span class="minus">−{fixed}</span>}</p>
+            </header>
+            <div class="about">
+              <p class="summary">{release.summary}</p>
+              <ol>
+                {release.changes.map((change, index) => (
+                  <li data-change>
+                    {was(change) && <del><span class="line" aria-hidden="true"></span><span class="sign" aria-hidden="true">−</span><span><span class="visually-hidden">Before: </span>{was(change)}</span></del>}
+                    <div><span class="line" aria-hidden="true">{index + 1}</span><span class="sign" aria-hidden="true">+</span><span>{now(change)}</span></div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  </article>
 </Base>
 
+<script>
+  import { startChangelog } from '../scripts/changelog';
+  startChangelog(document.querySelector<HTMLElement>('[data-changelog]')!);
+</script>
+
 <style>
-  .date { margin-top: -8px; color: var(--secondary-text); font-size: 15px; }
-  ul { display: grid; gap: 10px; margin-top: 18px; }
-  li { position: relative; padding-left: 26px; }
-  li::before { content: '+'; position: absolute; left: 4px; color: var(--added); font-family: var(--font-code); }
+  /* `--least` is the room a version's name takes. */
+  .page { --least: 58px; --bar: calc(64px + env(safe-area-inset-top)); --dock: 154px; --buddy: clamp(112px, 13vw, 168px); padding-top: clamp(40px, 6vw, 80px); }
+  h1 { font-size: clamp(44px, 8.4vw, 104px); line-height: 1; letter-spacing: -0.05em; }
+  .lead { margin-top: 20px; font-size: clamp(18px, 2vw, 21px); }
+
+  /* The face stands behind the timeline, over the change that is being looked at. */
+  /* As much of it as has the eyes in it, wherever they look, and nothing of the smile. */
+  .ledge { overflow: clip; height: calc(var(--buddy) * 0.55 + 40px); padding-top: 40px; pointer-events: none; }
+  .walking { width: var(--buddy); transition: translate 420ms var(--ease-out); }
+  .walking:not([data-placed]) { margin-left: auto; }
+  .walking[data-instant] { transition: none; }
+
+  /* The timeline: a bar up for each line that came in, and one down for each that went. */
+  .dock { height: var(--dock); border-block: 1px solid var(--hairline); background: var(--background); }
+  .strip { position: relative; isolation: isolate; display: grid; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: ew-resize; }
+  .strip a { container-type: inline-size; display: grid; grid-template: 34px 89px 29px / minmax(0, 1fr); min-width: 0; border-left: 1px solid var(--hairline); color: var(--secondary-text); text-decoration: none; cursor: inherit; }
+  .strip a:last-child { border-right: 1px solid var(--hairline); }
+  .strip a:focus-visible { outline-offset: -2px; }
+  .name, .date { align-self: center; padding-left: 8px; font: 400 13px/1 var(--font-code); white-space: nowrap; }
+  .name { visibility: hidden; }
+  .date { font-family: var(--font); }
+  @container (min-width: 48px) { .name { visibility: visible; } }
+  .strip a[aria-current] .name { visibility: visible; color: var(--text); }
+  .bars { display: flex; background: linear-gradient(var(--hairline-strong), var(--hairline-strong)) 0 55px / 100% 1px no-repeat; }
+  .slot { display: grid; flex: 1; grid-template-rows: 54px 32px; row-gap: 3px; justify-items: center; min-width: 0; }
+  .now, .was { width: clamp(2px, 46%, 14px); border-radius: 2px; opacity: 0.42; }
+  .now { align-self: end; background: var(--added); }
+  .was { background: var(--removed); }
+  .strip a[aria-current] :is(.now, .was), .slot:hover > * { opacity: 1; }
+  .mark { position: absolute; z-index: -1; top: 34px; bottom: 29px; left: 0; border-radius: 6px; background: var(--marked-line); box-shadow: inset 0 0 0 2px var(--pen); pointer-events: none; }
+  .mark:not([data-placed]) { opacity: 0; }
+
+  .releases { padding-top: clamp(48px, 6vw, 88px); }
+  section { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 24px 48px; scroll-margin-top: calc(var(--dock) - 88px + 64px + 32px); }
+  section + section { margin-top: clamp(72px, 9vw, 128px); }
+  section header { position: sticky; top: calc(var(--bar) + var(--dock) + 32px); align-self: start; color: var(--secondary-text); font-size: 15px; }
+  h2 { margin-bottom: 14px; font-size: clamp(48px, 6.4vw, 76px); line-height: 0.9; letter-spacing: -0.055em; color: var(--text); }
+  h2 a { text-decoration: none; }
+  .sum { display: flex; gap: 10px; margin-top: 4px; font: 400 14px/1.6 var(--font-code); }
+  .plus { color: var(--added); }
+  .minus { color: var(--removed); }
+  .summary { max-width: 23em; margin-bottom: 28px; font-size: clamp(23px, 2.7vw, 32px); font-weight: 600; line-height: 1.2; letter-spacing: -0.028em; text-wrap: balance; }
+
+  /* What changed, as the app would show it. */
+  ol { border-radius: var(--radius-window); background: var(--surface); box-shadow: 0 0 0 1px var(--hairline); overflow: clip; }
+  li { position: relative; }
+  li > * { --side: var(--added); display: grid; grid-template-columns: 34px 14px minmax(0, 1fr); align-items: baseline; gap: 10px; padding: 11px 22px 11px 12px; background: linear-gradient(to right, color-mix(in srgb, var(--side) 16%, transparent) var(--gutter-end, 80px), color-mix(in srgb, var(--side) 6%, transparent) var(--gutter-end, 80px)); line-height: 26px; text-decoration: none; text-wrap: pretty; }
+  li > del { --side: var(--removed); color: var(--secondary-text); }
+  li > * > :last-child { padding-left: 14px; }
+  .line, .sign { font: 400 14px/26px var(--font-code); }
+  .line { color: var(--secondary-text); text-align: right; font-variant-numeric: tabular-nums; }
+  .sign { color: var(--side); }
+  li[data-current] > * { background: linear-gradient(to right, color-mix(in srgb, var(--side) 16%, transparent) var(--gutter-end, 80px), var(--marked-line) var(--gutter-end, 80px)); }
+  /* Inside the row on every side, so it is the same bracket on the first line, the last and any other. */
+  li[data-current]::before { content: ''; position: absolute; inset: 6px auto 6px 6px; width: 12px; border: solid var(--pen); border-width: 2px 0 2px 2px; border-radius: 8px 0 0 8px; }
+
+  /* The strip stays under the bar, but not on a phone on its side, where it would hide what it moves. */
+  @media (min-height: 520px) {
+    /* Its upper edge goes behind the bar, which has one of its own. */
+    .dock { position: sticky; top: calc(var(--bar) - 1px); z-index: 2; }
+    /* Lines that went past the strip would show again behind the bar. */
+    :global(body > .nav.nav) { background: var(--background); }
+  }
+  @media (max-height: 519.98px) { section { scroll-margin-top: 0; } }
+  /* A short version has no room for its name, so it borrows from the next while it is being read. */
+  @media (max-width: 720px) { .page { --least: 0px; } .strip a[data-short='true'][aria-current] + a .name { visibility: hidden; } }
+  @media (max-width: 860px) {
+    section { grid-template-columns: minmax(0, 1fr); }
+    section header { position: static; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+    h2 { width: 100%; margin-bottom: 6px; }
+    .sum { margin-top: 0; }
+    li > * { --gutter-end: 58px; grid-template-columns: 28px 10px minmax(0, 1fr); gap: 6px; padding: 10px 16px 10px 8px; font-size: 16px; line-height: 24px; }
+    li > * > :last-child { padding-left: 10px; }
+  }
+  @media (hover: none) { .keyed { display: none; } }
 </style>
