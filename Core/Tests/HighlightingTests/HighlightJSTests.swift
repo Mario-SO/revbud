@@ -155,6 +155,19 @@ struct HighlightJSTests {
         #expect(await highlighter.highlight(file) != .none, "The empty answer must not be kept")
     }
 
+    /// It has room for two of these three, and none for the last.
+    @Test func answersTheSameAfterForgetting() async {
+        let small = HighlightJS(remembering: 5)
+        let files = ["a.ts", "b.py", "c.swift"].map { ChangedFile.fixture($0, patch: "@@ -0,0 +1,2 @@\n+let a = 1\n+\"x\"") }
+            + [.fixture("d.ts", patch: "@@ -0,0 +1,6 @@" + String(repeating: "\n+let a = 1", count: 6))]
+
+        for file in files + files.reversed() + files {
+            let expected = await highlighter.highlight(file)
+            #expect(expected != .none)
+            #expect(await small.highlight(file) == expected)
+        }
+    }
+
     @Test func keepsSpansInOrderAndApart() async {
         let file = ChangedFile.fixture("a.tsx", patch: """
             @@ -0,0 +1,5 @@

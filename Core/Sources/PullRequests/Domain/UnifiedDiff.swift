@@ -4,8 +4,9 @@
 /// another way, which beats showing a diff with something missing.
 public enum UnifiedDiff {
     public static func files(in diff: String) -> [ChangedFile]? {
-        var lines = UnifiedPatch.lines(of: diff)
-        if lines.last == "" { lines.removeLast() }
+        guard !diff.isEmpty else { return [] }
+        let endsWithNewline = diff.utf8.last == UInt8(ascii: "\n")
+        var lines = DiffLines(of: endsWithNewline ? diff.utf8.dropLast() : diff.utf8[...])
 
         var files: [ChangedFile] = []
         while !lines.isEmpty {
@@ -22,72 +23,67 @@ private struct FileHeader {
     private var previousPath: String?
     private var change = ChangedFile.Change.modified
 
-    init?(from lines: inout ArraySlice<String>) {
+    init?(from lines: inout DiffLines) {
         guard let names = lines.popFirst()?.dropping("diff --git ") else { return nil }
 
         // Git leaves these out when only the mode changed, or the file is empty or binary.
         path = Self.nameOnBothSides(of: names)
 
-        while let line = lines.first, !line.hasPrefix("@@ "), !line.hasPrefix("diff --git ") {
+        while let line = lines.first, line.dropping("@@ ") == nil, line.dropping("diff --git ") == nil {
             lines.removeFirst()
             guard read(line) else { return nil }
         }
     }
 
-    func readFile(from lines: inout ArraySlice<String>) -> ChangedFile? {
+    func readFile(from lines: inout DiffLines) -> ChangedFile? {
         guard let path, let hunks = UnifiedPatch.readHunks(from: &lines) else { return nil }
-        let changed = hunks.flatMap(\.lines)
+        func count(_ kind: DiffLine.Kind) -> Int {
+            hunks.reduce(0) { $0 + $1.lines.count { $0.kind == kind } }
+        }
 
         return ChangedFile(
             path: path,
             previousPath: previousPath,
             change: change,
-            additions: changed.count { $0.kind == .added },
-            deletions: changed.count { $0.kind == .removed },
+            additions: count(.added),
+            deletions: count(.removed),
             content: hunks.isEmpty ? .unavailable : .hunks(hunks)
         )
     }
 
     /// Returns `false` for a line that has no meaning here.
-    private mutating func read(_ line: String) -> Bool {
-        if line.hasPrefix("new file mode ") {
+    private mutating func read(_ line: DiffLines.Line) -> Bool {
+        if line.dropping("new file mode ") != nil {
             change = .added
-        } else if line.hasPrefix("deleted file mode ") {
+        } else if line.dropping("deleted file mode ") != nil {
             change = .removed
         } else if let name = line.dropping("rename from ") {
             change = .renamed
-            previousPath = name
+            previousPath = name.text
         } else if let name = line.dropping("rename to ") ?? line.dropping("+++ b/") ?? line.dropping("--- a/") {
             // Git ends a name that has spaces in it with a tab.
-            path = name.hasSuffix("\t") ? String(name.dropLast()) : name
+            path = (name.last == UInt8(ascii: "\t") ? name.dropLast() : name).text
         } else {
-            return Self.saysNothingNew.contains { line.hasPrefix($0) }
+            return Self.saysNothingNew.contains { line.dropping($0) != nil }
         }
         return true
     }
 
-    private static let saysNothingNew = [
+    private static let saysNothingNew: [StaticString] = [
         "index ", "old mode ", "new mode ", "similarity index ", "dissimilarity index ",
         "--- /dev/null", "+++ /dev/null", "Binary files ",
     ]
 
     /// "a/x.rs b/x.rs" holds the same name twice, so it can be cut in the middle even when the
     /// name has spaces.
-    private static func nameOnBothSides(of names: String) -> String? {
-        let middle = names.index(names.startIndex, offsetBy: names.count / 2)
+    private static func nameOnBothSides(of names: DiffLines.Line) -> String? {
+        let middle = names.startIndex + names.count / 2
 
         guard
-            let old = String(names[..<middle]).dropping("a/"),
-            let new = String(names[middle...]).dropping(" b/"),
+            let old = names[..<middle].dropping("a/"),
+            let new = names[middle...].dropping(" b/"),
             old == new
         else { return nil }
-        return new
-    }
-}
-
-private extension String {
-    /// The rest of the text, or `nil` if it does not start this way.
-    func dropping(_ prefix: String) -> String? {
-        hasPrefix(prefix) ? String(dropFirst(prefix.count)) : nil
+        return new.text
     }
 }

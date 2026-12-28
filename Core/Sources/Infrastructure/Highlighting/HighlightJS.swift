@@ -8,23 +8,37 @@ import PullRequests
 public actor HighlightJS: SyntaxHighlighter {
     private static let mostLines = 10_000
     private static let longestLine = 5_000
-    private static let filesKept = 200
 
     private lazy var script = Script()
 
-    private var kept: [ChangedFile: SyntaxHighlights] = [:]
-    /// The files in `kept`, oldest first.
-    private var order: [ChangedFile] = []
+    private var kept: [ChangedFile: Kept] = [:]
+    /// How many lines the files in `kept` have together.
+    private var linesKept = 0
+    private let mostLinesKept: Int
+    /// Goes up with every file that is asked for, to tell which was needed last.
+    private var clock = 0
 
-    public init() {}
+    private struct Kept {
+        let highlights: SyntaxHighlights
+        let lines: Int
+        var lastUsed: Int
+    }
+
+    /// - Parameter lines: How many it remembers. It is more than most pull requests have, so that
+    ///   going through one again, or coming back to it, reads nothing twice.
+    public init(remembering lines: Int = 50_000) {
+        mostLinesKept = lines
+    }
 
     public func highlight(_ file: ChangedFile) async -> SyntaxHighlights {
-        guard
-            let language = Language.name(for: file),
-            file.hunks.reduce(0, { $0 + $1.lines.count }) <= Self.mostLines
-        else { return .none }
+        let lines = file.hunks.reduce(0) { $0 + $1.lines.count }
+        guard lines > 0, lines <= Self.mostLines, let language = Language.name(for: file) else { return .none }
 
-        if let known = kept[file] { return known }
+        clock += 1
+        if let known = kept.index(forKey: file) {
+            kept.values[known].lastUsed = clock
+            return kept.values[known].highlights
+        }
 
         var spans: [LinePosition: [SyntaxHighlights.Span]] = [:]
 
@@ -40,7 +54,7 @@ public actor HighlightJS: SyntaxHighlighter {
         }
 
         let highlights = SyntaxHighlights(spans)
-        keep(highlights, for: file)
+        keep(Kept(highlights: highlights, lines: lines, lastUsed: clock), for: file)
         return highlights
     }
 
@@ -62,10 +76,14 @@ public actor HighlightJS: SyntaxHighlighter {
         }
     }
 
-    private func keep(_ highlights: SyntaxHighlights, for file: ChangedFile) {
-        if order.count == Self.filesKept { kept[order.removeFirst()] = nil }
-        order.append(file)
-        kept[file] = highlights
+    /// Forgets what nobody has asked for in the longest time, to make room.
+    private func keep(_ new: Kept, for file: ChangedFile) {
+        while linesKept + new.lines > mostLinesKept, let oldest = kept.min(by: { $0.value.lastUsed < $1.value.lastUsed }) {
+            linesKept -= oldest.value.lines
+            kept[oldest.key] = nil
+        }
+        linesKept += new.lines
+        kept[file] = new
     }
 }
 

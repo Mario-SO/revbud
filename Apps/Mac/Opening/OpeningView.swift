@@ -268,16 +268,16 @@ private struct WaitingNews: View {
 }
 
 private struct RecentReviewRow: View {
-    let review: Review
+    let review: RecentReview
     let isSelected: Bool
 
     var body: some View {
-        OpeningRow(title: review.pullRequest.title, isSelected: isSelected) {
+        OpeningRow(title: review.title, isSelected: isSelected) {
             // The end tells two pull requests of one repository apart.
             Text(review.id.description).truncationMode(.head)
         } end: {
-            Text("^[\(review.comments.count) comment](inflect: true)")
+            Text("^[\(review.commentCount) comment](inflect: true)")
         }
-        .help("\(review.pullRequest.title)\n\(review.id.description)")
+        .help("\(review.title)\n\(review.id.description)")
     }
 }

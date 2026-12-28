@@ -6,9 +6,12 @@ import JavaScriptCore
 ///
 /// It is meant to write HTML. Here only the tree it builds first is used, and what comes back
 /// is one flat list of numbers, because everything handed from JavaScript to Swift is copied.
+/// The HTML is never written.
 final class Script {
     private let context: JSContext
     private let read: JSValue?
+    /// The languages asked for so far, and whether highlight.js knows them.
+    private var known: [String: Bool] = [:]
 
     init() {
         context = JSContext()
@@ -22,20 +25,36 @@ final class Script {
         guard load(language) else { return [] }
 
         return autoreleasepool {
-            let numbers = read?.call(withArguments: [code, language])?.toArray() as? [Int] ?? []
+            guard let answer = read?.call(withArguments: [code, language]), answer.isObject else { return [] }
+            let numbers = numbers(in: answer)
 
             return stride(from: 0, to: numbers.count, by: 3).map { index in
-                let role = SyntaxRole.allCases[numbers[index + 2]]
-                return SyntaxHighlights.Span(numbers[index]..<numbers[index + 1], role)
+                let role = SyntaxRole.allCases[Int(numbers[index + 2])]
+                return SyntaxHighlights.Span(Int(numbers[index])..<Int(numbers[index + 1]), role)
             }
+        }
+    }
+
+    /// Copies them in one piece. An ordinary list would come over as one object for each number.
+    private func numbers(in answer: JSValue) -> [Int32] {
+        // The bytes belong to JavaScript, and are only there as long as the answer is.
+        withExtendedLifetime(answer) {
+            let (context, list) = (context.jsGlobalContextRef, answer.jsValueRef)
+            guard let bytes = JSObjectGetTypedArrayBytesPtr(context, list, nil) else { return [] }
+
+            let count = JSObjectGetTypedArrayLength(context, list, nil)
+            return Array(UnsafeBufferPointer(start: bytes.assumingMemoryBound(to: Int32.self), count: count))
         }
     }
 
     /// The common languages are part of highlight.js. The others are read when first needed.
     private func load(_ language: String) -> Bool {
-        if isLoaded(language) { return true }
-        context.evaluateScript(Self.source("languages/\(language).min"))
-        return isLoaded(language)
+        if let isKnown = known[language] { return isKnown }
+        if !isLoaded(language) { context.evaluateScript(Self.source("languages/\(language).min")) }
+
+        let isKnown = isLoaded(language)
+        known[language] = isKnown
+        return isKnown
     }
 
     private func isLoaded(_ language: String) -> Bool {
@@ -84,6 +103,9 @@ final class Script {
             return inherited;
           };
 
+          const Tree = hljs.highlightAuto("", [])._emitter.constructor;
+          hljs.configure({ __emitter: class extends Tree { toHTML() { return ""; } } });
+
           return (code, language) => {
             const result = hljs.highlight(code, { language, ignoreIllegals: true });
             if (result.errorRaised) throw result.errorRaised;
@@ -108,7 +130,7 @@ final class Script {
             };
 
             visit(result._emitter.rootNode, "language:" + language, -1);
-            return spans;
+            return Int32Array.from(spans);
           };
         }
         """#

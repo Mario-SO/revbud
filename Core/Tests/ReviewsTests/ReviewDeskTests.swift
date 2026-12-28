@@ -122,6 +122,37 @@ struct ReviewDeskTests {
 
         #expect(second.review?.comments.count == 1)
     }
+
+    /// The desk no longer has a review that was closed, and its last change may still be on its way.
+    @Test func reopensAReviewWithItsLastChange() async {
+        let library = LibraryInMemory(isSlow: true)
+        let desk = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
+        await desk.open(link)
+
+        for text in ["One", "Two", "Three"] {
+            desk.comment(on: .file("src/retry.rs"), saying: text)
+            desk.close()
+            await desk.resume()
+        }
+
+        #expect(desk.review?.comments.map(\.text) == ["One", "Two", "Three"])
+    }
+
+    @Test func keepsAReviewThatCouldNotBeSaved() async {
+        let library = LibraryInMemory()
+        let desk = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
+        await desk.open(link)
+        await desk.finishSaving()
+        await library.fill()
+        desk.comment(on: .file("src/retry.rs"), saying: "Split this")
+        await desk.finishSaving()
+        #expect(desk.hasUnsavedChanges)
+
+        desk.close()
+        await desk.resume()
+
+        #expect(desk.review?.comments.map(\.text) == ["Split this"])
+    }
 }
 
 @MainActor
@@ -233,7 +264,7 @@ struct PostingFromTheDeskTests {
         await saved
 
         #expect(desk.review == nil)
-        #expect(await library.reviews().first?.unpostedComments.isEmpty == true)
+        #expect(await library.review(toPost.link)?.unpostedComments.isEmpty == true)
         await desk.open(toPost.link)
         #expect(desk.review?.unpostedComments.isEmpty == true)
     }
@@ -248,7 +279,7 @@ struct PostingFromTheDeskTests {
         await desk.finishSaving()
 
         let whole = try #require(desk.review?.commentsOnTheWhole.first)
-        for review in [try #require(desk.review), try #require(await library.reviews().first)] {
+        for review in [try #require(desk.review), try #require(await library.review(PullRequest.fixture().link))] {
             #expect(review.comments(shownIn: Conversation(messages: [copy])) == [whole.id])
             #expect(review.comments.count == 2)
         }
@@ -266,7 +297,7 @@ struct LookingCloserTests {
         let library = LibraryInMemory()
         var review = Review(of: old)
         let id = review.comment(on: review.passage("src/worker.rs", .new(1)), saying: "Hm")!
-        await library.save(review)
+        try? await library.save(review)
 
         let desk = ReviewDesk(
             source: SourceInMemory(.success(new), texts: ["src/worker.rs": text.joined(separator: "\n") + "\n"]), library: library
@@ -309,8 +340,20 @@ private struct SourceInMemory: PullRequestSource {
 
 private actor LibraryInMemory: ReviewLibrary {
     private var saved: [Review.ID: Review] = [:]
+    private let isSlow: Bool
+    private var isFull = false
 
-    func reviews() -> [Review] { saved.values.sorted { $0.openedAt > $1.openedAt } }
-    func save(_ review: Review) { saved[review.id] = review }
+    init(isSlow: Bool = false) { self.isSlow = isSlow }
+
+    /// From now on nothing more can be saved.
+    func fill() { isFull = true }
+
+    func reviews() -> [RecentReview] { saved.values.map(RecentReview.init).sorted { $0.openedAt > $1.openedAt } }
+    func review(_ id: Review.ID) -> Review? { saved[id] }
+    func save(_ review: Review) async throws {
+        if isSlow { try await Task.sleep(for: .milliseconds(20)) }
+        if isFull { throw CocoaError(.fileWriteOutOfSpace) }
+        saved[review.id] = review
+    }
     func remove(_ id: Review.ID) { saved[id] = nil }
 }

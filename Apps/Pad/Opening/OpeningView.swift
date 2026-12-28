@@ -79,16 +79,16 @@ struct OpeningView: View {
 }
 
 private struct RecentReviewCard: View {
-    let review: Review
+    let review: RecentReview
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(review.pullRequest.title)
+            Text(review.title)
                 .font(.headline)
                 .foregroundStyle(.palette(\.text))
                 .lineLimit(2, reservesSpace: true)
             Text(review.id.description)
-            Text("^[\(review.comments.count) comment](inflect: true)")
+            Text("^[\(review.commentCount) comment](inflect: true)")
         }
         .font(.subheadline)
         .foregroundStyle(.palette(\.secondaryText))

@@ -84,7 +84,8 @@ struct SampleSource: PullRequestSource {
 
 /// Keeps nothing, so the tour leaves no trace among the person's own reviews.
 struct ForgetfulLibrary: ReviewLibrary {
-    func reviews() async -> [Review] { [] }
+    func reviews() async -> [RecentReview] { [] }
+    func review(_ id: Review.ID) async -> Review? { nil }
     func save(_ review: Review) async throws {}
     func remove(_ id: Review.ID) async throws {}
 }

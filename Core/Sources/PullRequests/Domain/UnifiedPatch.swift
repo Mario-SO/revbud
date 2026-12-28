@@ -5,7 +5,7 @@
 /// with lines missing.
 public enum UnifiedPatch {
     public static func hunks(in patch: String) -> [Hunk]? {
-        var lines = lines(of: patch)
+        var lines = DiffLines(of: patch.utf8[...])
 
         guard let hunks = readHunks(from: &lines), !hunks.isEmpty, lines.isEmpty else { return nil }
         return hunks
@@ -13,13 +13,13 @@ public enum UnifiedPatch {
 
     /// Splits at "\n" alone. Swift would take "\r\n" for one character and find no line in it.
     static func lines(of text: String) -> ArraySlice<String> {
-        text.unicodeScalars
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .map { String($0) }[...]
+        text.utf8
+            .split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
+            .map { String(Substring($0)) }[...]
     }
 
     /// Takes hunks for as long as there are any, or returns `nil` if one does not add up.
-    static func readHunks(from lines: inout ArraySlice<String>) -> [Hunk]? {
+    static func readHunks(from lines: inout DiffLines) -> [Hunk]? {
         var hunks: [Hunk] = []
 
         while let header = lines.first.flatMap(Header.init) {
@@ -40,44 +40,59 @@ private struct Header {
     let newCount: Int
     let context: String?
 
-    init?(_ text: String) {
+    init?(_ line: DiffLines.Line) {
         guard
-            let match = text.prefixMatch(of: /@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/),
-            let oldStart = Int(match.1), let oldCount = Int(match.2 ?? "1"),
-            let newStart = Int(match.3), let newCount = Int(match.4 ?? "1")
+            var rest = line.dropping("@@ -"),
+            let old = Self.readRange(from: &rest),
+            var rest = rest.dropping(" +"),
+            let new = Self.readRange(from: &rest),
+            let context = rest.dropping(" @@")?.text.drop(while: \.isWhitespace)
         else { return nil }
 
-        let context = text[match.range.upperBound...].drop(while: \.isWhitespace)
-
-        self.oldStart = oldStart
-        self.oldCount = oldCount
-        self.newStart = newStart
-        self.newCount = newCount
+        (oldStart, oldCount) = old
+        (newStart, newCount) = new
         self.context = context.isEmpty ? nil : String(context)
     }
 
+    /// `40,23`, or `40` alone for one line.
+    private static func readRange(from text: inout DiffLines.Line) -> (start: Int, count: Int)? {
+        guard let start = readNumber(from: &text) else { return nil }
+        guard let rest = text.dropping(",") else { return (start, 1) }
+
+        text = rest
+        return readNumber(from: &text).map { (start, $0) }
+    }
+
+    /// No file has a line with more digits than this, and adding two such numbers can't overflow.
+    private static func readNumber(from text: inout DiffLines.Line) -> Int? {
+        let digits = text.prefix { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }
+        guard !digits.isEmpty, digits.count <= 18 else { return nil }
+
+        text = text[digits.endIndex...]
+        return digits.reduce(0) { $0 * 10 + Int($1 - UInt8(ascii: "0")) }
+    }
+
     /// Takes as many lines as the header promised, or returns `nil` if they are not there.
-    func readHunk(from lines: inout ArraySlice<String>) -> Hunk? {
+    func readHunk(from lines: inout DiffLines) -> Hunk? {
         var old = oldStart
         var new = newStart
         var read: [DiffLine] = []
 
         while old < oldStart + oldCount || new < newStart + newCount {
-            guard let line = lines.popFirst() else { return nil }
-            let text = String(line.unicodeScalars.dropFirst())
+            guard let line = lines.popFirst(), let sign = line.first else { return nil }
 
-            switch line.unicodeScalars.first {
-            case " ":
-                read.append(.unchanged(text, old: old, new: new))
+            switch sign {
+            case UInt8(ascii: " "):
+                read.append(.unchanged(line.dropFirst().text, old: old, new: new))
                 old += 1
                 new += 1
-            case "+":
-                read.append(.added(text, new: new))
+            case UInt8(ascii: "+"):
+                read.append(.added(line.dropFirst().text, new: new))
                 new += 1
-            case "-":
-                read.append(.removed(text, old: old))
+            case UInt8(ascii: "-"):
+                read.append(.removed(line.dropFirst().text, old: old))
                 old += 1
-            case "\\":
+            case UInt8(ascii: "\\"):
                 continue
             default:
                 return nil
@@ -85,10 +100,58 @@ private struct Header {
         }
 
         // "\ No newline at end of file" belongs to the line above it.
-        if lines.first?.hasPrefix("\\") == true { lines.removeFirst() }
+        if lines.first?.first == UInt8(ascii: "\\") { lines.removeFirst() }
 
         guard old == oldStart + oldCount, new == newStart + newCount else { return nil }
 
         return Hunk(context: context, lines: read)
+    }
+}
+
+/// The lines of a diff that are still to be read, as UTF-8.
+///
+/// A diff can have tens of thousands of them. In bytes a line is found and told apart without
+/// making a `String` of it, which only the lines that are kept need. It ends at "\n" alone, so
+/// "\r" stays part of its line.
+struct DiffLines {
+    typealias Line = ArraySlice<UInt8>
+
+    private(set) var first: Line?
+    private var rest: Line
+
+    /// Text without any "\n" is one line, even when it is empty.
+    init(of text: Substring.UTF8View) {
+        rest = Array(text)[...]
+        first = nil
+        first = nextLine()
+    }
+
+    var isEmpty: Bool { first == nil }
+
+    mutating func popFirst() -> Line? {
+        defer { removeFirst() }
+        return first
+    }
+
+    /// The text after the last "\n" is a line too, but there is none after that.
+    mutating func removeFirst() {
+        first = first?.endIndex == rest.endIndex ? nil : nextLine()
+    }
+
+    private mutating func nextLine() -> Line {
+        let end = rest.firstIndex(of: UInt8(ascii: "\n"))
+        let line = rest[..<(end ?? rest.endIndex)]
+        rest = rest[(end.map { $0 + 1 } ?? rest.endIndex)...]
+        return line
+    }
+}
+
+extension DiffLines.Line {
+    var text: String { String(decoding: self, as: UTF8.self) }
+
+    /// The rest of the line, or `nil` if it does not start this way.
+    func dropping(_ prefix: StaticString) -> DiffLines.Line? {
+        let prefix = UnsafeBufferPointer(start: prefix.utf8Start, count: prefix.utf8CodeUnitCount)
+        return starts(with: prefix) ? dropFirst(prefix.count) : nil
     }
 }

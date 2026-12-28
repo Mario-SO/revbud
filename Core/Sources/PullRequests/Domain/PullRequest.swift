@@ -44,6 +44,46 @@ public struct PullRequest: Hashable, Codable, Sendable {
     }
 }
 
+/// Files are nearly all there is to a pull request, and don't change until the person moves on to
+/// a newer revision. So a library can keep them apart from the rest.
+extension PullRequest {
+    private enum CodingKeys: CodingKey {
+        case link, title, author, base, head, files, changedFileCount, description, state
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        link = try values.decode(PullRequestLink.self, forKey: .link)
+        title = try values.decode(String.self, forKey: .title)
+        author = try values.decode(String.self, forKey: .author)
+        base = try values.decode(Branch.self, forKey: .base)
+        head = try values.decode(Branch.self, forKey: .head)
+        files = try decoder.userInfo[.filesKeptApart] as? [ChangedFile] ?? values.decode([ChangedFile].self, forKey: .files)
+        changedFileCount = try values.decode(Int.self, forKey: .changedFileCount)
+        description = try values.decodeIfPresent(String.self, forKey: .description)
+        state = try values.decodeIfPresent(State.self, forKey: .state)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(link, forKey: .link)
+        try values.encode(title, forKey: .title)
+        try values.encode(author, forKey: .author)
+        try values.encode(base, forKey: .base)
+        try values.encode(head, forKey: .head)
+        if encoder.userInfo[.filesKeptApart] == nil { try values.encode(files, forKey: .files) }
+        try values.encode(changedFileCount, forKey: .changedFileCount)
+        try values.encodeIfPresent(description, forKey: .description)
+        try values.encodeIfPresent(state, forKey: .state)
+    }
+}
+
+extension CodingUserInfoKey {
+    /// Set to a `[ChangedFile]`. A pull request is then written without its files, and read with
+    /// these, whatever files it was written with.
+    public static let filesKeptApart = CodingUserInfoKey(rawValue: "filesKeptApart")!
+}
+
 extension PullRequest {
     public var additions: Int { files.reduce(0) { $0 + $1.additions } }
 

@@ -81,7 +81,16 @@ struct UnifiedDiffTests {
         #expect(files?.first?.hunks.first?.lines == [.removed("-- a/note", old: 1), .added("++ b/note", new: 1)])
     }
 
+    @Test func readsWindowsLineEndingsAndNoFilesAtAll() {
+        let files = UnifiedDiff.files(in: "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\r\n+b\r\n")
+
+        #expect(files?.first?.hunks.first?.lines == [.removed("a\r", old: 1), .added("b\r", new: 1)])
+        #expect(UnifiedDiff.files(in: "") == [])
+    }
+
     @Test(arguments: [
+        "\n",
+        "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+b\n\n",
         "<html>",
         "diff --git a/a.txt b/a.txt\nsomething new\n@@ -1 +1 @@\n-a\n+b",
         "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1 @@\n-a\n+b",

@@ -54,7 +54,18 @@ struct UnifiedPatchTests {
         #expect(hunks?.first?.lines == [.added("@@ -1 +1 @@", new: 1), .added("-a", new: 2)])
     }
 
-    @Test(arguments: ["", "not a patch", "@@ -1,2 +1,2 @@\n a", "@@ -1 +1 @@\n-a\n+b\nstray"])
+    @Test func readsAnyCharacterAndAnyNote() {
+        let hunks = UnifiedPatch.hunks(in: "@@ -1 +1,2 @@ \u{2003}función é\r\n-👩‍👩‍👧\n+\u{301}e\n+")
+
+        #expect(hunks?.first?.context == "función é\r")
+        #expect(hunks?.first?.lines == [.removed("👩‍👩‍👧", old: 1), .added("\u{301}e", new: 1), .added("", new: 2)])
+    }
+
+    @Test(arguments: [
+        "", "\n", "not a patch", "@@ -1,2 +1,2 @@\n a", "@@ -1 +1 @@\n-a\n+b\nstray", "@@ -1 +1 @@\n-a\n+b\n",
+        "@@ -1 +1 @@\n\n-a\n+b", "@@ -1, +1 @@\n-a\n+b", "@@ -a +1 @@\n-a\n+b", "@@ -1 +1\n-a\n+b", "@@ -1,1 +1,2 @@\n-a\n+b\n-c",
+        "@@ -9223372036854775807,9 +1 @@\n-a\n+b", "@@ -99999999999999999999 +1 @@\n-a\n+b",
+    ])
     func rejectsAPatchThatDoesNotAddUp(_ patch: String) {
         #expect(UnifiedPatch.hunks(in: patch) == nil)
     }

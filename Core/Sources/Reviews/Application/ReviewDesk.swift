@@ -24,7 +24,7 @@ public final class ReviewDesk {
     public private(set) var problem: Problem?
     public private(set) var review: Review?
     public private(set) var secondPass: SecondPass?
-    public private(set) var recentReviews: [Review] = []
+    public private(set) var recentReviews: [RecentReview] = []
     /// What was said about it on GitHub, once it has been read.
     public private(set) var conversation: Conversation?
     public private(set) var conversationProblem: PullRequestProblem?
@@ -62,7 +62,10 @@ extension ReviewDesk {
     /// Puts the review from last time back on the desk.
     public func resume() async {
         await load()
-        if review == nil, activity == .idle, let latest = recentReviews.first { show(latest) }
+        guard review == nil, activity == .idle, let latest = recentReviews.first else { return }
+        let saved = await saved(latest.id)
+        // The person may have opened something else in the meantime.
+        if review == nil, activity == .idle, let saved { show(saved) }
     }
 
     /// Opens a pull request, carrying on with the saved review if there is one.
@@ -73,7 +76,8 @@ extension ReviewDesk {
         await load()
         guard activity == .opening(link) else { return }
 
-        if let saved = recentReviews.first(where: { $0.id == link }) {
+        if recentReviews.contains(where: { $0.id == link }), let saved = await saved(link) {
+            guard activity == .opening(link) else { return }
             show(saved)
             return await lookAgain()
         }
@@ -97,6 +101,19 @@ extension ReviewDesk {
         let loading = loading ?? Task { recentReviews = await library.reviews() }
         self.loading = loading
         await loading.value
+    }
+
+    /// A review from the library, with every change made here so far.
+    private func saved(_ id: Review.ID) async -> Review? {
+        var saved: Review?
+        var save: Task<Void, Never>?
+        repeat {
+            if let review, review.id == id { return review }
+            save = lastSave
+            await save?.value
+            saved = await library.review(id)
+        } while save != lastSave // It may have been opened and changed while it was read.
+        return unsaved[id] ?? saved
     }
 
     private func show(_ review: Review) {
@@ -254,7 +271,7 @@ extension ReviewDesk {
             defer { posting[review.link] = nil }
             do throws(PostingProblem) {
                 let posted = try await poster.post(review)
-                keep(posted, of: review)
+                await keep(posted, of: review)
                 return .success(posted.page)
             } catch {
                 postingProblems[review.link] = error
@@ -273,11 +290,11 @@ extension ReviewDesk {
     }
 
     /// The person may have gone on to another review while GitHub was answering.
-    private func keep(_ posted: PostedReview, of review: ReviewToPost) {
+    private func keep(_ posted: PostedReview, of review: ReviewToPost) async {
+        guard var saved = await saved(review.link) else { return }
         if self.review?.id == review.link { return change { $0.markAsPosted(review.comments, with: posted.id) } }
-        guard let index = recentReviews.firstIndex(where: { $0.id == review.link }) else { return }
-        recentReviews[index].markAsPosted(review.comments, with: posted.id)
-        save(recentReviews[index])
+        saved.markAsPosted(review.comments, with: posted.id)
+        save(saved)
     }
 }
 
@@ -314,7 +331,7 @@ extension ReviewDesk {
         self.review = review
 
         recentReviews.removeAll { $0.id == review.id }
-        recentReviews.insert(review, at: 0)
+        recentReviews.insert(RecentReview(review), at: 0)
         save(review)
     }
 
@@ -329,6 +346,8 @@ extension ReviewDesk {
                 try await library.save(review)
                 hasUnsavedChanges = false
             } catch {
+                // Only the desk has it now, until a later change is saved.
+                if unsaved[review.id] == nil { unsaved[review.id] = review }
                 hasUnsavedChanges = true
             }
         }

@@ -65,14 +65,14 @@ struct OpeningScreen: View {
 }
 
 private struct RecentReviewRow: View {
-    let review: Review
+    let review: RecentReview
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(review.pullRequest.title)
+            Text(review.title)
                 .foregroundStyle(.primary)
                 .lineLimit(2)
-            Text("\(review.id.description) · ^[\(review.comments.count) comment](inflect: true)")
+            Text("\(review.id.description) · ^[\(review.commentCount) comment](inflect: true)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
