@@ -11,7 +11,7 @@ import Recording from '../ui/Recording.astro';
   <div class="words">
     <h1>
       <span class="marked">Looks good to me.</span>
-      <span class="said"><span class="mark-number" aria-hidden="true"><CommentNumber number={1} /></span><span>Except line 9.</span></span>
+      <span class="said"><span class="mark-number" aria-hidden="true"><CommentNumber number={1} /></span><span class="exception">Except line 9.</span></span>
     </h1>
     <p class="about"><strong>revbud is a Mac app for reviewing pull requests.</strong> It turns your comments into one prompt for your coding agent, or posts them to GitHub.</p>
     <div class="actions">
@@ -31,16 +31,19 @@ import Recording from '../ui/Recording.astro';
   h1 { font-size: clamp(36px, 6.6vw, 80px); line-height: 1.02; letter-spacing: -0.045em; }
 
   /* The headline is what the app does to code: a line gets marked, the bracket runs on to a number,
-     and beside the number is what is wrong with it. Then the face comes to see. */
-  h1 { --stroke: max(3px, 0.05em); --arm: 0.24em; position: relative; isolation: isolate; }
-  .marked { position: relative; display: block; width: fit-content; padding: 0 0.22em 0 0.34em; }
+     and beside the number is what is wrong with it. Until the number lands, both lines start at the
+     same edge; then the second moves over to make room. Then the face comes to see. */
+  h1 { --stroke: max(3px, 0.05em); --arm: 0.24em; --inset: 0.34em; --number: 0.714em; --gap: 0.2em; --said: calc(var(--arm) + 0.03em); position: relative; isolation: isolate; }
+  .marked { position: relative; display: block; width: fit-content; padding: 0 0.22em 0 var(--inset); }
   .marked::before { content: ''; position: absolute; z-index: -1; inset: 0.02em 0 -0.06em; border-radius: 0.14em; background: var(--marked-line); animation: mark 620ms 350ms var(--ease-in-out) backwards; }
   .marked::after { content: ''; position: absolute; top: 0.02em; left: 0; width: var(--arm); height: calc(1.52em + var(--stroke) / 2); border: solid var(--pen); border-width: var(--stroke) 0 var(--stroke) var(--stroke); border-radius: 0.14em 0 0 0.14em; animation: tie 480ms 640ms var(--ease-in-out) backwards; }
-  .said { display: flex; gap: 0.2em; margin-top: 0.02em; padding-left: calc(var(--arm) + 0.03em); }
-  .mark-number { flex: none; margin-top: 0.16em; animation: land 340ms 1040ms var(--ease-land) backwards; }
+  .said { display: flex; gap: var(--gap); margin-top: 0.02em; padding-left: var(--said); }
+  .exception { animation: make-room 460ms 960ms var(--ease-out) backwards; }
+  .mark-number { flex: none; width: var(--number); margin-top: 0.16em; animation: land 340ms 1040ms var(--ease-land) backwards; }
   .mark-number :global(.comment-number) { display: grid; width: 1.7em; height: 1.7em; padding: 0; border-radius: 0.85em 0.85em 0.85em 0.3em; font-size: 0.42em; letter-spacing: 0; }
   @keyframes mark { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
   @keyframes tie { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+  @keyframes make-room { from { translate: calc(var(--inset) - var(--said) - var(--number) - var(--gap)); } }
   @keyframes land { from { opacity: 0; scale: 0.7; } }
 
   .about { max-width: 31em; margin-top: clamp(18px, 2.4vw, 28px); color: var(--secondary-text); font-size: clamp(18px, 2vw, 23px); line-height: 1.42; letter-spacing: -0.012em; }
