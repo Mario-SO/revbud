@@ -18,8 +18,12 @@ public struct LineMark: Hashable, Sendable {
 }
 
 /// Every mark in one file, gathered once so that drawing a line only looks its own up.
-public struct LineMarks {
+public struct LineMarks: Equatable, Sendable {
+    public static let none = LineMarks([:])
+
     private let marks: [LinePosition: LineMark]
+
+    private init(_ marks: [LinePosition: LineMark]) { self.marks = marks }
 
     /// - Parameter notesFollowLines: Whether this app writes comments under their lines, where
     ///   the bracket runs on into the comment's number.

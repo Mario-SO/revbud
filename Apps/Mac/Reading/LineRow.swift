@@ -5,6 +5,8 @@ import SwiftUI
 
 /// What is drawn into the text of a line.
 struct LineLook {
+    let font: Font
+    let numberFont: Font
     let highlights: SyntaxHighlights
     let changes: [Range<Int>]
     let matches: [Range<Int>]
@@ -55,19 +57,15 @@ struct LineRow: View {
     let line: DiffLine
     let look: LineLook
     let mark: LineMark?
-
-    @Environment(\.gutter) private var gutter
+    let gutter: Gutter
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                if !gutter.hasOneNumber { LineNumber(line.oldNumber, of: line.kind) }
-                LineNumber(gutter.hasOneNumber ? line.newNumber ?? line.oldNumber : line.newNumber, of: line.kind)
-            }
-            .padding(.leading, 4)
-            LineCode(line: line, look: look)
-        }
-        .padding(.vertical, Self.margin)
+        LineCode(
+            line: line, look: look, gutter: gutter,
+            // Where there is room for one number it is the new one, or the old one if there is no other.
+            old: gutter.hasOneNumber ? nil : line.oldNumber,
+            new: gutter.hasOneNumber ? line.newNumber ?? line.oldNumber : line.newNumber
+        )
         .background { LineBackground(line.kind, mark: mark) }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
@@ -75,45 +73,30 @@ struct LineRow: View {
     }
 }
 
-struct LineNumber: View {
-    private let number: Int?
-    private let kind: DiffLine.Kind
-
-    @Environment(\.gutter) private var gutter
-    @Environment(\.codeStyle) private var codeStyle
-
-    init(_ number: Int?, of kind: DiffLine.Kind) {
-        self.number = number
-        self.kind = kind
-    }
-
-    var body: some View {
-        Text(number.map(String.init) ?? "")
-            .font(codeStyle.font(scaledBy: 0.88))
-            .foregroundStyle(kind.color)
-            .lineLimit(1)
-            .padding(.trailing, 10)
-            .frame(width: gutter.number, alignment: .trailing)
-    }
-}
-
-/// The sign and the code.
+/// The numbers, the sign and the code. Thousands of these scroll by, so what is in one is set
+/// straight on its text and laid out in one go, instead of in stacks and frames inside each other.
 struct LineCode: View {
     let line: DiffLine
     let look: LineLook
+    let gutter: Gutter
+    var old: Int?
+    let new: Int?
 
-    @Environment(\.gutter) private var gutter
     @Environment(\.codeStyle) private var codeStyle
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(sign)
-                .foregroundStyle(line.kind.color)
-                .frame(width: gutter.sign, alignment: .leading)
-            CodeText(line, in: look.highlights, changes: look.changes, matches: look.matches, tabWidth: codeStyle.tabWidth)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        LineColumns(gutter: gutter) {
+            number(old)
+            number(new)
+            Text(sign).font(look.font).foregroundStyle(line.kind.color)
+            CodeText(
+                line, in: look.highlights, changes: look.changes, matches: look.matches, tabWidth: codeStyle.tabWidth, font: look.font
+            )
         }
-        .font(codeStyle.font)
+    }
+
+    private func number(_ number: Int?) -> Text {
+        Text(number.map(String.init) ?? "").font(look.numberFont).foregroundStyle(line.kind.color)
     }
 
     private var sign: String {
@@ -122,6 +105,38 @@ struct LineCode: View {
         case .added: "+"
         case .removed: "−"
         }
+    }
+}
+
+/// Two numbers, a sign and code, all on one baseline. The first number has no room of its own
+/// where the gutter is for one.
+private struct LineColumns: Layout {
+    let gutter: Gutter
+
+    private var codeStart: CGFloat { gutter.width }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let code = subviews[3].sizeThatFits(codeProposal(in: proposal.width))
+        return CGSize(width: proposal.width ?? codeStart + code.width, height: code.height + LineRow.margin * 2)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let top = bounds.minY + LineRow.margin
+        let code = codeProposal(in: bounds.width)
+        let baseline = top + subviews[3].dimensions(in: code)[.firstTextBaseline]
+
+        for (index, end) in [codeStart - gutter.sign - gutter.number, codeStart - gutter.sign].enumerated() {
+            let number = subviews[index].dimensions(in: .unspecified)
+            guard number.width > 0 else { continue }
+            let start = CGPoint(x: bounds.minX + end - 10 - number.width, y: baseline - number[.firstTextBaseline])
+            subviews[index].place(at: start, proposal: .unspecified)
+        }
+        subviews[2].place(at: CGPoint(x: bounds.minX + codeStart - gutter.sign, y: top), proposal: .unspecified)
+        subviews[3].place(at: CGPoint(x: bounds.minX + codeStart, y: top), proposal: code)
+    }
+
+    private func codeProposal(in width: CGFloat?) -> ProposedViewSize {
+        ProposedViewSize(width: width.map { max($0 - codeStart, 0) }, height: nil)
     }
 }
 

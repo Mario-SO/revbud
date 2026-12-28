@@ -40,4 +40,24 @@ struct LineMapTests {
         lines.set(nil, for: note)
         #expect(lines.rows[note] == nil)
     }
+
+    @Test func tellsTheSidesOfASplitDiffApart() {
+        let beside = LineMap.Place(path: "a.swift", position: .old(1))
+        lines.set(CGRect(x: 101, y: 0, width: 100, height: 20), for: beside)
+        lines.appear(beside)
+
+        #expect(lines.place(at: 5, x: 50) == first)
+        #expect(lines.place(at: 5, x: 150) == beside)
+        #expect(lines.place(at: 5, x: 500) == nil)
+    }
+
+    @Test func staysInOneFileWhenAsked() {
+        let other = LineMap.Place(path: "b.swift", position: .new(1))
+        lines.set(CGRect(x: 0, y: 40, width: 100, height: 20), for: other)
+        lines.appear(other)
+
+        #expect(lines.place(at: 45) == other)
+        #expect(lines.place(at: 45, in: "a.swift") == second)
+        #expect(lines.place(under: 60) == nil)
+    }
 }

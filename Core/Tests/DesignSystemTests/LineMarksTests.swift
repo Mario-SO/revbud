@@ -45,6 +45,17 @@ struct LineMarksTests {
         #expect(file.hunks.flatMap(\.lines).allSatisfy { marks[$0] == nil })
     }
 
+    /// Lines are drawn again only when this says something changed.
+    @Test func isTheSameUntilSomethingIsMarked() {
+        let before = marks()
+        let unmarked = LineMarks(in: review.pullRequest.files[0], of: review, markup: markup, notesFollowLines: true)
+        #expect(unmarked == .none)
+        #expect(marks() == before)
+
+        markup.selection = Selection(path: "src/worker.rs", anchor: .new(12))
+        #expect(LineMarks(in: review.pullRequest.files[0], of: review, markup: markup, notesFollowLines: true) != unmarked)
+    }
+
     /// The bracket beside the first file, one character for each line.
     private func bracket(notesFollowLines: Bool = false) -> String {
         marks(notesFollowLines: notesFollowLines)

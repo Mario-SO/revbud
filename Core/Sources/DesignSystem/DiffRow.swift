@@ -2,8 +2,8 @@ import PullRequests
 import Reviews
 
 /// Everything that can take up a row in a diff, flattened so a lazy list can draw only what is
-/// on screen.
-public enum DiffRow: Hashable, Identifiable {
+/// on screen. There are thousands, and they are copied a lot, so each is kept in one place.
+public indirect enum DiffRow: Hashable, Identifiable {
     case gap(Gap)
     case line(DiffLine)
     /// The old and the new line beside each other, in a split diff.

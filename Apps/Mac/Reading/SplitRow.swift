@@ -9,9 +9,9 @@ struct SplitRow: View {
     let pair: LinePair
     let old: LineLook?
     let new: LineLook?
-    let mark: LineMark?
     let marks: LineMarks
     let lines: LineMap
+    let gutter: Gutter
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -20,18 +20,14 @@ struct SplitRow: View {
             half(pair.new, look: new, number: pair.new?.newNumber)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .overlay { if let mark { LineBracket(mark).allowsHitTesting(false) } }
+        .overlay { if let mark = marks[pair] { LineBracket(mark).allowsHitTesting(false) } }
         .modifier(UnchangedLine(pair: pair, path: path, lines: lines))
     }
 
     private func half(_ line: DiffLine?, look: LineLook?, number: Int?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            if let line, let look {
-                LineNumber(number, of: line.kind).padding(.leading, 4)
-                LineCode(line: line, look: look)
-            }
+        Group {
+            if let line, let look { LineCode(line: line, look: look, gutter: gutter, new: number) } else { Color.clear.frame(height: 0) }
         }
-        .padding(.vertical, LineRow.margin)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             if let line {

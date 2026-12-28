@@ -29,12 +29,10 @@ public final class LineMap {
     ///
     /// - Parameter x: Tells the two sides of a split diff apart.
     public func place(at y: CGFloat, x: CGFloat? = nil, in path: String? = nil) -> Place? {
-        drawnFrames
-            .filter { place, frame in
-                (path == nil || place.path == path) && (x.map { frame.minX <= $0 && $0 <= frame.maxX } ?? true)
-            }
-            .min { $0.value.distance(to: y) < $1.value.distance(to: y) }?
-            .key
+        closest { place, frame in
+            guard path == nil || place.path == path, x.map({ frame.minX <= $0 && $0 <= frame.maxX }) ?? true else { return nil }
+            return frame.distance(to: y)
+        }
     }
 
     /// Where a line is, if it is drawn at all.
@@ -42,10 +40,7 @@ public final class LineMap {
 
     /// The first line that is still in view under a height, which is where someone is reading.
     public func place(under y: CGFloat) -> Place? {
-        drawnFrames
-            .filter { $0.value.maxY > y }
-            .min { $0.value.minY < $1.value.minY }?
-            .key
+        closest { $1.maxY > y ? $1.minY : nil }
     }
 
     /// Every row that is drawn. In a split diff the old line goes by the row it is in, if at all.
@@ -53,8 +48,14 @@ public final class LineMap {
         drawn.reduce(into: others) { $0[DiffPlace(path: $1.path, row: .line($1.position))] = frames[$1] }
     }
 
-    private var drawnFrames: [Place: CGRect] {
-        drawn.reduce(into: [:]) { $0[$1] = frames[$1] }
+    /// The line on screen with the smallest distance. Asked for with every frame of scrolling.
+    private func closest(_ distance: (Place, CGRect) -> CGFloat?) -> Place? {
+        var closest: (place: Place, distance: CGFloat)?
+        for place in drawn {
+            guard let frame = frames[place], let distance = distance(place, frame) else { continue }
+            if closest.map({ distance < $0.distance }) ?? true { closest = (place, distance) }
+        }
+        return closest?.place
     }
 
     func set(_ frame: CGRect, for place: Place) { frames[place] = frame }

@@ -21,6 +21,8 @@ struct DiffView: View {
     @State private var bar = SteadyScrollBar()
     @State private var visible = CGRect.zero
     @State private var height: CGFloat = 0
+    /// While fingers move the view it may go past the end, and springs back on its own.
+    @State private var isAtRest = true
     @State private var position = ScrollPosition()
     /// How far down the view the cursor goes once the lines there have been drawn. Not a place in
     /// the content: that changes while lines nobody has seen yet are measured.
@@ -47,19 +49,22 @@ struct DiffView: View {
                 geometry.uncoveredRect
             } action: { old, rect in
                 visible = rect
+                if isAtRest, height > 0, rect.minY > 0, rect.maxY > height + 1 { position.scrollTo(edge: .bottom) }
                 if old.width > 0, old.width != rect.width { keepPlace(in: scroll) }
                 if goal != nil { Task { reachGoal() } }
+                // Not with `onChange`, which would go through every file again with each frame.
+                if old.minY != rect.minY, isScrolledByHand { followScroll() }
             }
             .onScrollGeometryChange(for: CGFloat.self, of: \.contentSize.height) { height = $1 }
             .scrollPosition($position)
-            .onScrollPhaseChange { _, phase in if phase == .idle { followScroll() } }
-            .onChange(of: visible.minY) { if isScrolledByHand { followScroll() } }
+            .onScrollPhaseChange { _, phase in
+                isAtRest = phase == .idle
+                if isAtRest { followScroll() }
+            }
             .onChange(of: codeStyle) { Task { keepPlace(in: scroll) } }
             // Lines came in above or went, as when whitespace is hidden.
             .onChange(of: reader.pullRequest.files) { Task { keepPlace(in: scroll) } }
-            .onChange(of: pane.jump, initial: true) { _, jump in
-                if let jump { bring(jump, into: scroll) }
-            }
+            .modifier(Following(pane: pane, jump: { bring($0, into: scroll) }, cursor: { if usesVoiceOver, isFocused { readCursor() } }))
         }
         .background(.palette(\.background))
         .focusable()
@@ -80,7 +85,6 @@ struct DiffView: View {
         .onChange(of: hasKeyboard) { takeKeyboard() }
         // A popover takes the keyboard with it when it closes.
         .onReceive(NotificationCenter.default.publisher(for: NSPopover.didCloseNotification)) { _ in takeKeyboard() }
-        .onChange(of: pane.cursor) { if usesVoiceOver, isFocused { readCursor() } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Diff")
         .onChange(of: isFocused) { _, isFocused in if isFocused { reader.focus(pane) } }
@@ -204,7 +208,10 @@ struct DiffView: View {
         settle()
         switch jump.placement {
         case .top:
-            scroll.scrollTo(DiffPlace(path: jump.cursor.path, row: nil), anchor: .top)
+            let place = DiffPlace(path: jump.cursor.path, row: nil)
+            scroll.scrollTo(place, anchor: .top)
+            // Files that fold with the same key are only out of the way the second time.
+            Task { scroll.scrollTo(place, anchor: .top) }
         case .middle:
             let place = DiffPlace(path: jump.cursor.path, row: row)
             scroll.scrollTo(place, anchor: .center)
@@ -264,5 +271,18 @@ struct DiffView: View {
 
     private func side(at x: CGFloat?) -> Motion.Side {
         x.map { $0 < visible.width / 2 ? .old : .new } ?? .new
+    }
+}
+
+/// Goes where the pane goes. Apart from the diff, so that a key doesn't go through every file again.
+private struct Following: ViewModifier {
+    let pane: ReadingPane
+    let jump: (ReadingPane.Jump) -> Void
+    let cursor: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: pane.jump, initial: true) { if let place = pane.jump { jump(place) } }
+            .onChange(of: pane.cursor) { cursor() }
     }
 }

@@ -10,6 +10,7 @@ public struct CodeText: View {
     private let changes: [Range<Int>]
     private let matches: [Range<Int>]
     private let tabWidth: Int
+    private let font: Font?
 
     @Environment(\.palette) private var palette
 
@@ -17,18 +18,21 @@ public struct CodeText: View {
     ///   - changes: The words that changed, in UTF-16 units from the start of the line.
     ///   - matches: What a search found, counted the same way.
     ///   - tabWidth: How many columns apart the tab stops are.
+    ///   - font: Nil for the one of the views around it. With thousands of lines it is quicker to say.
     public init(
         _ line: DiffLine,
         in highlights: SyntaxHighlights = .none,
         changes: [Range<Int>] = [],
         matches: [Range<Int>] = [],
-        tabWidth: Int = 4
+        tabWidth: Int = 4,
+        font: Font? = nil
     ) {
         self.line = line
         self.spans = highlights[line.id]
         self.changes = changes
         self.matches = matches
         self.tabWidth = tabWidth
+        self.font = font
     }
 
     public var body: some View {
@@ -36,11 +40,15 @@ public struct CodeText: View {
         let (indent, code) = pieces.splitAfterIndent
 
         HangingIndent {
-            Text(colored(indent)).lineLimit(1)
+            text(colored(indent)).lineLimit(1)
             // An empty line still needs a character, or it would have no height.
-            Text(code.isEmpty ? AttributedString(" ") : colored(code))
+            text(code.isEmpty ? AttributedString(" ") : colored(code))
         }
-        .foregroundStyle(.palette(\.text))
+    }
+
+    private func text(_ colored: AttributedString) -> Text {
+        let text = Text(colored).foregroundStyle(.palette(\.text))
+        return font.map(text.font) ?? text
     }
 
     private func colored(_ pieces: [CodePiece]) -> AttributedString {
