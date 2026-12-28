@@ -15,7 +15,6 @@ struct DiffView: View {
     @Environment(Markup.self) private var markup
     @Environment(\.codeStyle) private var codeStyle
     @Environment(\.bottomInset) private var bottomInset
-    @Environment(\.accessibilityVoiceOverEnabled) private var usesVoiceOver
 
     @State private var lines = LineMap()
     @State private var bar = SteadyScrollBar()
@@ -64,51 +63,23 @@ struct DiffView: View {
             .onChange(of: codeStyle) { Task { keepPlace(in: scroll) } }
             // Lines came in above or went, as when whitespace is hidden.
             .onChange(of: reader.pullRequest.files) { Task { keepPlace(in: scroll) } }
-            .modifier(Following(pane: pane, jump: { bring($0, into: scroll) }, cursor: { if usesVoiceOver, isFocused { readCursor() } }))
+            .modifier(Following(pane: pane) { bring($0, into: scroll) })
         }
         .background(.palette(\.background))
-        .focusable()
-        .focused($isFocused)
-        .focusEffectDisabled()
-        .readsKeys(when: !session.isWriting) { session.perform(key: $0) }
+        .modifier(DiffKeyboard(pane: pane, isFocused: $isFocused))
         .onAppear {
             pane.cursorOnScreen = cursorOnScreen
             pane.scrollHalfScreens = scrollHalfScreens
             pane.topOnScreen = topOnScreen
-            takeKeyboard()
         }
         .onDisappear {
             pane.cursorOnScreen = { $0 }
             pane.scrollHalfScreens = { _ in }
             pane.topOnScreen = { nil }
         }
-        .onChange(of: hasKeyboard) { takeKeyboard() }
-        // A popover takes the keyboard with it when it closes.
-        .onReceive(NotificationCenter.default.publisher(for: NSPopover.didCloseNotification)) { _ in takeKeyboard() }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Diff")
-        .onChange(of: isFocused) { _, isFocused in if isFocused { reader.focus(pane) } }
     }
 
-    // MARK: Keyboard
-
-    /// The focused pane has the keyboard unless something over it is being typed in.
-    private var hasKeyboard: Bool {
-        reader.focusedPane === pane && !reader.isInFileList && !session.isWriting && session.panel == nil && session.interruption == nil
-    }
-
-    /// Only ever takes it. Giving it up here would take it from whatever just asked for it. And it
-    /// waits a moment: a field that closes still hands the keyboard to the window after this.
-    private func takeKeyboard() {
-        Task { if hasKeyboard { isFocused = true } }
-    }
-
-    private func readCursor() {
-        guard let cursor = pane.cursor else { return }
-        let lines = reader.pullRequest.file(at: cursor.path)?.hunks.lazy.flatMap(\.lines)
-        let line = lines?.first { $0.id == cursor.position }
-        AccessibilityNotification.Announcement(line?.accessibilityLabel ?? cursor.path).post()
-    }
+    // MARK: What is in view
 
     private func cursorOnScreen(_ cursor: DiffCursor?) -> DiffCursor? {
         if let cursor {
@@ -278,11 +249,8 @@ struct DiffView: View {
 private struct Following: ViewModifier {
     let pane: ReadingPane
     let jump: (ReadingPane.Jump) -> Void
-    let cursor: () -> Void
 
     func body(content: Content) -> some View {
-        content
-            .onChange(of: pane.jump, initial: true) { if let place = pane.jump { jump(place) } }
-            .onChange(of: pane.cursor) { cursor() }
+        content.onChange(of: pane.jump, initial: true) { if let place = pane.jump { jump(place) } }
     }
 }
