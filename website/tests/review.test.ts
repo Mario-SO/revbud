@@ -8,7 +8,7 @@ import { keystrokes, readKeyBindings, readSample } from '../src/lib/swift';
 
 const app = resolve(import.meta.dir, '../..');
 const read = (path: string) => Bun.file(resolve(app, path)).text();
-const sample = readSample(await read('Apps/Mac/Starting/SamplePullRequest.swift'));
+const sample = readSample(await read('Core/Sources/PullRequests/Domain/SamplePullRequest.swift'));
 const files = parseDiff(sample.diff);
 const pullRequest = { link: 'acme/relay #482', title: sample.title, branch: sample.branch, revision: sample.revision, files };
 const rowOf = (number: number) => files[0].lines.findIndex((line) => line.newNumber === number);

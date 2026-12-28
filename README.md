@@ -107,15 +107,15 @@ It also tells revbud where that repository is, so `gf` can open its files.
 |---|---|
 | **Mac** | Keyboard and pointer. Files in as many panes as you like, with keys that follow Vim. |
 | **iPad** | Pencil and touch. One file at a time, with a margin beside it for comments. |
-| **iPhone** | One hand. Tap the first and last line, and write in a sheet. |
+| **iPhone** | One hand and your voice. Tap a statement and say what should change. One bar grows from a pill into the outline of the file and the map of them all. |
 
 They share the same rules about pull requests, comments and prompts. They share no screens. The Mac app is the one you can download today.
 
 <details>
 <summary><strong>Not built yet</strong></summary>
 
-- Connecting GitHub on iPhone and iPad. The sign-in is in `Core`; only the screens are missing.
-- Panes, search, filters, whole files, the conversation and posting on iPhone and iPad.
+- Connecting GitHub, the conversation and posting on iPad. The rules are in `Core`; only the screens are missing.
+- Search and whole files on iPhone and iPad.
 - Answering a thread that is already on GitHub.
 - Choosing your own keys.
 

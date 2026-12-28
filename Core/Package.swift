@@ -12,7 +12,7 @@ let package = Package(
             name: "Core",
             targets: [
                 "PullRequests", "Reviews", "Prompts", "Accounts", "Appearance", "Reading",
-                "GitHub", "Storage", "Highlighting",
+                "GitHub", "Storage", "Highlighting", "Listening",
                 "DesignSystem",
             ]
         ),
@@ -44,6 +44,8 @@ let package = Package(
             path: "Sources/Infrastructure/Highlighting",
             resources: [.copy("Resources/HighlightJS")]
         ),
+
+        .target(name: "Listening", dependencies: ["Reviews"], path: "Sources/Infrastructure/Listening"),
 
         // Interface vocabulary, shared by the three apps
         .target(name: "DesignSystem", dependencies: ["Accounts", "Appearance", "PullRequests", "Reading", "Reviews"]),

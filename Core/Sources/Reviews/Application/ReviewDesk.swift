@@ -68,6 +68,9 @@ extension ReviewDesk {
         if review == nil, activity == .idle, let saved { show(saved) }
     }
 
+    /// Finds out what was read before, and opens none of it.
+    public func readLibrary() async { await load() }
+
     /// Opens a pull request, carrying on with the saved review if there is one.
     public func open(_ link: PullRequestLink) async {
         // Before the library has answered, a saved review would look like a new one, and its

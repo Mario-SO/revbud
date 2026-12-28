@@ -27,7 +27,7 @@ struct LayeringTests {
 
     /// Only the file that puts an app together may name an adapter.
     @Test func screensDoNotKnowTheAdapters() throws {
-        let adapters: Set = ["GitHub", "Storage", "Highlighting"]
+        let adapters: Set = ["GitHub", "Storage", "Highlighting", "Listening"]
 
         for file in try swiftFiles(in: "Apps") where !file.path.hasSuffix("App.swift") {
             #expect(file.imports.isDisjoint(with: adapters), "\(file.path)")
