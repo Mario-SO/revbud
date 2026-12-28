@@ -58,8 +58,7 @@ if [[ -n $notarize ]]; then
     xcrun stapler staple "$app"
 fi
 
-ln -s /Applications "$out/image/Applications"
-hdiutil create -quiet -volname revbud -srcfolder "$out/image" -fs APFS -format ULMO "$dmg"
+Release/image.sh "$app" "$dmg"
 codesign --timestamp --sign "$DEVELOPER_ID" "$dmg"
 if [[ -n $notarize ]]; then
     notary "$dmg"
