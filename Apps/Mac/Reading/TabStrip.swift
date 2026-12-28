@@ -79,6 +79,7 @@ struct TabStrip: View {
         .onChange(of: tabs.paths) { show(tabs) }
         .onChange(of: frame.width) { show(tabs) }
         .carries(carried)
+        .keepsWindowStill()
         .allowsWindowActivationEvents(true)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Tabs")
@@ -120,7 +121,8 @@ struct TabStrip: View {
         let paths = pane.tabs.paths
         let row = TabRow(count: paths.count, width: frame.width)
         let x = start.x - frame.minX + (session.tabOffsets[pane.id] ?? 0)
-        guard !paths.isEmpty else { return nil }
+        // The row takes the pointer up to the window's edge, where a drag moves the window.
+        guard !paths.isEmpty, frame.contains(start) else { return nil }
         let index = row.index(at: x)
         session.grip = x / row.tabWidth - Double(index)
         return .tab(paths[index], in: pane.id)

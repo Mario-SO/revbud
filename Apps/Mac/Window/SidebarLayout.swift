@@ -130,6 +130,7 @@ struct SidebarLayout<Sidebar: View, Pane: View, Tools: View>: View {
             .frame(width: 9)
             .contentShape(.rect)
             .pointerStyle(.columnResize)
+            .keepsWindowStill()
             .gesture(
                 DragGesture(coordinateSpace: .global)
                     .onChanged { drag in

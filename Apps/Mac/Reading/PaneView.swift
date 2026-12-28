@@ -23,7 +23,10 @@ struct PaneView: View {
             .overlay { if pane.content == .nothing { NoFileOpen() } else if reader.files(in: pane).isEmpty { nothingHere } }
             .overlay(alignment: .topTrailing) { buttons.staysAtPaneEdge() }
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .carries(carried)
+            .carries { (0..<WindowLayout.headerHeight).contains($0.y - frame.minY) ? carried : nil }
+            .background(alignment: .top) {
+                if carried != nil { Color.clear.frame(height: WindowLayout.headerHeight).keepsWindowStill() }
+            }
     }
 
     private var nothingHere: some View {
@@ -34,8 +37,7 @@ struct PaneView: View {
 
     /// The top bar carries the pane. With only one there is nowhere to take it, so then it
     /// carries the file, out of the whole diff and into a pane of its own.
-    private func carried(from start: CGPoint) -> Carried? {
-        guard start.y - frame.minY < WindowLayout.headerHeight else { return nil }
+    private var carried: Carried? {
         if reader.openPanes.count > 1 { return .pane(pane.id) }
         if pane.tabs.paths.count > 1 { return pane.tabs.selected.map { .tab($0, in: pane.id) } }
         return pane.content == .everything ? pane.path.map(Carried.file) : nil

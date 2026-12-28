@@ -142,6 +142,7 @@ private struct DividerHandle: View {
             .contentShape(Rectangle().inset(by: -3))
             .onHover { isHovered = $0 }
             .pointerStyle(isRow ? .columnResize : .rowResize)
+            .keepsWindowStill()
             .gesture(resizing)
             .onTapGesture(count: 2) { reader.makePanesEqual() }
             .offset(x: divider.frame.minX, y: divider.frame.minY)

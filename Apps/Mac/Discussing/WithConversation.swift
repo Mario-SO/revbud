@@ -39,6 +39,7 @@ struct WithConversation<Panes: View>: View {
             .frame(width: WindowLayout.margin)
             .contentShape(.rect)
             .pointerStyle(.columnResize)
+            .keepsWindowStill()
             .gesture(
                 DragGesture(coordinateSpace: .global)
                     .onChanged { drag in
