@@ -19,7 +19,7 @@ bun run deploy    # checks, tests, builds, then puts it on revbud.app
 | `src/components/demo` | The review people can try. |
 | `src/components/site`, `ui` | What every page has, and the small parts they share. |
 | `src/lib/review` | The rules of the demo: marking, comments and the prompt. No page in it, so the tests run it as it is. |
-| `src/scripts` | What makes the built page move: the demo, the keyboard, the tour, the changelog’s timeline, the download counter, and the face that looks at the pointer. |
+| `src/scripts` | What makes the built page move: the demo, the keyboard, the tour, the changelog’s timeline, the download counter, the questions that open, and the face that looks at the pointer. |
 | `src/data` | The words and facts: versions, clips, the changelog. |
 | `worker` | The `www` redirect, the download, and byte ranges for the clips. |
 
