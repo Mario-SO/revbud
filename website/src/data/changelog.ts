@@ -9,6 +9,19 @@ export interface Release {
 /** Every public version, the newest first. The app's version is in Config/Shared.xcconfig. */
 export const releases: Release[] = [
   {
+    version: '0.3.0',
+    date: '2026-12-28',
+    summary: 'Smooth scrolling in very large pull requests, and Settings that make sense.',
+    changes: [
+      'Very large pull requests scroll smoothly, and take about half the memory.',
+      'Moving with the keyboard, saving a comment, folding and going side by side are several times faster in them.',
+      'Your line stays where it was when you resize a pane, split it or go side by side.',
+      'Check for updates in Settings, and turn the daily check on or off.',
+      'Settings are sorted by what you look for: Appearance has the themes, the accent and the font, and Reading shows what each choice does.',
+      'Editing a comment goes on at its end, where the first letter used to replace all of it.',
+    ],
+  },
+  {
     version: '0.2.1',
     date: '2026-12-28',
     summary: 'A clearer update button.',
