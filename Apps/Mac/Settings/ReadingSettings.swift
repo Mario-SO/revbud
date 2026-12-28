@@ -1,12 +1,55 @@
 import DesignSystem
 import SwiftUI
 
-/// How the window is arranged. A choice shows in the open review at once.
-struct InterfaceSettings: View {
+/// How the diff and its files are laid out. The sample does what the switches say, so there is
+/// little to explain, and the open review follows at once.
+struct ReadingSettings: View {
+    private static let standard = CodeStyle()
+
+    @AppStorage(CodeStylePreference.isSplit) private var isSplit = Self.standard.isSplit
+    @AppStorage(CodeStylePreference.showsWordChanges) private var showsWordChanges = Self.standard.showsWordChanges
+    @AppStorage(ReadingPreference.hidesWhitespaceKey) private var hidesWhitespace = false
+    @AppStorage(ReadingPreference.showsWholeFiles) private var showsWholeFiles = false
+    @AppStorage(ReadingPreference.showsDiscussions) private var showsDiscussions = true
     @AppStorage(ReadingPreference.usesTabs) private var usesTabs = false
 
     var body: some View {
+        VStack(spacing: 0) {
+            CodeSample(.whole(hidesWhitespace: hidesWhitespace, showsWholeFiles: showsWholeFiles, showsDiscussions: showsDiscussions))
+                .padding(.horizontal, 20)
+                .padding(.vertical, 6)
+            form
+        }
+    }
+
+    private var form: some View {
         Form {
+            Section("Changes") {
+                Picker(selection: $isSplit) {
+                    Text("Unified").tag(false)
+                    Text("Side by side").tag(true)
+                } label: {
+                    SettingLabel("Layout", symbol: "rectangle.split.2x1")
+                }
+                .pickerStyle(.segmented)
+                SettingSwitch(
+                    "Changed words", "Marks which part of a line is different.",
+                    symbol: "highlighter", isOn: $showsWordChanges
+                )
+                .slimScrollBar()
+                SettingSwitch(
+                    "Whitespace changes", "Lines that only moved in or out count as changed.",
+                    symbol: "increase.indent", isOn: Binding { !hidesWhitespace } set: { hidesWhitespace = !$0 }
+                )
+                SettingSwitch(
+                    "Whole files", "The unchanged lines too. Each file can still show its changes alone.",
+                    symbol: "arrow.up.and.line.horizontal.and.arrow.down", isOn: $showsWholeFiles
+                )
+                SettingSwitch(
+                    "Comments from GitHub", "What others said, under the lines it is about.",
+                    symbol: "text.bubble", isOn: $showsDiscussions
+                )
+            }
             Section("Files") {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 20) {

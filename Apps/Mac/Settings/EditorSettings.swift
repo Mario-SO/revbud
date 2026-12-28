@@ -15,13 +15,7 @@ struct EditorSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker("Open files in", selection: $chosen) {
-                    if chosen == nil { Text("Not chosen yet").tag(String?.none) }
-                    ForEach(choices) { choice in
-                        if choice == .neovim { Divider() }
-                        Label { Text(choice.name) } icon: { EditorIcon(choice, size: 16) }.tag(String?.some(choice.id))
-                    }
-                }
+                EditorGrid(choices: choices, chosen: $chosen).slimScrollBar()
                 if chosen == EditorChoice.neovim.id {
                     let terminal = terminals.first { $0.id == chosenTerminal } ?? EditorPreference.terminal
                     Picker("Terminal", selection: Binding { terminal.id } set: { chosenTerminal = $0 }) {
@@ -32,7 +26,7 @@ struct EditorSettings: View {
                 }
                 if chosen == EditorChoice.ownCommand.id { OwnCommand() }
             } header: {
-                Text("Editor")
+                Text("Open files in")
             } footer: {
                 HStack(spacing: 5) {
                     Text("Opens the line the cursor is on.")
@@ -45,8 +39,7 @@ struct EditorSettings: View {
             Section {
                 ForEach(checkouts.repositories, id: \.self, content: project)
                 if checkouts.repositories.isEmpty {
-                    Text("revbud asks where a project is when you first open one of its files.")
-                        .foregroundStyle(.palette(\.secondaryText))
+                    SettingLabel("None yet", "revbud asks where a project is when you first open one of its files.", symbol: "folder.badge.questionmark")
                 }
             } header: {
                 Text("Projects on this Mac")
@@ -70,6 +63,63 @@ struct EditorSettings: View {
                 .truncationMode(.middle)
                 .help(checkouts[repository] ?? "")
         }
+    }
+}
+
+/// Every editor on this Mac, by its icon.
+private struct EditorGrid: View {
+    let choices: [EditorChoice]
+    @Binding var chosen: String?
+
+    private var columns: Int { min(choices.count, 5) }
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: columns), spacing: 8) {
+            ForEach(choices) { choice in
+                EditorCard(choice: choice, isChosen: choice.id == chosen) { chosen = choice.id }
+            }
+        }
+        .padding(.vertical, 4)
+        .choosing(chosen, from: choices.map(\.id), columns: columns) { chosen = $0 }
+        .accessibilityLabel("Open files in")
+    }
+}
+
+private struct EditorCard: View {
+    let choice: EditorChoice
+    let isChosen: Bool
+    let choose: () -> Void
+
+    @State private var isHovered = false
+
+    private let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+
+    var body: some View {
+        Button(action: choose) {
+            VStack(spacing: 7) {
+                EditorIcon(choice, size: 36)
+                // The full name says more than fits here.
+                Text(choice == .ownCommand ? "Your command" : choice.name)
+                    .font(.callout)
+                    .fontWeight(isChosen ? .semibold : .regular)
+                    .foregroundStyle(.palette(isChosen ? \.text : \.secondaryText))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity)
+            .frame(height: 78)
+            .background(.palette(\.text).opacity(isChosen ? 0.09 : isHovered ? 0.05 : 0), in: shape)
+            .contentShape(shape)
+            // The ring is drawn outside of it.
+            .padding(4)
+            .choiceRing(choice.id, isChosen: isChosen, in: shape.inset(by: 4))
+        }
+        .buttonStyle(.pressed)
+        .focusable(false)
+        .onHover { isHovered = $0 }
+        .accessibilityLabel(choice.name)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 
@@ -124,20 +174,16 @@ private struct TerminalSection: View {
                     action
                 }
             } label: {
-                Text(title)
-                if let problem {
-                    Text(problem).foregroundStyle(.palette(\.removed))
-                } else if let explanation {
-                    Text(explanation).foregroundStyle(.palette(\.secondaryText))
+                VStack(alignment: .leading, spacing: 3) {
+                    SettingLabel(title, problem == nil ? explanation : nil, symbol: "apple.terminal")
+                    if let problem { Text(problem).font(.callout).foregroundStyle(.palette(\.removed)) }
                 }
             }
             // It may change while Settings is behind a terminal or the Finder.
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in look() }
             .onAppear(perform: look)
 
-            example("revbud", "The pull request of the branch you are on")
-            example("revbud 123", "Pull request 123 of this repository")
-            example("revbud owner/repository#123", "Any other, or a link")
+            examples
         } header: {
             Text("Terminal")
         } footer: {
@@ -159,7 +205,7 @@ private struct TerminalSection: View {
         case .taken(let link): "There is another command at \(link), which revbud leaves alone. Move it away to install this one."
         case _ where RevbudCommand.isPassing: "Move revbud to your Applications folder first, and open it from there."
         case .pointsElsewhere(let link): "The one at \(link) belongs to a copy of revbud that moved, or to another one."
-        case .notInstalled: "Opens pull requests from a terminal."
+        case .notInstalled: "Opens a pull request from a terminal."
         }
     }
 
@@ -193,11 +239,28 @@ private struct TerminalSection: View {
         }
     }
 
+    /// As a terminal shows them.
+    private var examples: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 18, verticalSpacing: 7) {
+            example("revbud", "The pull request of your branch")
+            example("revbud 123", "One of this repository")
+            example("revbud owner/repo#123", "Any other, or a link")
+        }
+        .font(.system(size: 12, design: .monospaced))
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.palette(\.surface), in: .rect(cornerRadius: 8, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.palette(\.text).opacity(0.1)) }
+        .padding(.vertical, 4)
+    }
+
     private func example(_ command: String, _ meaning: LocalizedStringKey) -> some View {
-        LabeledContent {
-            Text(meaning).foregroundStyle(.palette(\.secondaryText))
-        } label: {
-            Text(command).font(.system(size: 12, design: .monospaced))
+        GridRow {
+            HStack(spacing: 8) {
+                Text(verbatim: "$").foregroundStyle(.palette(\.secondaryText)).accessibilityHidden(true)
+                Text(command).textSelection(.enabled)
+            }
+            Text(meaning).font(.system(size: 12)).foregroundStyle(.palette(\.secondaryText))
         }
     }
 }

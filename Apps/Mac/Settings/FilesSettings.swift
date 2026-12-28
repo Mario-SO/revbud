@@ -11,13 +11,14 @@ struct FilesSettings: View {
         Form {
             Section {
                 ForEach(FileKind.allCases, id: \.self) { kind in
-                    choice(kind.label, kind.explanation, isOn: $filter.shows(kind))
+                    SettingSwitch(kind.label, kind.explanation, symbol: kind.symbol, isOn: $filter.shows(kind))
                 }
-                choice("Viewed", "Files you marked as viewed.", isOn: $filter.showsViewedFiles)
+                SettingSwitch("Viewed", "Files you marked as viewed.", symbol: "checkmark.square", isOn: $filter.showsViewedFiles)
+                    .slimScrollBar()
             } header: {
-                Text("Files to show")
+                Text("Show in a review")
             } footer: {
-                Text("The file list says how many are hidden, and can show them. Files you commented on are never hidden.")
+                Text("What is off is counted under the file list, one click away. Files you commented on always show.")
                     .foregroundStyle(.palette(\.secondaryText))
             }
 
@@ -27,16 +28,16 @@ struct FilesSettings: View {
                 }
                 NewPatternRow(patterns: filter.hiddenPatterns) { filter.hide($0) }
             } header: {
-                Text("Patterns to hide in every project")
+                Text("Always hide")
             } footer: {
-                PatternExamples()
+                Text("Patterns, written as in .gitignore. They count in every project.")
+                    .foregroundStyle(.palette(\.secondaryText))
             }
 
             ForEach(filter.hiddenPaths.repositories, id: \.self, content: hiddenPaths)
             if filter.hiddenPaths.repositories.isEmpty {
                 Section("Hidden in one project") {
-                    Text("Right-click a file or a folder in a pull request to hide it in that project.")
-                        .foregroundStyle(.palette(\.secondaryText))
+                    SettingLabel("Nothing yet", "Right-click a file or a folder in a review to hide it in that project.", symbol: "cursorarrow.click.2")
                 }
             }
         }
@@ -60,45 +61,10 @@ struct FilesSettings: View {
         }
     }
 
-    private func choice(_ title: LocalizedStringKey, _ explanation: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
-        Toggle(isOn: isOn) {
-            Text(title)
-            Text(explanation).foregroundStyle(.palette(\.secondaryText))
-        }
-    }
-
     /// Nil takes the pattern away.
     private func replace(_ pattern: String, with new: String?) {
         guard let index = filter.hiddenPatterns.firstIndex(of: pattern) else { return }
         if let new { filter.hiddenPatterns[index] = new } else { filter.hiddenPatterns.remove(at: index) }
-    }
-}
-
-/// Patterns are easier to copy than to read about.
-private struct PatternExamples: View {
-    private let examples: KeyValuePairs<String, LocalizedStringKey> = [
-        "*.snap": "Files with this ending",
-        "fixtures/": "A folder, wherever it is",
-        "/docs/": "A folder at the top only",
-        "src/**/mocks": "At any depth inside src",
-    ]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Written as in .gitignore:")
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 3) {
-                ForEach(examples, id: \.key) { example in
-                    GridRow {
-                        Text(verbatim: example.key)
-                            .fontDesign(.monospaced)
-                            .textSelection(.enabled)
-                        Text(example.value)
-                    }
-                }
-            }
-        }
-        .foregroundStyle(.palette(\.secondaryText))
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -142,10 +108,32 @@ private struct NewPatternRow: View {
 
     @State private var text = ""
 
+    /// Patterns are easier to copy than to read about.
+    private static let examples: KeyValuePairs<String, LocalizedStringKey> = [
+        "*.snap": "Files with this ending",
+        "fixtures/": "A folder, wherever it is",
+        "/docs/": "A folder at the top only",
+        "src/**/mocks": "At any depth inside src",
+    ]
+
     var body: some View {
         HStack {
             PatternField(text: $text, problem: text.isEmpty ? nil : problem).onSubmit(save)
-            Button("Add", action: save).disabled(problem != nil)
+            if text.isEmpty {
+                Menu("Examples") {
+                    ForEach(Self.examples, id: \.key) { example, meaning in
+                        Button {
+                            text = example
+                        } label: {
+                            Text(verbatim: example)
+                            Text(meaning)
+                        }
+                    }
+                }
+                .fixedSize()
+            } else {
+                Button("Add", action: save).disabled(problem != nil)
+            }
         }
     }
 
@@ -200,9 +188,17 @@ private enum PatternProblem {
 private extension FileKind {
     var explanation: LocalizedStringKey {
         switch self {
-        case .generated: "Lockfiles, build output, snapshots, copied libraries, and files that say a tool wrote them."
-        case .test: "Unit, end-to-end and interface tests, with their fixtures and mocks."
-        case .documentation: "Markdown and other text, licenses, changelogs and the docs folder."
+        case .generated: "Lockfiles, build output, snapshots and copied libraries."
+        case .test: "Tests of any kind, with their fixtures and mocks."
+        case .documentation: "Markdown, licenses, changelogs and the docs folder."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .generated: "gearshape.2"
+        case .test: "testtube.2"
+        case .documentation: "book"
         }
     }
 }

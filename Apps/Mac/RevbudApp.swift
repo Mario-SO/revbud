@@ -50,7 +50,9 @@ struct RevbudApp: App {
 
         Settings {
             SettingsView()
+                .environment(quitting)
                 .environment(account)
+                .environment(updater)
                 .environment(\.syntaxHighlighter, highlighter)
                 .usesPreferredPalette()
                 .usesPreferredCodeStyle()
