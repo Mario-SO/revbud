@@ -80,7 +80,7 @@ final class DiffPage: NSView {
     private(set) var coloring: [String: (file: ChangedFile, highlights: SyntaxHighlights, words: WordChanges)] = [:]
     var icons: [String: NSImage] = [:]
 
-    private let ruler = DiffRuler(isExact: true)
+    private let ruler = DiffRuler()
     private var heights = DiffHeights()
     /// How tall the comments and threads that were in view are.
     private var measured: [DiffPlace: CGFloat] = [:]
@@ -98,6 +98,10 @@ final class DiffPage: NSView {
     /// Comments, threads, and gaps once nothing moves.
     private var overRows: [DiffPlace: Over] = [:]
     private let cursorLine = CursorLineView()
+    /// What slides while a file folds.
+    private var pictures: [PaintedView] = []
+    /// What VoiceOver reads, for the lines around those in view.
+    private var spokenLines: [SpokenLine.Place: SpokenLine] = [:]
     private var resting: Task<Void, Never>?
 
     private var jump: ReadingPane.Jump?
@@ -120,6 +124,7 @@ final class DiffPage: NSView {
         self.session = session
         super.init(frame: .zero)
         addSubview(cursorLine)
+        addSubview(SlimScrollBar.Finder())
         pane.cursorOnScreen = { [weak self] in self?.cursorOnScreen($0) ?? $0 }
         pane.scrollHalfScreens = { [weak self] in self?.scrollHalfScreens($0) }
         pane.topOnScreen = { [weak self] in self?.topOnScreen() }
@@ -166,8 +171,10 @@ final class DiffPage: NSView {
 
     // MARK: What is on it
 
-    func show(_ new: Sight) {
+    /// - Parameter animation: For a fold that someone clicked. Everything else is there at once.
+    func show(_ new: Sight, animation: Animation? = nil) {
         let old = sight
+        let slide = animation == nil ? nil : old.flatMap { startOfSlide(from: $0, to: new) }
         sight = new
         let isSetAnew = old.map {
             $0.paper != new.paper || $0.page.style != new.page.style || $0.page.width != new.page.width || $0.page.isNarrow != new.page.isNarrow
@@ -182,8 +189,9 @@ final class DiffPage: NSView {
         // When nothing at all is different, it is something in the environment.
         if old == new || old?.hasSameRows(as: new) != true {
             arrange(refreshing: old == new || isSetAnew ? .everything : .whatChanged)
-            refreshHeaders(isSetAnew || old == new)
+            withAnimation(animation) { refreshHeaders(isSetAnew || old == new) }
         }
+        if let slide { finish(slide) }
         repaintMarks(from: old?.marks ?? [:])
         placeCursor()
         rest(after: .zero)
@@ -279,7 +287,10 @@ final class DiffPage: NSView {
             placeHeaders()
         }
         // A file that only flies by isn't being read.
-        if isScrolledByHand, abs(visible.minY - lastTop) < 100 { readOn() }
+        if abs(visible.minY - lastTop) < 100 {
+            if isScrolledByHand { readOn() }
+            partsAround.forEach(color)
+        }
         lastTop = visible.minY
         rest(after: .milliseconds(80))
     }
@@ -292,11 +303,13 @@ final class DiffPage: NSView {
     /// Once nothing moves, whoever is looking may want to click, and there is time to get ready for
     /// what comes next.
     private func rest(after pause: Duration) {
+        // Real headers would lie over what slides.
+        let pause = pictures.isEmpty ? pause : max(pause, .milliseconds(200))
         resting?.cancel()
         resting = Task {
             guard (try? await Task.sleep(for: pause)) != nil else { return }
             placeRealHeaders()
-            colorWhatIsInView()
+            partsAround.forEach(color)
             if isScrolledByHand { readOn() }
             for (part, _) in headersInView where !part.isFolded { session.fill(part.file.path) }
 
@@ -304,6 +317,10 @@ final class DiffPage: NSView {
             for place in rows(in: visible).filter(\.row.isGap).map(\.place) + comingNotes {
                 guard (try? await Task.sleep(for: .milliseconds(8))) != nil else { return }
                 if let row = row(at: place), overRows[place] == nil, put(row) { arrange() }
+            }
+            for file in parts.map(\.file) where !hasIcon(of: file.path) {
+                icon(of: file.path)
+                guard (try? await Task.sleep(for: .milliseconds(16))) != nil else { return }
             }
         }
     }
@@ -429,12 +446,14 @@ final class DiffPage: NSView {
     /// Nothing at the very top, where what comes in above has to show.
     private var anchor: Anchor? {
         guard visible.minY > 0 else { return nil }
-        if let top = topLine, case .line(let position) = top.row.id {
+        let first = firstPart(below: visible.minY)
+        // A folded file at the top stays there when it unfolds.
+        let isFolded = parts.indices.contains(first) && parts[first].isFolded
+        if !isFolded, let top = topLine, case .line(let position) = top.row.id {
             return Anchor(path: top.part.file.path, position: position, distance: top.frame.minY - visible.minY)
         }
-        let index = firstPart(below: visible.minY)
-        return parts.indices.contains(index)
-            ? Anchor(path: parts[index].file.path, position: nil, distance: parts[index].top - visible.minY) : nil
+        return parts.indices.contains(first)
+            ? Anchor(path: parts[first].file.path, position: nil, distance: parts[first].top - visible.minY) : nil
     }
 
     private func y(of anchor: Anchor) -> CGFloat? {
@@ -505,6 +524,8 @@ final class DiffPage: NSView {
         case .middle: return y(at: 0.5)
         case .back(let share): return y(at: share)
         case .anywhere:
+            // A header needs no room around it.
+            if line == nil, span.lowerBound >= visible.minY, span.upperBound <= visible.maxY - bottomInset { return nil }
             guard line != nil, span.upperBound > visible.minY, span.lowerBound < visible.maxY else { return y(at: 0.5) }
             // Just enough, with a few lines beyond the cursor.
             let room = min((sight?.page.style.size ?? 0) * 1.6 * 4, readable.height / 4)
@@ -758,6 +779,95 @@ final class DiffPage: NSView {
         }
     }
 
+    // MARK: Folding
+
+    /// One file folds or unfolds, and what is under it slides along.
+    private struct Slide {
+        let path: String
+        let isFolding: Bool
+        /// Everything under the header, as it was.
+        let before: PaintedView
+        /// Where the file ended.
+        let end: CGFloat
+    }
+
+    private static let slideDuration = 0.16
+
+    private func startOfSlide(from old: Sight, to new: Sight) -> Slide? {
+        pictures.forEach { $0.removeFromSuperview() }
+        pictures = []
+        let changed = old.page.folded.symmetricDifference(new.page.folded)
+        guard
+            changed.count == 1, let path = changed.first, old.page.files == new.page.files, old.page.width == new.page.width,
+            let header = headersInView.first(where: { $0.part.file.path == path }), header.frame.maxY < visible.maxY
+        else { return nil }
+        return Slide(
+            path: path, isFolding: new.page.folded.contains(path),
+            before: picture(from: header.frame.maxY), end: header.part.bottom - header.frame.maxY
+        )
+    }
+
+    private func finish(_ slide: Slide) {
+        guard let header = headersInView.first(where: { $0.part.file.path == slide.path }) else {
+            return slide.before.removeFromSuperview()
+        }
+        let top = header.frame.maxY
+        // The page may have moved under it.
+        slide.before.setFrameOrigin(CGPoint(x: 0, y: top))
+        let distance = min(slide.isFolding ? slide.end : header.part.bottom - top, visible.height)
+        let moving: PaintedView
+        if slide.isFolding {
+            moving = picture(from: top)
+            pictures = [slide.before, moving]
+        } else {
+            moving = slide.before
+            pictures = [moving]
+        }
+        let animation = CASpringAnimation(perceptualDuration: Self.slideDuration, bounce: 0)
+        animation.keyPath = "transform.translation.y"
+        (animation.fromValue, animation.toValue) = slide.isFolding ? (distance, 0) : (0, distance)
+        animation.duration = Self.slideDuration
+        animation.fillMode = .both
+        animation.isRemovedOnCompletion = false
+        moving.layer?.add(animation, forKey: "slide")
+
+        // The header stays on top of what slides out from under it.
+        if let view = headers[slide.path]?.view ?? paintedHeaders[slide.path] {
+            addSubview(view, positioned: .above, relativeTo: nil)
+        }
+        Task { [weak self, pictures] in
+            try? await Task.sleep(for: .seconds(Self.slideDuration))
+            pictures.forEach { $0.removeFromSuperview() }
+            self?.pictures.removeAll { pictures.contains($0) }
+        }
+    }
+
+    /// What is in view under a height, with its headers and comments, over everything else.
+    private func picture(from top: CGFloat) -> PaintedView {
+        let rect = CGRect(x: 0, y: top, width: bounds.width, height: visible.maxY - top)
+        let notes = overRows.values.map(\.view).filter { $0.frame.intersects(rect) }
+        let view = add(below: false)
+        view.frame = rect
+        view.paint = { [weak self] context in
+            guard let self else { return }
+            context.translateBy(x: 0, y: -top)
+            paint(rect, in: context)
+            for note in notes {
+                guard let copy = note.bitmapImageRepForCachingDisplay(in: note.bounds) else { continue }
+                note.cacheDisplay(in: note.bounds, to: copy)
+                copy.draw(in: note.frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            }
+            for (part, _) in headersInView where part.top >= top {
+                context.saveGState()
+                context.translateBy(x: 0, y: part.top)
+                paint(part, in: CGRect(x: 0, y: 0, width: rect.width, height: WindowLayout.headerHeight), context)
+                context.restoreGState()
+            }
+        }
+        view.paintNow()
+        return view
+    }
+
     // MARK: Colours
 
     /// Lines are plain until their file has been read.
@@ -767,7 +877,7 @@ final class DiffPage: NSView {
         beingColored[path] = Task { [weak self, file = part.file] in
             // Files that only fly by stay plain.
             try? await Task.sleep(for: .milliseconds(60))
-            guard self?.paintedHeaders[path] != nil else {
+            guard self?.partsAround.contains(where: { $0.file.path == path }) == true else {
                 self?.beingColored[path] = nil
                 return
             }
@@ -776,13 +886,26 @@ final class DiffPage: NSView {
             guard let self else { return }
             beingColored[path] = nil
             coloring[path] = (file, highlights, words)
-            guard let part = self.part(at: path) else { return }
-            for strip in strips.values where strip.frame.maxY > part.top && strip.frame.minY < part.bottom { strip.needsDisplay = true }
+            await repaintColors(of: path)
         }
     }
 
-    /// For files that came to rest here, but were painted while they flew by.
-    private func colorWhatIsInView() { headersInView.forEach { color($0.part) } }
+    /// The files in view, and those that will be soon, to have their colours by then.
+    private var partsAround: ArraySlice<Part> {
+        let first = firstPart(below: visible.minY - 1000)
+        return parts[first...].prefix { $0.top < visible.maxY + 1000 }
+    }
+
+    /// One strip with each frame, from the middle of the pane. All at once would take several.
+    private func repaintColors(of path: String) async {
+        guard let part = part(at: path) else { return }
+        let places = strips.filter { $1.frame.maxY > part.top && $1.frame.minY < part.bottom }
+            .sorted { abs($0.value.frame.midY - visible.midY) < abs($1.value.frame.midY - visible.midY) }.map(\.key)
+        for place in places {
+            strips[place]?.needsDisplay = true
+            try? await Task.sleep(for: .milliseconds(8))
+        }
+    }
 
     @concurrent
     private static func words(in file: ChangedFile) async -> WordChanges { WordChanges(in: file) }
@@ -803,6 +926,49 @@ final class DiffPage: NSView {
     private func isInComposer(_ responder: NSResponder?) -> Bool {
         guard let view = responder as? NSView else { return false }
         return overRows.contains { $0.key.row == .draft && view.isDescendant(of: $0.value.view) }
+    }
+
+    // MARK: VoiceOver
+
+    override func isAccessibilityElement() -> Bool { false }
+
+    /// The lines a screen around what is in view, and the views between them, from top to bottom.
+    /// Going to one that is out of view scrolls there, and then there are more.
+    override func accessibilityChildren() -> [Any]? {
+        var lines: [SpokenLine.Place: SpokenLine] = [:]
+        var children: [(top: CGFloat, left: CGFloat, element: Any)] = []
+
+        for row in rows(in: visible.insetBy(dx: 0, dy: -visible.height)) {
+            let halves = row.frame.divided(atDistance: row.frame.width / 2, from: .minXEdge)
+            let parts: [(line: DiffLine?, frame: CGRect)] = switch row.row {
+            case .line(let line): [(line, row.frame)]
+            case .pair(let pair): [(pair.old, halves.slice), (pair.new, halves.remainder)]
+            case .gap, .comment, .draft, .discussion: []
+            }
+            for (side, (line, frame)) in parts.enumerated() {
+                guard let line else { continue }
+                let place = SpokenLine.Place(path: row.part.file.path, position: line.id, side: side)
+                // The same one each time, or VoiceOver loses its place.
+                let element = spokenLines[place] ?? SpokenLine.on(self)
+                element.setAccessibilityLabel(line.accessibilityLabel)
+                element.place = frame
+                lines[place] = element
+                children.append((frame.minY, frame.minX, element))
+            }
+        }
+        spokenLines = lines
+        for view in overRows.values.map(\.view) + headers.values.map(\.view) {
+            children.append((view.frame.minY, 0, view))
+        }
+        let sorted = children.sorted { ($0.top, $0.left) < ($1.top, $1.left) }.map(\.element)
+        return NSAccessibility.unignoredChildren(from: sorted)
+    }
+
+    /// Scrolls to what VoiceOver goes to, if it isn't in view.
+    func bring(_ frame: CGRect) {
+        guard frame.minY < readable.minY || frame.maxY > readable.maxY - bottomInset else { return }
+        go { [self] in frame.midY - visible.height / 2 }
+        NSAccessibility.post(element: self, notification: .layoutChanged)
     }
 
     // MARK: Marking

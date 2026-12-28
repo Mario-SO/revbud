@@ -6,21 +6,17 @@ import SwiftUI
 public struct LineBackground: View {
     private let kind: DiffLine.Kind
     private let mark: LineMark?
-    private let hasBracket: Bool
 
-    /// - Parameter hasBracket: Leave it out where one bracket goes beside two lines, and draw
-    ///   `LineBracket` there.
-    public init(_ kind: DiffLine.Kind, mark: LineMark?, hasBracket: Bool = true) {
+    public init(_ kind: DiffLine.Kind, mark: LineMark?) {
         self.kind = kind
         self.mark = mark
-        self.hasBracket = hasBracket
     }
 
     public var body: some View {
         // One shape in one colour, because there is one of these behind every line in view.
         Rectangle()
             .fill(LineShade(kind: kind, isCurrent: mark?.stage == .current))
-            .overlay { LineBracket(hasBracket ? mark : nil) }
+            .overlay { LineBracket(mark) }
     }
 }
 
@@ -56,14 +52,12 @@ extension Color {
 }
 
 /// The part of the bracket beside one row. Nothing where there is no mark.
-public struct LineBracket: View {
-    private let mark: LineMark?
+private struct LineBracket: View {
+    let mark: LineMark?
 
-    public init(_ mark: LineMark?) {
-        self.mark = mark
-    }
+    init(_ mark: LineMark?) { self.mark = mark }
 
-    public var body: some View {
+    var body: some View {
         MarkShape(mark: mark)
             .stroke(.palette(\.pen).opacity(mark?.stage.opacity ?? 0), lineWidth: mark?.stage.lineWidth ?? 0)
     }

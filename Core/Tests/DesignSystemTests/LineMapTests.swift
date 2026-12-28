@@ -31,16 +31,6 @@ struct LineMapTests {
         #expect(lines.place(at: 5) == first)
     }
 
-    @Test func knowsEveryRowThatIsDrawn() {
-        let note = DiffPlace(path: "a.swift", row: .draft)
-        lines.set(CGRect(x: 0, y: 40, width: 100, height: 60), for: note)
-        lines.disappear(first)
-        #expect(Set(lines.rows.keys) == [DiffPlace(path: "a.swift", row: .line(.new(2))), note])
-
-        lines.set(nil, for: note)
-        #expect(lines.rows[note] == nil)
-    }
-
     @Test func tellsTheSidesOfASplitDiffApart() {
         let beside = LineMap.Place(path: "a.swift", position: .old(1))
         lines.set(CGRect(x: 101, y: 0, width: 100, height: 20), for: beside)

@@ -150,6 +150,26 @@ public struct TypesetCode {
         return max(NSTextLayoutManager.lines(of: text, font: font, width: room).count, 1)
     }
 
+    /// The same for many lines, on every core: a large pull request has tens of thousands.
+    public static func rowCounts(
+        of lines: [(text: String, width: CGFloat)], font: CTFont, character: CGFloat, tabWidth: Int, scale: CGFloat = 2
+    ) -> [Int] {
+        nonisolated(unsafe) let font = font // Never changes, so it can be anywhere.
+        let share = 128
+        var counts = [Int](repeating: 1, count: lines.count)
+        counts.withUnsafeMutableBufferPointer { buffer in
+            nonisolated(unsafe) let counts = buffer // No two write to the same place.
+            DispatchQueue.concurrentPerform(iterations: (lines.count + share - 1) / share) { part in
+                for index in (part * share)..<min((part + 1) * share, lines.count) {
+                    counts[index] = rowCount(
+                        of: lines[index].text, font: font, character: character, tabWidth: tabWidth, width: lines[index].width, scale: scale
+                    )
+                }
+            }
+        }
+        return counts
+    }
+
     /// At least one, because an empty line is as tall as any.
     public var rowCount: Int { max(rows.count, 1) }
 

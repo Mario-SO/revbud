@@ -7,8 +7,8 @@ import PullRequests
 import Reviews
 import SwiftUI
 
-/// Draws what the views of the other diff draw, to the pixel: `FileHeader`, `LineRow`, `SplitRow`
-/// and `GapRow`.
+/// Draws the lines, and stands in for `FileHeader` and `GapRow` while the page moves. Those have to
+/// look the same to the pixel, or they would flicker when it rests.
 extension DiffPage {
     struct Colors {
         let background, text, secondary, added, removed, addedLine, removedLine, empty, divider, separator, gap, gapContext, current: CGColor
@@ -99,10 +99,15 @@ extension DiffPage {
         return icons[key]
     }
 
+    func hasIcon(of path: String) -> Bool { sight.map { icons[iconKey(of: path, in: $0.paper.palette)] != nil } ?? true }
+
+    private func iconKey(of path: String, in palette: Palette) -> String { "\(FileIconName.file(at: path)) \(palette.name)" }
+
     /// Files of a kind share one.
-    private func icon(of path: String) -> NSImage? {
+    @discardableResult
+    func icon(of path: String) -> NSImage? {
         guard let paper = sight?.paper else { return nil }
-        let key = "\(FileIconName.file(at: path)) \(paper.palette.name)"
+        let key = iconKey(of: path, in: paper.palette)
         if let known = icons[key] { return known }
         let renderer = ImageRenderer(content: FileIcon(path: path)
             .environment(\.palette, paper.palette).environment(\.colorScheme, paper.palette.isDark ? .dark : .light))
@@ -193,7 +198,7 @@ extension DiffPage {
             context.fill(frame)
         }
 
-        let top = frame.minY + LineRow.margin
+        let top = frame.minY + DiffRuler.lineMargin
         let baseline = top + look.type.ascent
         let code = frame.minX + gutter.width
         for (index, number) in numbers.enumerated() {
@@ -326,6 +331,12 @@ final class PaintedView: NSView {
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
         needsDisplay = true
+    }
+
+    /// Right away, for what is about to change.
+    func paintNow() {
+        needsDisplay = false
+        updateLayer()
     }
 
     override func updateLayer() {
