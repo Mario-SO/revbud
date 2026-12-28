@@ -2,25 +2,34 @@ import Appearance
 import CoreText
 import Foundation
 import PullRequests
+#if canImport(AppKit)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// How code is set when it is painted: the typeface, its measures, and the colours of a palette.
 public struct CodeType {
     public let font: CTFont
     /// Of one character, where all are as wide. Lines are set on whole points.
     public let character: CGSize
-    fileprivate let ascent: CGFloat
+    /// From the top of a line to its baseline.
+    public let ascent: CGFloat
     fileprivate let tabWidth: Int
+    fileprivate let scale: CGFloat
     fileprivate let plain: [CFString: Any]
     fileprivate let roles: [SyntaxRole: CGColor]
     fileprivate let match: CGColor
     fileprivate let added: CGColor
     fileprivate let removed: CGColor
 
-    public init(font: CTFont, tabWidth: Int, palette: Palette) {
+    /// - Parameter scale: How many pixels a point has. Views start on whole ones, and so does this.
+    public init(font: CTFont, tabWidth: Int, palette: Palette, scale: CGFloat = 2) {
         self.font = font
+        self.scale = scale
         self.tabWidth = tabWidth
         character = Self.size(of: font)
-        ascent = CTFontGetAscent(font)
+        ascent = Self.measures(of: font).ascent
         plain = [
             kCTFontAttributeName: font, kCTForegroundColorAttributeName: CGColor.of(palette.text),
             kCTLigatureAttributeName: 1,
@@ -39,8 +48,16 @@ public struct CodeType {
         CTFontGetGlyphsForCharacters(font, &letter, &glyph, 1)
         return CGSize(
             width: CTFontGetAdvancesForGlyphs(font, .horizontal, &glyph, nil, 1),
-            height: (CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)).rounded(.up)
+            height: measures(of: font).height
         )
+    }
+
+    /// Of a line in a `Text`, which are whole points.
+    public static func measures(of font: CTFont) -> (ascent: CGFloat, height: CGFloat) {
+        let (ascent, descent) = (CTFontGetAscent(font).rounded(), CTFontGetDescent(font))
+        // The system's own fonts, whose names start with a dot, get a little more room when small.
+        let isRoomy = CTFontGetSize(font) < 24 && (CTFontCopyPostScriptName(font) as String).hasPrefix(".")
+        return (ascent, ascent + descent.rounded(isRoomy ? .up : .toNearestOrAwayFromZero))
     }
 }
 
@@ -62,7 +79,7 @@ public struct TypesetCode {
         )
         let (spaces, code) = pieces.splitAfterIndent
         let indentColumns = spaces.reduce(0) { $0 + $1.text.utf8.count }
-        indent = min(CGFloat(indentColumns) * type.character.width, width * HangingIndent.largestShare)
+        indent = Self.indent(of: indentColumns, character: type.character.width, width: width, scale: type.scale)
 
         guard !code.isEmpty else {
             (rows, backgrounds) = ([], [])
@@ -106,8 +123,38 @@ public struct TypesetCode {
         }
     }
 
+    private static func indent(of columns: Int, character: CGFloat, width: CGFloat, scale: CGFloat) -> CGFloat {
+        min((CGFloat(columns) * character * scale).rounded(.up) / scale, width * HangingIndent.largestShare)
+    }
+
+    /// How many rows a line will have, without making it ready to paint.
+    public static func rowCount(
+        of line: String, font: CTFont, character: CGFloat, tabWidth: Int, width: CGFloat, scale: CGFloat = 2
+    ) -> Int {
+        // Most lines fit, and counting bytes is quick. A tab can be as wide as a whole stop.
+        let tabs = line.utf8.count { $0 == UInt8(ascii: "\t") }
+        if CGFloat(line.utf8.count + tabs * (tabWidth - 1)) * character <= width { return 1 }
+
+        let (spaces, code) = CodePiece.pieces(of: line, spans: [], changes: [], matches: [], tabWidth: tabWidth).splitAfterIndent
+        let text = code.map(\.text).joined()
+        let columns = spaces.reduce(0) { $0 + $1.text.utf8.count }
+        let room = max(width - indent(of: columns, character: character, width: width, scale: scale), character)
+        if CGFloat(text.utf8.count) * character <= room { return 1 }
+
+        let attributes = [kCTFontAttributeName: font] as CFDictionary
+        guard let set = CFAttributedStringCreate(nil, text as CFString, attributes) else { return 1 }
+        let whole = CTLineCreateWithAttributedString(set)
+        if CTLineGetTypographicBounds(whole, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(whole) <= room + 0.01 { return 1 }
+
+        // Core Text would be quicker, but now and then it counts a row less than there will be.
+        return max(NSTextLayoutManager.lines(of: text, font: font, width: room).count, 1)
+    }
+
     /// At least one, because an empty line is as tall as any.
     public var rowCount: Int { max(rows.count, 1) }
+
+    /// Where each row starts, in UTF-16 units from the first letter of the code.
+    var breaks: [Int] { rows.map { CTLineGetStringRange($0).location } }
 
     /// - Parameter origin: The top left corner, where y counts downwards.
     public func draw(at origin: CGPoint, in context: CGContext) {
@@ -132,14 +179,35 @@ public struct TypesetCode {
         if CTLineGetTypographicBounds(whole, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(whole) <= width + 0.01 { return [whole] }
 
         let setter = CTTypesetterCreateWithAttributedString(text)
-        var rows: [CTLine] = []
-        var start = 0
-        while start < length {
-            let count = max(CTTypesetterSuggestLineBreak(setter, start, width), 1)
-            rows.append(CTTypesetterCreateLine(setter, CFRange(location: start, length: count)))
-            start += count
+        // Core Text has its own idea of where to break: it leaves a word alone on the last row, where
+        // a `Text` takes the one before along.
+        let starts = NSTextLayoutManager.lines(of: CFAttributedStringGetString(text) as String, font: type.font, width: width)
+            .map(\.characterRange.location)
+        return zip(starts, starts.dropFirst() + [length]).map { start, end in
+            CTTypesetterCreateLine(setter, CFRange(location: start, length: end - start))
         }
-        return rows
+    }
+}
+
+private extension NSTextLayoutManager {
+    /// Set as in a `Text`.
+    static func lines(of text: String, font: CTFont, width: CGFloat) -> [NSTextLineFragment] {
+        let style = NSMutableParagraphStyle()
+        style.lineBreakStrategy = .standard
+        let content = NSTextContentStorage()
+        let layout = NSTextLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: width, height: 0))
+        container.lineFragmentPadding = 0
+        layout.textContainer = container
+        content.addTextLayoutManager(layout)
+        content.attributedString = NSAttributedString(string: text, attributes: [.font: font, .paragraphStyle: style])
+
+        var lines: [NSTextLineFragment] = []
+        layout.enumerateTextLayoutFragments(from: nil, options: .ensuresLayout) { fragment in
+            lines += fragment.textLineFragments
+            return true
+        }
+        return lines
     }
 }
 

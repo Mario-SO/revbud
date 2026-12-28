@@ -18,16 +18,34 @@ struct GapRow: View {
     /// Where showing a few says as much as showing all.
     private static let few = 24
 
-    private var isShort: Bool { gap.count.map { $0 <= Self.few } ?? false }
+    /// Shows some of the lines, or all.
+    struct Arrow: Hashable {
+        static let width: CGFloat = 22
+
+        let symbol: String
+        let title: String
+        /// Nil shows all the lines.
+        let edge: GapEdge?
+    }
+
+    static func arrows(for gap: Gap, in file: ChangedFile?) -> [Arrow] {
+        if let count = gap.count, count <= few { return [Arrow(symbol: "chevron.up.chevron.down", title: "Show these lines", edge: nil)] }
+        let last = file?.hunks.last?.lines.last?.newNumber
+        let isAtEnd = last.map { gap.start > $0 } ?? false
+
+        var arrows: [Arrow] = []
+        if gap.start > 1 { arrows.append(Arrow(symbol: "chevron.down", title: "Show more below the lines above", edge: .start)) }
+        if gap.count != nil, gap.context != nil || !isAtEnd {
+            arrows.append(Arrow(symbol: "chevron.up", title: "Show more above the lines below", edge: .end))
+        }
+        return arrows
+    }
 
     var body: some View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
-                if isShort {
-                    arrow("chevron.up.chevron.down", "Show these lines", from: nil)
-                } else {
-                    if gap.start > 1 { arrow("chevron.down", "Show more below the lines above", from: .start) }
-                    if gap.count != nil, gap.context != nil || !isAtEnd { arrow("chevron.up", "Show more above the lines below", from: .end) }
+                ForEach(Self.arrows(for: gap, in: session.reader.pullRequest.file(at: path)), id: \.self) { arrow in
+                    GapArrow(title: LocalizedStringKey(arrow.title), symbol: arrow.symbol) { session.open(gap, in: path, from: arrow.edge) }
                 }
             }
             .frame(width: gutter.width - gutter.sign, alignment: .center)
@@ -60,17 +78,8 @@ struct GapRow: View {
         .background(.palette(\.raised).opacity(isHovered ? 1 : 0.6))
     }
 
-    private var isAtEnd: Bool {
-        guard let last = session.reader.pullRequest.file(at: path)?.hunks.last?.lines.last?.newNumber else { return false }
-        return gap.start > last
-    }
-
     private var title: LocalizedStringKey {
         gap.count.map { "^[\($0) unchanged line](inflect: true)" } ?? "Rest of the file"
-    }
-
-    private func arrow(_ symbol: String, _ title: LocalizedStringKey, from edge: GapEdge?) -> some View {
-        GapArrow(title: title, symbol: symbol) { session.open(gap, in: path, from: edge) }
     }
 }
 
@@ -86,7 +95,7 @@ private struct GapArrow: View {
             .labelStyle(.iconOnly)
             .font(.system(size: 9, weight: .bold))
             .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
-            .frame(width: 22, height: 20)
+            .frame(width: GapRow.Arrow.width, height: 20)
             .background(.palette(\.text).opacity(isHovered ? 0.1 : 0), in: .rect(cornerRadius: 5))
             .contentShape(.rect)
             .buttonStyle(.pressed)
