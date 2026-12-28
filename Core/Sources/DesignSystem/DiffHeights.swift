@@ -106,7 +106,8 @@ public struct DiffHeights {
         )
     }
 
-    func span(of place: DiffPlace) -> ClosedRange<CGFloat>? {
+    /// Where a row starts and ends, counted from the top of the diff.
+    public func span(of place: DiffPlace) -> ClosedRange<CGFloat>? {
         guard let index = indexes[place.path], let span = files[index].heights.span(of: place.row) else { return nil }
         return (files[index].top + span.lowerBound)...(files[index].top + span.upperBound)
     }

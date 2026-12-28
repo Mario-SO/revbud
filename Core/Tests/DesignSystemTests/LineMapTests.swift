@@ -60,4 +60,12 @@ struct LineMapTests {
         #expect(lines.place(at: 45, in: "a.swift") == second)
         #expect(lines.place(under: 60) == nil)
     }
+
+    @Test func takesLinesFromADiffThatKnowsWhereTheyAre() {
+        let other = LineMap.Place(path: "b.swift", position: .new(9))
+        lines.show([other: CGRect(x: 0, y: 100, width: 100, height: 20)])
+
+        #expect(lines.place(at: 5) == other)
+        #expect(lines.frame(of: first) == nil)
+    }
 }

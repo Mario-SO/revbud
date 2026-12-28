@@ -54,9 +54,6 @@ struct SteadyScrolling: ViewModifier {
     @Binding var position: ScrollPosition
 
     @Environment(ReadingSession.self) private var session
-    @Environment(Reader.self) private var reader
-    @Environment(Markup.self) private var markup
-    @Environment(ReviewDesk.self) private var desk
     @Environment(\.codeStyle) private var codeStyle
     @Environment(\.isPaneNarrow) private var isPaneNarrow
     @Environment(\.bottomInset) private var bottomInset
@@ -65,19 +62,9 @@ struct SteadyScrolling: ViewModifier {
     @State private var width: CGFloat = 0
 
     func body(content: Content) -> some View {
-        let files = reader.files(in: pane)
-        let hidden = session.commentsOnGitHub
         let page = DiffRuler.Page(
-            files: files,
-            folded: Set(files.map(\.path).filter { reader.isFolded($0, in: pane) }),
-            comments: review.comments.filter { !hidden.contains($0.id) },
-            draft: session.writingPane == pane.id ? markup.draft : nil,
-            discussions: showsDiscussions ? desk.conversation?.discussions.filter(\.isInDiff) ?? [] : [],
-            toggledMessages: session.toggledMessages,
-            style: codeStyle,
-            width: width,
-            isNarrow: isPaneNarrow,
-            bottom: bottomInset + DiffRuler.bottomMargin
+            of: review, in: pane, session: session, showsDiscussions: showsDiscussions,
+            style: codeStyle, width: width, isNarrow: isPaneNarrow, bottomInset: bottomInset
         )
 
         content

@@ -69,6 +69,17 @@ public struct LineBracket: View {
     }
 }
 
+extension LineMark {
+    /// The same bracket, to paint beside a row.
+    public func paintBracket(beside row: CGRect, in color: HexColor, on context: CGContext) {
+        let path = Bracket(opens: opens, closes: closes, lineWidth: stage.lineWidth).path(in: row)
+        context.addPath(path.cgPath)
+        context.setStrokeColor(.of(color, opacity: stage.opacity))
+        context.setLineWidth(stage.lineWidth)
+        context.strokePath()
+    }
+}
+
 /// Always there, and empty for most lines: a view that comes and goes costs more than this does.
 private struct MarkShape: Shape {
     let mark: LineMark?

@@ -58,6 +58,13 @@ public final class LineMap {
         return closest?.place
     }
 
+    /// Takes over from what was drawn before, for a diff that knows where its lines are without
+    /// asking them.
+    public func show(_ lines: [Place: CGRect]) {
+        frames = lines
+        drawn = Set(lines.keys)
+    }
+
     func set(_ frame: CGRect, for place: Place) { frames[place] = frame }
 
     func appear(_ place: Place) { drawn.insert(place) }
