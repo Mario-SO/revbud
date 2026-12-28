@@ -12,6 +12,19 @@ export interface Release {
 /** Every public version, the newest first. The app's version is in Config/Shared.xcconfig. */
 export const releases: Release[] = [
   {
+    version: '0.3.2',
+    date: '2026-12-28',
+    summary: 'More of the themes people know, and many more light ones.',
+    changes: [
+      'Thirteen new themes, nine of them light: VS Code Light, Quiet Light, Alucard, Material Lighter, Noctis Lux, Eva Light, Min Light, Bluloco Light and Kanagawa Lotus.',
+      'The new dark ones are VS Code Dark, Material, SynthWave ’84 and Andromeda.',
+      {
+        was: 'Everforest, Rosé Pine, Ayu Mirage, Palenight and Light Owl were among the themes.',
+        now: 'They made room for better-known ones. If you used one of them, you now have Graphite or GitHub Light.',
+      },
+    ],
+  },
+  {
     version: '0.3.1',
     date: '2026-12-28',
     summary: 'Tabs that drag without the window, and filters for what to open.',
