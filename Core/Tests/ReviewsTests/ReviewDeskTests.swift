@@ -107,6 +107,20 @@ struct ReviewDeskTests {
         #expect(desk.recentReviews.count == 1)
     }
 
+    /// So that nothing is read twice that didn't change.
+    @Test func tellsTheSourceWhichVersionItHas() async {
+        let source = SourceWithMemory(answers: [.fixture(), .fixture(revision: "c41e9b2"), .fixture(revision: "c41e9b2")])
+        let desk = ReviewDesk(source: source, library: LibraryInMemory())
+
+        await desk.open(link)
+        await desk.lookAgain()
+        await desk.lookAgain()
+
+        #expect(await source.known.map { $0?.head.revision.description } == [nil, "7d1f0ac", "c41e9b2"])
+        #expect(desk.review?.pullRequest.head.revision.description == "7d1f0ac")
+        #expect(desk.secondPass?.pullRequest.head.revision == Revision("c41e9b2"))
+    }
+
     /// The library is still being read when the first link is opened, as when revbud starts.
     @Test func waitsForTheLibraryBeforeOpening() async {
         let library = LibraryInMemory()
@@ -336,6 +350,24 @@ private struct SourceInMemory: PullRequestSource {
         _ = try answer.get()
         return conversation ?? Conversation(messages: [Message(id: "1", author: "ines", text: "Ready", date: .distantPast)])
     }
+}
+
+/// Remembers what it was told is known already.
+private actor SourceWithMemory: PullRequestSource {
+    private var answers: [PullRequest]
+    private(set) var known: [PullRequest?] = []
+
+    init(answers: [PullRequest]) { self.answers = answers }
+
+    func pullRequest(at link: PullRequestLink) async throws(PullRequestProblem) -> PullRequest { answers.removeFirst() }
+
+    func pullRequest(at link: PullRequestLink, knowing earlier: PullRequest?) async throws(PullRequestProblem) -> PullRequest {
+        known.append(earlier)
+        return answers.removeFirst()
+    }
+
+    func text(of _: String, in _: PullRequest) async throws(PullRequestProblem) -> String? { nil }
+    func conversation(on _: PullRequest) async throws(PullRequestProblem) -> Conversation { Conversation() }
 }
 
 private actor LibraryInMemory: ReviewLibrary {

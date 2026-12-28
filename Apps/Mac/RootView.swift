@@ -14,6 +14,8 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @AppStorage(OpeningPreference.showsWaitingList) private var showsWaitingList = true
     @AppStorage(TourPreference.isOver) private var isTourOver = false
+    /// When GitHub was asked for the list that is there now.
+    @State private var askedAt = Date.distantPast
 
     var body: some View {
         Group {
@@ -41,8 +43,14 @@ struct RootView: View {
 
     private func askWhatWaits() async {
         guard showsWaitingList, account.connection != nil else { return inbox.clear() }
-        guard inbox.list == nil || desk.review == nil else { return }
+        if inbox.list != nil {
+            // Nobody reads it now, or it is only seconds old.
+            guard desk.review == nil, phase == .active else { return }
+            guard inbox.problem != nil || askedAt.timeIntervalSinceNow < -10 else { return }
+        }
+        let now = Date.now
         await inbox.ask()
+        if inbox.problem == nil { askedAt = now }
     }
 
     /// Opens what the `revbud` command asked for.

@@ -308,7 +308,8 @@ extension ReviewDesk {
 
         let result: Result<PullRequest, PullRequestProblem>
         do throws(PullRequestProblem) {
-            result = .success(try await source.pullRequest(at: link))
+            let earlier = secondPass?.pullRequest ?? review?.pullRequest
+            result = .success(try await source.pullRequest(at: link, knowing: earlier))
         } catch {
             result = .failure(error)
         }

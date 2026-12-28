@@ -207,6 +207,8 @@ extension GitHubAccount {
         hasRead = true
         guard let credentials, let data = try? JSONEncoder().encode(credentials) else {
             store.delete()
+            // What only this account could see goes with it.
+            session.configuration.urlCache?.removeAllCachedResponses()
             return credentials == nil
         }
         return store.write(data)
@@ -283,6 +285,12 @@ struct Credentials: Codable, Sendable {
 }
 
 extension URLSession {
-    /// Private code must not end up in a cache on disk.
-    static let withoutTraces = URLSession(configuration: .ephemeral)
+    /// Private code must not end up in a cache on disk. In memory GitHub's last answers are kept,
+    /// so that it can say they still hold instead of sending them again.
+    static let withoutTraces: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        // The system keeps no single answer larger than a twentieth of this.
+        configuration.urlCache = URLCache(memoryCapacity: 32 << 20, diskCapacity: 0)
+        return URLSession(configuration: configuration)
+    }()
 }

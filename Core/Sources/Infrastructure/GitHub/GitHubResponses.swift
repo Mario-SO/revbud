@@ -4,9 +4,14 @@ import PullRequests
 /// The parts of GitHub's JSON that are used, and how they become domain values.
 
 struct PullRequestResponse: Decodable {
+    struct Repository: Decodable {
+        let visibility: String?
+    }
+
     struct Branch: Decodable {
         let ref: String
         let sha: String
+        var repo: Repository?
     }
 
     struct User: Decodable {
@@ -26,6 +31,18 @@ struct PullRequestResponse: Decodable {
     let draft: Bool?
     let merged: Bool?
 
+    /// Whether everyone can see it, and not only the members of an organization.
+    var isPublic: Bool { base.repo?.visibility == "public" }
+
+    /// Whether these files are all there is, line by line.
+    func addsUp(to files: [ChangedFile]) -> Bool {
+        var (added, removed) = (0, 0)
+        for line in files.lazy.flatMap(\.hunks).flatMap(\.lines) {
+            if line.kind == .added { added += 1 } else if line.kind == .removed { removed += 1 }
+        }
+        return files.count == changedFiles && added == additions && removed == deletions
+    }
+
     func pullRequest(at link: PullRequestLink, files: [ChangedFile]) -> PullRequest {
         PullRequest(
             link: link,
@@ -38,6 +55,55 @@ struct PullRequestResponse: Decodable {
             description: body ?? "",
             state: merged == true ? .merged : state == "closed" ? .closed : draft == true ? .draft : .open
         )
+    }
+}
+
+/// The same as `PullRequestResponse`, the way GitHub answers a question.
+struct PullRequestAnswer: Decodable {
+    struct Repository: Decodable {
+        let visibility: String
+        let pullRequest: PullRequest?
+    }
+
+    struct Author: Decodable {
+        let __typename: String
+        let login: String
+    }
+
+    struct PullRequest: Decodable {
+        let title: String
+        let body: String
+        let state: String
+        let isDraft: Bool
+        let changedFiles: Int
+        let additions: Int
+        let deletions: Int
+        let author: Author?
+        let baseRefName: String
+        let baseRefOid: String
+        let headRefName: String
+        let headRefOid: String
+    }
+
+    let repository: Repository?
+
+    var response: PullRequestResponse? {
+        guard let repository, let found = repository.pullRequest else { return nil }
+        return PullRequestResponse(
+            title: found.title, user: found.author?.user,
+            base: .init(ref: found.baseRefName, sha: found.baseRefOid, repo: .init(visibility: repository.visibility.lowercased())),
+            head: .init(ref: found.headRefName, sha: found.headRefOid),
+            changedFiles: found.changedFiles, additions: found.additions, deletions: found.deletions, body: found.body,
+            state: found.state == "OPEN" ? "open" : "closed", draft: found.isDraft, merged: found.state == "MERGED"
+        )
+    }
+}
+
+private extension PullRequestAnswer.Author {
+    /// Everywhere else GitHub marks bots by their name, and calls its own just Copilot.
+    var user: PullRequestResponse.User {
+        let name = __typename != "Bot" ? login : login == "copilot-swe-agent" ? "Copilot" : "\(login)[bot]"
+        return PullRequestResponse.User(login: name, type: __typename)
     }
 }
 
