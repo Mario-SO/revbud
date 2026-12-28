@@ -17,16 +17,16 @@ struct ReviewBar: View {
     var body: some View {
         // Writing a comment has a main action of its own.
         if markup.draft == nil, !review.comments.isEmpty || reader.files.contains(where: { !$0.hunks.isEmpty }) {
-            GrowingLeftwards(growth: canPost ? reveal.growth : 0) {
+            GrowingRightwards(growth: canPost ? reveal.growth : 0) {
                 HStack(spacing: 10) {
-                    // Also without a comment, because a review may only approve.
-                    if canPost { PostButton(review: review, reveal: $reveal) }
                     comments
                     // The way out is never what gives way.
                     if !review.comments.isEmpty { CopyPromptButton(review: review).fixedSize() }
+                    // Also without a comment, because a review may only approve.
+                    if canPost { PostButton(review: review, reveal: $reveal) }
                 }
-                .padding(.leading, canPost ? 7 : 14)
-                .padding(.trailing, review.comments.isEmpty ? 14 : 7)
+                .padding(.leading, 14)
+                .padding(.trailing, canPost || !review.comments.isEmpty ? 7 : 14)
                 .frame(height: 44)
                 .glassEffect(.regular, in: .capsule)
             }
@@ -52,9 +52,9 @@ struct ReviewBar: View {
     }
 }
 
-/// Centres a bar as if it hadn't grown, and lets it grow to the left from there, so that nothing
-/// in it moves. Where there is no room on the left, it moves as far as it has to.
-private struct GrowingLeftwards: Layout {
+/// Centres a bar as if it hadn't grown, and lets it grow to the right from there, so that nothing
+/// in it moves. Where there is no room on the right, it moves as far as it has to.
+private struct GrowingRightwards: Layout {
     var growth: CGFloat
 
     var animatableData: CGFloat {
@@ -70,7 +70,7 @@ private struct GrowingLeftwards: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let bar = subviews.first else { return }
         let width = bar.sizeThatFits(ProposedViewSize(bounds.size)).width
-        let left = bounds.midX - (width - growth) / 2 - growth
+        let left = min(bounds.midX - (width - growth) / 2, bounds.maxX - width)
         bar.place(at: CGPoint(x: max(bounds.minX, left), y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
     }
 }

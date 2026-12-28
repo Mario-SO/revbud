@@ -7,8 +7,8 @@ import SwiftUI
 /// Posts the comments to GitHub. It is only GitHub's mark until the pointer or the keyboard is on
 /// it, and then says what it will do. It says how that went in the same place.
 ///
-/// The mark stays where it is and the words come out to its left, so nothing moves under the
-/// pointer.
+/// It is the last thing in the bar. The mark stays where it is and the words come out to its
+/// right, so nothing moves under the pointer.
 struct PostButton: View {
     let review: Review
     @Binding var reveal: Reveal
@@ -40,12 +40,12 @@ struct PostButton: View {
         // The words are cut off by the edge and never squeezed.
         Uncovered(width: Self.markWidth + reveal.growth) {
             HStack(spacing: 0) {
-                menu
                 Button { press(step) } label: { label(for: step) }
                     .buttonStyle(.pressed)
                     .focused($focus, equals: .button)
                     .accessibilityLabel(step.title(isOwn: isOwn))
                     .help(step == .posted ? "Open on GitHub" : "\(step.title(isOwn: isOwn)) (\(WindowCommand.postComments.keys))")
+                menu
             }
             .fixedSize()
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { reveal.width = $0 - Self.markWidth }
@@ -70,17 +70,7 @@ struct PostButton: View {
     // MARK: What it says
 
     private func label(for step: Step) -> some View {
-        HStack(spacing: 7) {
-            ZStack(alignment: .trailing) {
-                // Everything it says from the click on takes up room, so its width stays.
-                ForEach(step.titlesToCome(after: session.sent?.count), id: \.self) { Text($0).hidden() }
-                Text(step.title(isOwn: isOwn))
-            }
-            .font(.system(size: 13, weight: .medium))
-            .lineLimit(1)
-            .modifier(Fading(isShown: reveal.isOpen, reducesMotion: reducesMotion))
-            .padding(.leading, 4)
-
+        HStack(spacing: 5) {
             ZStack {
                 switch step {
                 case .posting: ProgressView().controlSize(.small)
@@ -91,6 +81,16 @@ struct PostButton: View {
                 }
             }
             .frame(width: Self.markWidth, height: 30)
+
+            ZStack(alignment: .leading) {
+                // Everything it says from the click on takes up room, so its width stays.
+                ForEach(step.titlesToCome(after: session.sent?.count), id: \.self) { Text($0).hidden() }
+                Text(step.title(isOwn: isOwn))
+            }
+            .font(.system(size: 13, weight: .medium))
+            .lineLimit(1)
+            .modifier(Fading(isShown: reveal.isOpen, reducesMotion: reducesMotion))
+            .padding(.trailing, 4)
         }
         .foregroundStyle(.palette(\.text))
         .contentShape(.rect)
@@ -101,7 +101,7 @@ struct PostButton: View {
             .menuStyle(.quiet)
             .focused($focus, equals: .menu)
             .help("Approve or request changes")
-            .padding(.leading, 4)
+            .padding(.trailing, 4)
             .modifier(Fading(isShown: reveal.isOpen, reducesMotion: reducesMotion))
             .allowsHitTesting(reveal.isOpen)
             .disabled(session.isPosting)
@@ -139,11 +139,17 @@ struct PostButton: View {
 
     private var hasNews: Bool { [.posting, .posted, .trouble].contains(step) }
 
+    /// The words have a long way to come out, so they start gently and take 280 ms, or it looks
+    /// like a jump. They leave sooner than they came: nobody is reading them any more. Springs,
+    /// because they turn round at the speed they have.
+    private static let opening = Animation.smooth(duration: 0.35)
+    private static let closing = Animation.smooth(duration: 0.25)
+
     /// Turns round from where it is when the pointer leaves halfway.
     private func open(animated: Bool) {
         let isOpen = isHovered || focus != nil || hasNews
         guard reveal.isOpen != isOpen else { return }
-        var transaction = Transaction(animation: reducesMotion ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.18))
+        var transaction = Transaction(animation: reducesMotion ? nil : isOpen ? Self.opening : Self.closing)
         if !animated {
             transaction.animation = nil
             transaction.disablesAnimations = true
@@ -185,8 +191,8 @@ extension PostButton {
     }
 }
 
-/// As much of something as its right end needs. It is a layout and not a frame because the bar has
-/// to know how wide it is on the way, and a frame only tells where it is going.
+/// As much of something as there is room for, from its left end on. It is a layout and not a frame
+/// because the bar has to know how wide it is on the way, and a frame only tells where it is going.
 private struct Uncovered: Layout {
     var width: CGFloat
 
@@ -200,7 +206,7 @@ private struct Uncovered: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: .unspecified)
+        subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: .unspecified)
     }
 }
 
