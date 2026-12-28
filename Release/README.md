@@ -19,4 +19,4 @@ Without `--publish` it only prepares the files, in `build/release/versions`. If 
 - Bun, and Wrangler signed in to the Cloudflare account with the bucket.
 - The private update key, in the login keychain under Sparkle’s item with the account `revbud`. Its public half is in [updates.plist](updates.plist). Keep a copy off this Mac, in a password manager: without the key, installed copies can never be updated. Sparkle’s `generate_keys --account revbud -x <file>` exports it and `-f` imports it.
 
-The daily check doesn’t open a window. The app menu and the page where reviews are opened offer “Update to …” instead. Builds from Xcode carry no update address, so they never replace themselves.
+The daily check doesn’t open a window. The app menu and the page where reviews are opened offer the update instead. Builds from Xcode carry no update address, so they never replace themselves.

@@ -43,7 +43,12 @@ struct OpeningView: View {
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 10) {
                 if let version = updater.available {
-                    Button("Update to \(version)…") { updater.check() }
+                    Button { updater.check() } label: {
+                        HStack(spacing: 5) {
+                            Text("Update to \(version)")
+                            Image(systemName: "arrow.up").imageScale(.small).fontWeight(.semibold).accessibilityHidden(true)
+                        }
+                    }
                         .buttonStyle(.bordered)
                         .buttonBorderShape(.capsule)
                 }
