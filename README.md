@@ -1,42 +1,93 @@
-# revbud
+<div align="center">
+  <a href="https://revbud.app"><img src="website/public/icon-256.webp" width="128" height="128" alt="revbud’s icon: a smiling face, half red with a minus for an eye, half green with a plus"></a>
 
-Review a pull request, then post your comments to GitHub, or hand them to your coding agent as one prompt.
+  <h1>revbud</h1>
 
-Paste a pull request link, read the diff, mark lines and say what should change. revbud numbers your comments and turns them into one prompt to paste into Claude Code, Codex or whatever you use. When new commits arrive, the second pass shows what happened to the code under each comment.
+  <p><strong>Looks good to me. Except line 9.</strong></p>
+  <p>Review a pull request, then post your comments to GitHub,<br>or hand them to your coding agent as one prompt.</p>
 
-Public pull requests need no account. For private ones, connect GitHub in the Mac app’s settings. Nothing is posted to GitHub until you press the button or the key for it, and you can turn posting off there so that revbud only reads.
+  <p>
+    <a href="https://github.com/Mario-SO/revbud/tags"><img src="https://img.shields.io/github/v/tag/Mario-SO/revbud?sort=semver&amp;style=flat-square&amp;label=version&amp;color=0fa858" alt="Latest version"></a>
+    <a href="https://revbud.app"><img src="https://img.shields.io/badge/macOS-27-1f2328?style=flat-square&amp;logo=apple&amp;logoColor=white" alt="macOS 27"></a>
+    <a href="Core/Package.swift"><img src="https://img.shields.io/badge/Swift-6-F05138?style=flat-square&amp;logo=swift&amp;logoColor=white" alt="Swift 6"></a>
+    <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Shield-0969da?style=flat-square" alt="License: PolyForm Shield"></a>
+  </p>
 
-The Mac app is at [revbud.app](https://revbud.app). It needs macOS 27 and Apple silicon.
+  <p>
+    <a href="https://revbud.app/download/latest"><strong>Download for Mac</strong></a> ·
+    <a href="https://revbud.app">Website</a> ·
+    <a href="#build">Build it yourself</a>
+  </p>
+  <p><sub>Needs macOS 27 and Apple silicon.</sub></p>
 
-## Three apps
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/comments-dark.webp">
+    <img src=".github/readme/comments-light.webp" width="880" alt="A pull request open in revbud, with a numbered comment under a marked line and a button to copy the prompt">
+  </picture>
+</div>
 
-| | How it is used |
-|---|---|
-| **Mac** | Keyboard and pointer. Files in as many panes as you like, with keys that follow Vim. Drag across lines, press `c`, write. |
-| **iPad** | Pencil and touch. One file at a time, with a margin beside it for comments. |
-| **iPhone** | One hand. Tap the first and last line, and write in a sheet. |
+## How it works
 
-On the Mac:
+1. **Paste** a pull request link and read the diff.
+2. **Mark** lines and say what should change. revbud numbers your comments.
+3. **Send** them to GitHub, or copy one prompt for Claude Code, Codex or whatever you use.
+4. **Look again** when new commits arrive. The second pass shows what happened to the code under each comment.
 
-- **Read** side by side or in one column, with syntax colours and the changed words marked. Mark files as viewed as you go.
+Public pull requests need no account. For private ones, connect GitHub in the Mac app’s settings. There is no server: the app talks to GitHub directly.
+
+> [!NOTE]
+> Nothing is posted to GitHub until you press the button or the key for it. You can turn posting off in Settings, so that revbud only reads.
+
+## On the Mac
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/panes-dark.webp">
+    <img src=".github/readme/panes-light.webp" width="880" alt="Files of one pull request arranged side by side in panes">
+  </picture>
+</div>
+
+### Read
+
+- **Side by side or in one column**, with syntax colours and the changed words marked. Mark files as viewed as you go.
 - **See more** than the changes: open the unchanged lines around them, or the whole file. Hide changes that are only whitespace.
 - **Catch up** on the description, the checks and what others said, beside the diff and under the lines it is about.
-- **Comment** on lines, on a file or on the whole pull request.
-- **Arrange** files in panes. ⌘D splits. Drag a file from the sidebar, or a pane by its top bar, and the others make room before you let go: at a side of a pane, along a whole side of the window, or in the place of another. Escape puts it back.
-- **Use tabs** if you prefer them to one long scroll: Settings › Reading. Each file you open gets a tab, each pane has its own, and a tab can be dragged along its row, to another pane, or to a side to split.
-- **Hide** what you don't review: generated files, tests, docs, or any pattern written as in `.gitignore`. Right-click a file or folder to hide it in that project.
-- **Hide the sidebar** with ⌘/ and the code has the whole window. Point at the left edge to see it for a moment.
-- **Find** a file with ⌘P, any command with ⌘K and text in the diff with ⌘F.
+- **Hide** what you don’t review: generated files, tests, docs, or any pattern written as in `.gitignore`. Right-click a file or folder to hide it in that project.
+
+### Comment
+
+- **Write** on lines, on a file or on the whole pull request. Drag across lines, press `c`, write.
+- **Post** to GitHub with `⌥⌘P`, each comment under the lines it is about, and read on. Approve or request changes from the menu beside the button. It takes a token that may write to pull requests.
+
+### Get around
+
 - **Pick up** the pull requests waiting for your review, listed where you open one.
+- **Find** a file with `⌘P`, any command with `⌘K` and text in the diff with `⌘F`.
 - **Open a line in your editor** with `gf`: Zed, Cursor, VS Code, a JetBrains one, Neovim in your terminal, or a command of your own.
-- **Post your comments** to GitHub with ⌥⌘P, each under the lines it is about, and read on. Approve or request changes from the menu beside the button. It takes a token that may write to pull requests.
-- **Make it yours** with 28 themes, your own accent, and the font you code in.
+
+### Make it yours
+
+- **Panes:** `⌘D` splits. Drag a file from the sidebar, or a pane by its top bar, and the others make room before you let go. Escape puts it back.
+- **Tabs**, if you prefer them to one long scroll: Settings › Reading. Drag one along its row, to another pane, or to a side to split.
+- **Sidebar:** hide it with `⌘/` and the code has the whole window. Point at the left edge to see it for a moment.
+- **Looks:** 28 themes, your own accent, and the font you code in.
 
 The first time it opens, a short tour lets you pick a theme, practise on a small pull request and connect GitHub. Help › Welcome Tour brings it back.
 
-Press `?` to see every key. The first ones to know: `j` `k` move by line, `]c` `[c` by change, `]f` `[f` by file, `J` `K` mark lines, `c` comments on them, `m` marks a file as viewed, `⌃w` commands panes.
+## Keys
 
-The three apps share the same rules about pull requests, comments and prompts. They share no screens.
+They follow Vim. Press `?` in the app to see every one.
+
+| Key | What it does |
+|---|---|
+| `j` `k` | Move by line |
+| `]c` `[c` | Move by change |
+| `]f` `[f` | Move by file |
+| `J` `K` | Mark lines |
+| `c` | Comment on them |
+| `m` | Mark a file as viewed |
+| `gf` | Open the line in your editor |
+| `⌃w` | Command panes |
 
 ## From a terminal
 
@@ -50,6 +101,25 @@ revbud owner/repo#123   # any other, or its link
 
 It also tells revbud where that repository is, so `gf` can open its files.
 
+## Three apps
+
+| | How it is used |
+|---|---|
+| **Mac** | Keyboard and pointer. Files in as many panes as you like, with keys that follow Vim. |
+| **iPad** | Pencil and touch. One file at a time, with a margin beside it for comments. |
+| **iPhone** | One hand. Tap the first and last line, and write in a sheet. |
+
+They share the same rules about pull requests, comments and prompts. They share no screens. The Mac app is the one you can download today.
+
+<details>
+<summary><strong>Not built yet</strong></summary>
+
+- Connecting GitHub on iPhone and iPad. The sign-in is in `Core`; only the screens are missing.
+- Panes, search, filters, whole files, the conversation and posting on iPhone and iPad.
+- Answering a thread that is already on GitHub.
+- Choosing your own keys.
+
+</details>
 
 ## Build
 
@@ -71,18 +141,7 @@ MAC_SIGN_IDENTITY = Apple Development
 
 The second line is for the Mac app. Without it the Keychain asks about your GitHub sign-in after every build.
 
-## Not built yet
-
-- Connecting GitHub on iPhone and iPad. The sign-in is in `Core`; only the screens are missing.
-- Panes, search, filters, whole files, the conversation and posting on iPhone and iPad.
-- Answering a thread that is already on GitHub.
-- Choosing your own keys.
-
-## Docs
-
-- [AGENTS.md](AGENTS.md): how to work on the code.
-- [Release/README.md](Release/README.md): how to publish a version of the Mac app.
-- [website/README.md](website/README.md): revbud.app.
+[AGENTS.md](AGENTS.md) says how to work on the code, [Release/README.md](Release/README.md) how to publish a version of the Mac app, and [website/README.md](website/README.md) is about revbud.app.
 
 ## License
 
