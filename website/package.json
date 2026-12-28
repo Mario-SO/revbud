@@ -9,7 +9,8 @@
     "check": "astro check && tsc --project tsconfig.worker.json",
     "test": "bun test tests",
     "preview": "bun run build && wrangler dev --local --port 4391 --upstream-protocol https",
-    "og": "swift scripts/og.swift",
+    "og": "swift scripts/draw.swift scripts/og.html public/og.png 1200 630",
+    "installer": "scripts/installer.sh",
     "deploy": "bun run check && bun run test && bun run build && wrangler deploy"
   },
   "dependencies": {

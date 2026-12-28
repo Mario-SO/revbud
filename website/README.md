@@ -37,7 +37,7 @@ bunx wrangler d1 execute revbud-downloads --remote --command "select * from dail
 
 ## Clips
 
-The recordings in `public/clips` are the real Mac app showing an invented pull request, each in GitHub Light and in Graphite. The page shows the one that fits it, whatever its theme. `src/data/clips/*.json` has the keys written under each and the second they are pressed, for both, so a new take has to keep to the same times. `bun run og` draws `public/og.png`, the picture shown with a link.
+The recordings in `public/clips` are the real Mac app showing an invented pull request, each in GitHub Light and in Graphite. The page shows the one that fits it, whatever its theme. `src/data/clips/*.json` has the keys written under each and the second they are pressed, for both, so a new take has to keep to the same times. `bun run og` draws `public/og.png`, the picture shown with a link. `bun run installer` draws what is behind the icons in the Mac app’s disk image.
 
 ## Email
 
