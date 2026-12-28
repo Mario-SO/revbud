@@ -1,3 +1,4 @@
+import Appearance
 import DesignSystem
 import PullRequests
 import Reading
@@ -6,251 +7,138 @@ import SwiftUI
 
 /// The files of one pane in one continuous scroll. Drag across lines to mark them, or move with
 /// the keyboard.
+///
+/// A view for each line is too slow to scroll, so `DiffPage` paints them. What people write
+/// between them, and what they click, are views.
 struct DiffView: View {
     let review: Review
     let pane: ReadingPane
 
     @Environment(ReadingSession.self) private var session
-    @Environment(Reader.self) private var reader
-    @Environment(Markup.self) private var markup
     @Environment(\.codeStyle) private var codeStyle
+    @Environment(\.palette) private var palette
+    @Environment(\.isPaneNarrow) private var isPaneNarrow
     @Environment(\.bottomInset) private var bottomInset
-
-    @State private var lines = LineMap()
-    @State private var bar = SteadyScrollBar()
-    @State private var visible = CGRect.zero
-    @State private var height: CGFloat = 0
-    /// While fingers move the view it may go past the end, and springs back on its own.
-    @State private var isAtRest = true
-    @State private var position = ScrollPosition()
-    /// How far down the view the cursor goes once the lines there have been drawn. Not a place in
-    /// the content: that changes while lines nobody has seen yet are measured.
-    @State private var goal: CGFloat?
+    @Environment(\.headerTrailingInset) private var trailingInset
+    @Environment(\.fontResolutionContext) private var fonts
+    @AppStorage(ReadingPreference.showsDiscussions) private var showsDiscussions = true
+    @State private var width: CGFloat = 0
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        ScrollViewReader { scroll in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
-                    ForEach(reader.files(in: pane)) { file in
-                        FileSection(review: review, file: file, pane: pane, lines: lines)
-                    }
-                }
-                .tracksLines()
-                .gesture(marking, isEnabled: reader.carried == nil)
-                // Reviews are read beside the agent, so the click that brings the window forward counts.
-                .allowsWindowActivationEvents(true)
-                .padding(.bottom, bottomInset + DiffRuler.bottomMargin)
-                .slimScrollBar(bar.scroller)
-            }
-            .modifier(SteadyScrolling(review: review, pane: pane, lines: lines, bar: bar, scroll: scroll, position: $position))
-            .onScrollGeometryChange(for: CGRect.self) { geometry in
-                geometry.uncoveredRect
-            } action: { old, rect in
-                visible = rect
-                if isAtRest, height > 0, rect.minY > 0, rect.maxY > height + 1 { position.scrollTo(edge: .bottom) }
-                if old.width > 0, old.width != rect.width { keepPlace(in: scroll) }
-                if goal != nil { Task { reachGoal() } }
-                // Not with `onChange`, which would go through every file again with each frame.
-                if old.minY != rect.minY, isScrolledByHand { followScroll() }
-            }
-            .onScrollGeometryChange(for: CGFloat.self, of: \.contentSize.height) { height = $1 }
-            .scrollPosition($position)
-            .onScrollPhaseChange { _, phase in
-                isAtRest = phase == .idle
-                if isAtRest { followScroll() }
-            }
-            .onChange(of: codeStyle) { Task { keepPlace(in: scroll) } }
-            // Lines came in above or went, as when whitespace is hidden.
-            .onChange(of: reader.pullRequest.files) { Task { keepPlace(in: scroll) } }
-            .modifier(Following(pane: pane) { bring($0, into: scroll) })
-        }
-        .background(.palette(\.background))
-        .modifier(DiffKeyboard(pane: pane, isFocused: $isFocused))
-        .onAppear {
-            pane.cursorOnScreen = cursorOnScreen
-            pane.scrollHalfScreens = scrollHalfScreens
-            pane.topOnScreen = topOnScreen
-        }
-        .onDisappear {
-            pane.cursorOnScreen = { $0 }
-            pane.scrollHalfScreens = { _ in }
-            pane.topOnScreen = { nil }
-        }
+        DiffScroll(sight: sight, jump: pane.jump, pane: pane, session: session) { isFocused = true }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+            .background(.palette(\.background))
+            .modifier(DiffKeyboard(pane: pane, isFocused: $isFocused))
     }
 
-    // MARK: What is in view
+    private var sight: DiffPage.Sight {
+        let (reader, markup) = (session.reader, session.markup)
+        let page = DiffRuler.Page(
+            of: review, in: pane, session: session, showsDiscussions: showsDiscussions,
+            style: codeStyle, width: width, isNarrow: isPaneNarrow, bottomInset: bottomInset
+        )
+        // Few files have any, and the others needn't be looked through.
+        let marked = Set(review.comments.compactMap(\.subject.path) + [markup.selection?.path, markup.draft?.subject.path].compactMap(\.self))
+        let hidden = session.commentsOnGitHub
+        let outcomes = session.desk.secondPass?.outcomes
 
-    private func cursorOnScreen(_ cursor: DiffCursor?) -> DiffCursor? {
-        if let cursor {
-            // A folded file has no line to look for.
-            guard let position = cursor.position else { return cursor }
-            if let frame = lines.frame(of: .init(path: cursor.path, position: position)), readable.intersects(frame) {
-                return cursor
-            }
-        }
-        return lines.place(under: readable.minY).map { DiffCursor(path: $0.path, position: $0.position) } ?? cursor
-    }
-
-    /// What to come back to when another tab shows here for a while.
-    private func topOnScreen() -> ReadingPane.Sight? {
-        guard let place = lines.place(under: readable.minY), let frame = lines.frame(of: place) else { return nil }
-        let share = (frame.minY - visible.minY) / max(1, visible.height - frame.height)
-        return .init(cursor: DiffCursor(path: place.path, position: place.position), share: share)
-    }
-
-    // MARK: Scrolling
-
-    /// What can be read: below the header that sticks to the top.
-    private var readable: CGRect {
-        visible.divided(atDistance: WindowLayout.headerHeight, from: .minYEdge).remainder
-    }
-
-    /// The first line in view, to come back to when the pane changes width and lines wrap anew.
-    @State private var topLine: LineMap.Place?
-    @State private var isScrolledByHand = true
-    @State private var settling: Task<Void, Never>?
-
-    private func followScroll() {
-        isScrolledByHand = true
-        // Lines say where they went after this.
-        Task {
-            guard isScrolledByHand else { return }
-            topLine = lines.place(under: readable.minY)
-            pane.path = topLine?.path ?? pane.path
-        }
-    }
-
-    /// Scrolling that nobody did by hand says nothing about what is being read, until it is over.
-    private func settle() {
-        isScrolledByHand = false
-        settling?.cancel()
-        settling = Task {
-            guard (try? await Task.sleep(for: .milliseconds(80))) != nil else { return }
-            topLine = lines.place(under: readable.minY)
-            isScrolledByHand = true
-        }
-    }
-
-    /// Counts in points and not in lines, so nothing is skipped where lines wrap or a comment
-    /// is long. The cursor keeps its height on screen, and goes on to the end when scrolling can't.
-    private func scrollHalfScreens(_ count: Int) {
-        let clear = readable.divided(atDistance: bottomInset, from: .maxYEdge).remainder
-        let line = pane.cursorOnScreen(pane.cursor).flatMap { cursor in
-            cursor.position.flatMap { lines.frame(of: .init(path: cursor.path, position: $0)) }
-        }
-        let distance = CGFloat(count) * clear.height / 2
-        let top = min(max(visible.minY + distance, 0), max(0, height - visible.height))
-
-        // Not at the very edge, where all there is to see of a line may be a sliver.
-        let edge = min(codeStyle.size, clear.height / 2)
-        let place = min(max(line?.midY ?? clear.minY, clear.minY + edge), clear.maxY - edge)
-        goal = place + distance - top
-        if abs(top - visible.minY) < 1 { return reachGoal() }
-        settle()
-        position.scrollTo(y: top)
-    }
-
-    private func reachGoal() {
-        guard let goal = goal.map({ $0 + visible.minY }) else { return }
-        self.goal = nil
-        let side = pane.cursor?.side ?? .new
-        let x = reader.isSplitDiff ? visible.width * (side == .old ? 0.25 : 0.75) : nil
-
-        // Without a line there are only folded files, a header each.
-        guard let place = lines.place(at: goal, x: x) else { return reader.move(.lines(goal < visible.midY ? -5 : 5)) }
-        reader.place(DiffCursor(path: place.path, position: place.position, side: side), in: pane)
-        session.followCursor()
-    }
-
-    private func keepPlace(in scroll: ScrollViewProxy) {
-        guard let topLine else { return }
-        settle()
-        let row = reader.pullRequest.file(at: topLine.path)?.row(of: topLine.position, isSplit: reader.isSplitDiff)
-        let top = UnitPoint(x: 0, y: WindowLayout.headerHeight / max(1, visible.height))
-        scroll.scrollTo(DiffPlace(path: topLine.path, row: row), anchor: top)
-    }
-
-    private func bring(_ jump: ReadingPane.Jump, into scroll: ScrollViewProxy) {
-        let file = reader.pullRequest.file(at: jump.cursor.path)
-        let row = jump.cursor.position.flatMap { file?.row(of: $0, isSplit: reader.isSplitDiff) }
-
-        // Nothing slides: a jump comes from a key or a click on a name, many times a minute.
-        settle()
-        switch jump.placement {
-        case .top:
-            let place = DiffPlace(path: jump.cursor.path, row: nil)
-            scroll.scrollTo(place, anchor: .top)
-            // Files that fold with the same key are only out of the way the second time.
-            Task { scroll.scrollTo(place, anchor: .top) }
-        case .middle:
-            let place = DiffPlace(path: jump.cursor.path, row: row)
-            scroll.scrollTo(place, anchor: .center)
-            // A line that wasn't there yet, as after a very long comment, is only found the second time.
-            Task { scroll.scrollTo(place, anchor: .center) }
-        case .back(let share):
-            let place = DiffPlace(path: jump.cursor.path, row: row)
-            scroll.scrollTo(place, anchor: UnitPoint(x: 0, y: share))
-            Task { scroll.scrollTo(place, anchor: UnitPoint(x: 0, y: share)) }
-        case .anywhere:
-            bringNearest(jump.cursor, row: row, into: scroll)
-        }
-    }
-
-    /// Scrolls just enough, and leaves a few lines beyond the cursor.
-    private func bringNearest(_ cursor: DiffCursor, row: DiffRow.ID?, into scroll: ScrollViewProxy) {
-        let place = DiffPlace(path: cursor.path, row: row)
-        guard
-            let position = cursor.position,
-            let frame = lines.frame(of: .init(path: cursor.path, position: position))
-        else { return scroll.scrollTo(place, anchor: .center) }
-
-        let room = min(codeStyle.size * 1.6 * 4, readable.height / 4)
-        if frame.minY - room < readable.minY {
-            let top = (WindowLayout.headerHeight + room) / max(1, visible.height)
-            scroll.scrollTo(place, anchor: UnitPoint(x: 0, y: top))
-        } else if frame.maxY + room > readable.maxY - bottomInset {
-            let bottom = (visible.height - bottomInset - room) / max(1, visible.height)
-            scroll.scrollTo(place, anchor: UnitPoint(x: 0, y: bottom))
-        }
-    }
-
-    // MARK: Marking
-
-    /// A click marks one line; dragging, or clicking again with Shift, marks up to there.
-    private var marking: some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .named(LineMap.space))
-            .onChanged { drag in
-                reader.focus(pane)
-                // Not from the header, which carries the pane.
-                guard !session.isWriting, drag.startLocation.y > readable.minY else { return }
-                isFocused = true
-                reader.isMarking = false
-
-                // A drag stays on the side of the diff it started on.
-                let x = reader.isSplitDiff ? drag.startLocation.x : nil
-                let isExtending = NSEvent.modifierFlags.contains(.shift)
-                guard let start = lines.place(at: drag.startLocation.y, x: x) else { return }
-
-                if !isExtending { markup.mark(start.position, in: start.path, extending: false) }
-                if let end = lines.place(at: drag.location.y, x: x, in: start.path) {
-                    markup.mark(end.position, in: start.path, extending: true)
-                    reader.place(DiffCursor(path: end.path, position: end.position, side: side(at: x)), in: pane)
-                }
-            }
-    }
-
-    private func side(at x: CGFloat?) -> Motion.Side {
-        x.map { $0 < visible.width / 2 ? .old : .new } ?? .new
+        return DiffPage.Sight(
+            page: page,
+            paper: DiffPage.Paper(
+                palette: palette, font: codeStyle.font.resolve(in: fonts).ctFont,
+                numberFont: codeStyle.font(scaledBy: 0.88).resolve(in: fonts).ctFont,
+                contextFont: codeStyle.font(scaledBy: 0.86).resolve(in: fonts).ctFont, tabWidth: codeStyle.tabWidth
+            ),
+            viewed: Set(page.files.filter(review.hasViewed).map(\.path)),
+            showsWholeFiles: reader.showsWholeFiles,
+            trailingInset: trailingInset,
+            numbers: Dictionary(page.comments.map { ($0.id, markup.number(of: $0, in: review)) }) { first, _ in first },
+            outcomes: Dictionary(page.discussions.compactMap { discussion in
+                review.comment(startingWith: discussion).flatMap { outcomes?[$0.id]?.label }.map { (discussion.id, $0) }
+            }) { first, _ in first },
+            marks: Dictionary(page.files.filter { marked.contains($0.path) }.map { file in
+                (file.path, LineMarks(in: file, of: review, markup: markup, notesFollowLines: true, leavingOut: hidden))
+            }) { first, _ in first },
+            matches: reader.matches,
+            cursor: pane.cursor,
+            isActive: reader.focusedPane === pane && !reader.isInFileList
+        )
     }
 }
 
-/// Goes where the pane goes. Apart from the diff, so that a key doesn't go through every file again.
-private struct Following: ViewModifier {
+private struct DiffScroll: NSViewRepresentable {
+    let sight: DiffPage.Sight
+    let jump: ReadingPane.Jump?
     let pane: ReadingPane
-    let jump: (ReadingPane.Jump) -> Void
+    let session: ReadingSession
+    let takeKeyboard: () -> Void
 
-    func body(content: Content) -> some View {
-        content.onChange(of: pane.jump, initial: true) { if let place = pane.jump { jump(place) } }
+    @Environment(\.syntaxHighlighter) private var highlighter
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let view = NSScrollView()
+        view.documentView = DiffPage(of: pane, in: session)
+        view.hasVerticalScroller = true
+        view.automaticallyAdjustsContentInsets = false
+        view.drawsBackground = false
+        view.contentView.postsBoundsChangedNotifications = true
+        view.contentView.postsFrameChangedNotifications = true
+        return view
+    }
+
+    func updateNSView(_ view: NSScrollView, context: Context) {
+        guard let diff = view.documentView as? DiffPage, sight.page.width > 0 else { return }
+        diff.takeKeyboard = takeKeyboard
+        diff.highlighter = highlighter
+        diff.environment = context.environment
+        diff.show(sight, animation: context.transaction.disablesAnimations ? nil : context.transaction.animation)
+        diff.follow(jump)
+    }
+
+    static func dismantleNSView(_ view: NSScrollView, coordinator: ()) { (view.documentView as? DiffPage)?.leave() }
+}
+
+/// A header, or a row that is more than code. There are never more than a few.
+struct RowOverPage: View {
+    enum Content: Equatable {
+        case header(ChangedFile, isFolded: Bool, isViewed: Bool)
+        case row(DiffRow, number: Int, outcome: String?)
+    }
+
+    let content: Content
+    let path: String
+    let pane: ReadingPane
+    let gutter: Gutter
+    let width: CGFloat
+    let session: ReadingSession
+    /// Hears how tall it is, for as long as it changes.
+    let grow: (CGFloat) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            switch content {
+            case .header(let file, let isFolded, let isViewed):
+                FileHeader(file: file, pane: pane, isFolded: isFolded, isViewed: isViewed)
+            case .row(.gap(let gap), _, _):
+                // It is see-through, and the painted one is behind it.
+                GapRow(gap: gap, path: path).background(.palette(\.background))
+            case .row(.comment(let comment), let number, _): CommentNote(comment: comment, number: number, pane: pane)
+            case .row(.draft(let draft), _, _):
+                // The diff doesn't hear of keys in here, and Escape leaves the comment.
+                Composer(draft: draft).readsKeys(when: false) { session.perform(key: $0) }
+            case .row(.discussion(let discussion), _, let outcome): DiscussionNote(discussion: discussion, outcome: outcome)
+            case .row(.line, _, _), .row(.pair, _, _): EmptyView()
+            }
+        }
+        .environment(\.gutter, gutter)
+        .frame(width: width)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { grow($0) }
+        .frame(maxHeight: .infinity, alignment: .top)
+        // Reviews are read beside the agent, so the click that brings the window forward counts.
+        .allowsWindowActivationEvents(true)
+        // Another row in the same view starts afresh.
+        .id(path)
     }
 }

@@ -38,6 +38,15 @@ struct TypesetCodeTests {
         #expect(wrong.isEmpty, "\(wrong.count) of \(count): \(wrong.prefix(5).joined(separator: "\n"))")
     }
 
+    /// Many at once, on every core, are counted like one after the other.
+    @Test func countsManyLinesTheSame() {
+        let character = CodeType.size(of: Self.font).width
+        let lines = (0..<1000).map { (text: String(repeating: "some(words) ", count: $0 % 40), width: CGFloat(200 + $0 % 7 * 50)) }
+        let one = lines.map { TypesetCode.rowCount(of: $0.text, font: Self.font, character: character, tabWidth: 4, width: $0.width) }
+        #expect(TypesetCode.rowCounts(of: lines, font: Self.font, character: character, tabWidth: 4) == one)
+        #expect(TypesetCode.rowCounts(of: [], font: Self.font, character: character, tabWidth: 4).isEmpty)
+    }
+
     /// At every size there is in Settings.
     @Test(arguments: [nil, "Menlo", "Monaco", "Courier New", "Andale Mono", "PT Mono", "JetBrains Mono"])
     func isAsTallAsAText(name: String?) {

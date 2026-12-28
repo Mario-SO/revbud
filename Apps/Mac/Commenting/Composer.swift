@@ -13,6 +13,8 @@ struct Composer: View {
     @Environment(Reader.self) private var reader
     @FocusState private var isFocused: Bool
     @State private var selection: TextSelection?
+    /// Whether the keyboard comes here by itself, and not with a click somewhere in the text.
+    @State private var isStarting = false
 
     var body: some View {
         NoteRow(number: draft.number, isDraft: true, isTied: draft.passage != nil) {
@@ -36,6 +38,7 @@ struct Composer: View {
             }
         }
         .onAppear(perform: write)
+        .onChange(of: isFocused) { if isFocused, isStarting { goToEnd() } }
         .onChange(of: isInterrupted) { if !isInterrupted { write() } }
     }
 
@@ -73,10 +76,15 @@ struct Composer: View {
     /// letter would replace it.
     private func write() {
         Task {
+            isStarting = !isFocused
             isFocused = true
-            guard let text = markup.draft?.text else { return }
-            selection = TextSelection(insertionPoint: text.endIndex)
         }
+    }
+
+    /// Only once the field has the keyboard, or it selects everything after this.
+    private func goToEnd() {
+        isStarting = false
+        Task { selection = (markup.draft?.text).map { TextSelection(insertionPoint: $0.endIndex) } }
     }
 
     /// Read here and not as a shortcut of the button, which would also answer to it while a panel

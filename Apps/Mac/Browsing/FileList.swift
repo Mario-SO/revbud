@@ -24,7 +24,6 @@ struct FileList: View {
 
     var body: some View {
         let rows = rows
-        let current = reader.focusedPane.path.flatMap(rows.row)?.id
         let highlighted = place.wrappedValue == .list ? highlightedRow(in: rows)?.id : nil
 
         ScrollViewReader { scroll in
@@ -32,7 +31,7 @@ struct FileList: View {
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { row in
                         view(for: row)
-                            .environment(\.isCurrentRow, row.id == current)
+                            .modifier(CurrentRow(row: row))
                             .environment(\.isHighlightedRow, row.id == highlighted)
                             // Moves in one piece, and is out of the way at once when its folder closes.
                             .geometryGroup()
@@ -47,7 +46,7 @@ struct FileList: View {
             // another scroll bar.
             .environment(\.isEnabled, true)
             .contentMargins(.vertical, 4, for: .scrollContent)
-            .onChange(of: current, initial: true) { if let current { scroll.scrollTo(current) } }
+            .background { CurrentRowFollowing(rows: rows) { scroll.scrollTo($0) } }
             .onChange(of: highlighted) { if let highlighted { scroll.scrollTo(highlighted) } }
         }
         .environment(\.rowStep, isNarrow ? FileRowLayout.narrowStep : FileRowLayout.chevron)
@@ -93,6 +92,32 @@ struct FileList: View {
 
     private func numbers(in paths: Set<String>) -> [Int] {
         session.ownComments.filter { $0.subject.path.map(paths.contains) == true }.map { session.markup.number(of: $0, in: review) }
+    }
+}
+
+/// Tells a row whether the file being read is in it. Each row finds out by itself, because another
+/// file comes up all the time while someone scrolls, and going through the list takes a frame.
+private struct CurrentRow: ViewModifier {
+    let row: FileTree.Row
+
+    @Environment(Reader.self) private var reader
+
+    func body(content: Content) -> some View {
+        content.environment(\.isCurrentRow, reader.focusedPane.path.flatMap([row].row) != nil)
+    }
+}
+
+/// Keeps the row of the file being read in view.
+private struct CurrentRowFollowing: View {
+    let rows: [FileTree.Row]
+    let show: (FileTree.Row.ID) -> Void
+
+    @Environment(Reader.self) private var reader
+
+    var body: some View {
+        Color.clear.onChange(of: reader.focusedPane.path.flatMap(rows.row)?.id, initial: true) { _, current in
+            if let current { show(current) }
+        }
     }
 }
 

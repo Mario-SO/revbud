@@ -5,11 +5,13 @@ import Reading
 import Reviews
 import SwiftUI
 
-/// Works out how tall a diff is without drawing it. Code is exact but for rare characters. What
-/// people wrote is a guess, which is enough for a scroll bar.
+/// Works out how tall a diff is without drawing it. Code is exact. What people wrote is a guess
+/// until it has been in view, which is enough for a scroll bar.
 final class DiffRuler {
     /// Left under the last file, besides what the bar covers.
     static let bottomMargin: CGFloat = 22
+    /// Above the code of a line and below it.
+    static let lineMargin: CGFloat = 2.5
 
     /// Everything the height depends on.
     struct Page: Equatable {
@@ -55,11 +57,6 @@ final class DiffRuler {
     private var measured: [String: (part: Part, heights: FileHeights)] = [:]
 
     private var scale: CGFloat = 2
-    /// Whether to find out how each line wraps, for when rows are painted where this says they are.
-    /// It takes a moment longer than to estimate it.
-    private let isExact: Bool
-
-    init(isExact: Bool = false) { self.isExact = isExact }
 
     /// - Parameter scale: How many pixels a point has.
     func heights(of page: Page, font: CTFont, scale: CGFloat = 2) -> DiffHeights {
@@ -71,6 +68,7 @@ final class DiffRuler {
 
         let known = Dictionary(grouping: page.measured, by: \.key.path).mapValues { Dictionary(uniqueKeysWithValues: $0.map { ($0.key, $0.value) }) }
 
+        measureCode(of: page, font: font, character: character)
         let files = page.files.map { file -> (path: String, heights: FileHeights) in
             if page.folded.contains(file.path) {
                 return (file.path, FileHeights(header: 0, rows: [(nil, WindowLayout.headerHeight)]))
@@ -83,27 +81,46 @@ final class DiffRuler {
             )
             if let known = measured[file.path], known.part == part { return (file.path, known.heights) }
 
-            let heights = heights(of: part, font: font, character: character)
+            let heights = heights(of: part)
             measured[file.path] = (part, heights)
             return (file.path, heights)
         }
         return DiffHeights(files, bottom: page.bottom)
     }
 
-    private func heights(of part: Part, font: CTFont, character: CGSize) -> FileHeights {
+    /// Counts the rows of every line that wasn't counted at this width before.
+    private func measureCode(of page: Page, font: CTFont, character: CGSize) {
+        let new = page.files.filter { !page.folded.contains($0.path) }
+            .map { Code(file: $0, style: page.style, width: page.width, isNarrow: page.isNarrow) }
+            .filter { measuredCode[$0.file.path]?.code != $0 }
+        guard !new.isEmpty else { return }
+
+        let isSplit = page.style.isSplit
+        /// One line in each row, or two beside each other.
+        let rows = new.map { code in
+            code.file.hunks.flatMap { hunk -> [[DiffLine]] in
+                isSplit ? hunk.pairs.map { [$0.old, $0.new].compactMap(\.self) } : hunk.lines.map { [$0] }
+            }
+        }
+        let lines = zip(new, rows).flatMap { code, rows -> [(text: String, width: CGFloat)] in
+            let side = isSplit ? (page.width - 1) / 2 : page.width
+            let width = side - Gutter(for: code.file, style: page.style, isNarrow: page.isNarrow).width
+            return rows.joined().map { ($0.text, width) }
+        }
+        var counts = TypesetCode.rowCounts(
+            of: lines, font: font, character: character.width, tabWidth: page.style.tabWidth, scale: scale
+        )[...]
+        for (code, rows) in zip(new, rows) {
+            measuredCode[code.file.path] = (code, rows.map { row in
+                defer { counts = counts.dropFirst(row.count) }
+                return CGFloat(counts.prefix(row.count).max() ?? 0) * character.height + Self.lineMargin * 2
+            })
+        }
+    }
+
+    private func heights(of part: Part) -> FileHeights {
         let file = part.file
         let gutter = Gutter(for: file, style: part.style, isNarrow: part.isNarrow)
-        let side = part.style.isSplit ? (part.width - 1) / 2 : part.width
-
-        func height(of line: DiffLine) -> CGFloat {
-            let width = side - gutter.width
-            let count = isExact ? TypesetCode.rowCount(
-                of: line.text, font: font, character: character.width, tabWidth: part.style.tabWidth, width: width, scale: scale
-            ) : Wrapping.lineCount(
-                of: line.text, columns: width / character.width, tabWidth: part.style.tabWidth, indentShare: HangingIndent.largestShare
-            )
-            return CGFloat(count) * character.height + LineRow.margin * 2
-        }
         /// - Parameter letter: How wide one is on average.
         func height(of words: String, size: CGFloat, spacing: CGFloat, letter: CGFloat, width: CGFloat) -> CGFloat {
             CGFloat(Wrapping.lineCount(of: words, columns: width / letter)) * (size + spacing)
@@ -112,22 +129,15 @@ final class DiffRuler {
             height(of: note, size: 17, spacing: 3, letter: 6.7, width: min(496, part.width - max(12, gutter.width - 25) - 30) - 12) + 19
         }
 
-        let code = Code(file: file, style: part.style, width: part.width, isNarrow: part.isNarrow)
-        let knownCode = measuredCode[file.path].flatMap { $0.code == code ? $0.heights : nil }
-        var codeHeights: [CGFloat] = []
+        var code = (measuredCode[file.path]?.heights ?? [])[...]
 
         let rows = file.rows(
             comments: part.comments, draft: part.draft, discussions: part.discussions, isSplit: part.style.isSplit
         ).map { row -> (id: DiffRow.ID?, height: CGFloat) in
             if let height = part.measured[DiffPlace(path: file.path, row: row.id)] { return (row.id, height) }
-            if let knownCode, row.isCode {
-                codeHeights.append(knownCode[codeHeights.count])
-                return (row.id, codeHeights[codeHeights.count - 1])
-            }
             let height: CGFloat = switch row {
             case .gap: GapRow.height
-            case .line(let line): height(of: line)
-            case .pair(let pair): max(pair.old.map(height) ?? 0, pair.new.map(height) ?? 0)
+            case .line, .pair: code.popFirst() ?? 0
             case .comment(let comment): height(of: comment.text)
             case .draft(let draft): height(of: draft.text) + 36
             case .discussion(let discussion):
@@ -139,10 +149,8 @@ final class DiffRuler {
                     }
                 }
             }
-            if row.isCode { codeHeights.append(height) }
             return (row.id, height)
         }
-        measuredCode[file.path] = (code, codeHeights)
         return FileHeights(
             header: WindowLayout.headerHeight,
             rows: file.hunks.isEmpty ? rows + [(nil, 56)] : rows
