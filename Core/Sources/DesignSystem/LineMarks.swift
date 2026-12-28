@@ -15,6 +15,12 @@ public struct LineMark: Hashable, Sendable {
     public let opens: Bool
     /// The bracket turns in at its bottom here, because no comment below it carries it on.
     public let closes: Bool
+
+    public init(_ stage: Stage, opens: Bool, closes: Bool) {
+        self.stage = stage
+        self.opens = opens
+        self.closes = closes
+    }
 }
 
 /// Every mark in one file, gathered once so that drawing a line only looks its own up.
@@ -51,7 +57,7 @@ public struct LineMarks: Equatable, Sendable {
         guard let first = both.first else { return nil }
 
         return LineMark(
-            stage: both.contains { $0.stage == .current } ? .current : first.stage,
+            both.contains { $0.stage == .current } ? .current : first.stage,
             opens: both.contains(where: \.opens),
             closes: both.contains(where: \.closes)
         )
@@ -65,7 +71,7 @@ private extension [LinePosition: LineMark] {
             let below = self[line.id].flatMap { $0.stage == stage ? $0 : nil }
 
             self[line.id] = LineMark(
-                stage: stage,
+                stage,
                 opens: line.id == passage.lines.first?.id && below?.opens ?? true,
                 closes: closes && line.id == passage.lastPosition && below?.closes ?? true
             )

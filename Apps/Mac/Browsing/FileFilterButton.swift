@@ -29,7 +29,7 @@ private struct FileFilterChoices: View {
     @FileFilterPreference private var filter
     @Environment(\.openSettings) private var openSettings
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("settingsPane") private var settingsPane = SettingsPane.gitHub
+    @AppStorage(SettingsPane.key) private var settingsPane = SettingsPane.gitHub
 
     var body: some View {
         let counts = FileKind.counts(in: review.pullRequest.files)

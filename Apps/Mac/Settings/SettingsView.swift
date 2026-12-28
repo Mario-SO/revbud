@@ -5,7 +5,7 @@ import SwiftUI
 /// The Settings window, laid out like the main one: the panes are listed on the window's
 /// surface, and the chosen one floats beside them.
 struct SettingsView: View {
-    @AppStorage(SettingsPane.key) private var pane = SettingsPane.gitHub
+    @AppStorage(SettingsPane.key) private var pane = SettingsPane.general
 
     var body: some View {
         HStack(spacing: 0) {
@@ -31,25 +31,31 @@ struct SettingsView: View {
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .navigationTitle(pane.title)
         .frame(width: 740)
-        .frame(minHeight: 440, idealHeight: 600, maxHeight: .infinity)
+        .frame(minHeight: 440, idealHeight: 680, maxHeight: .infinity)
         .background { TallWindow() }
     }
 
     private var title: some View {
-        Text(pane.title)
-            .font(.title3.bold())
-            .padding(.leading, 30)
-            .frame(height: WindowLayout.headerHeight)
-            .accessibilityAddTraits(.isHeader)
+        HStack(spacing: 12) {
+            SettingsTile(pane: pane, size: 36)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(pane.title).font(.title2.bold())
+                Text(pane.purpose).foregroundStyle(.palette(\.secondaryText))
+            }
+        }
+        .padding(.leading, 24)
+        .frame(height: 68)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     @ViewBuilder
     private var page: some View {
         switch pane {
         case .gitHub: GitHubSettings()
-        case .interface: InterfaceSettings()
-        case .themes: ThemeSettings()
-        case .code: CodeSettings()
+        case .general: GeneralSettings()
+        case .appearance: AppearanceSettings()
+        case .reading: ReadingSettings()
         case .files: FilesSettings()
         case .editor: EditorSettings()
         case .shortcuts: ShortcutSettings()
@@ -60,6 +66,8 @@ struct SettingsView: View {
 /// Not a `List`, which marks the chosen row in the system's blue whatever the theme.
 private struct SettingsSidebar: View {
     @Binding var pane: SettingsPane
+
+    @Environment(Updater.self) private var updater
 
     var body: some View {
         VStack(spacing: 16) {
@@ -72,6 +80,11 @@ private struct SettingsSidebar: View {
                             HStack(spacing: 8) {
                                 SettingsTile(pane: pane)
                                 Text(pane.title)
+                                if pane == .general, updater.available != nil {
+                                    Spacer(minLength: 0)
+                                    Circle().fill(.palette(\.text)).frame(width: 6, height: 6)
+                                        .accessibilityLabel("A new version is ready")
+                                }
                             }
                         }
                     }

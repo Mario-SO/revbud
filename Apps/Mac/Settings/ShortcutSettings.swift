@@ -10,9 +10,13 @@ struct ShortcutSettings: View {
 
         Form {
             Section {
-                TextField("Search", text: $search, prompt: Text("Find a command or a key"))
-                    .labelsHidden()
-                    .textFieldStyle(.plain)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.palette(\.secondaryText)).accessibilityHidden(true)
+                    TextField("Search", text: $search, prompt: Text("Find a command or a key"))
+                        .labelsHidden()
+                        .textFieldStyle(.plain)
+                }
+                .slimScrollBar()
             }
             ForEach(groups) { group in
                 Section(group.title) {
