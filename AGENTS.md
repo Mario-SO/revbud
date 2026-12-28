@@ -12,7 +12,7 @@ Ask what the code is about before asking what kind of code it is.
 4. `Core/Sources/DesignSystem/`: how a review looks and is worded in every app: colours, brackets, numbers, labels. Never a screen.
 5. `Apps/<Platform>/<Activity>/`: screens, by what the person is doing (`Starting`, `Opening`, `Reading`, `Commenting`, `Prompting`, `Browsing`, `Discussing`, `Posting`, `Updating`).
 
-A target may use another only if `Core/Package.swift` says so. Only an app's `RevbudApp.swift` may name `GitHub`, `Storage` or `Highlighting`. `LayeringTests` checks what the compiler can't.
+A target may use another only if `Core/Package.swift` says so. Only an app's `RevbudApp.swift` may name `GitHub`, `Storage`, `Highlighting` or `Listening`. `LayeringTests` checks what the compiler can't.
 
 Don't share a screen between apps, even when two look alike. Share the rule under it.
 
@@ -23,7 +23,8 @@ Don't share a screen between apps, even when two look alike. Share the rule unde
 - Whatever a key, a menu or the palette does goes through `ReadingSession.perform`. A new key goes in `KeyBinding.all` and a new menu shortcut in `WindowCommand.swift`, and every list of shortcuts follows.
 - Nothing started from the keyboard is animated, but for the pages of the welcome tour, which people see once, and the sidebar, which moves the same 250 ms spring however it is shown or hidden. Pointer feedback takes less than 200 ms, but for the words that come out of `PostButton`, which have 280 ms because they go far. It all respects Reduce Motion.
 - `pen` is only for the reviewer's marks and the main action. That action uses `.buttonStyle(.mainAction)`, once per screen. Every other control is neutral.
-- Nothing is written to GitHub but by `ReadingSession.post`, and only when the person has just clicked or pressed the key for it (`PostButton`, ⌥⌘P or the button in `PostingPanel`) while the setting for it is on. It never tries again by itself. Never post to a real pull request to test it.
+- Nothing is written to GitHub but by `ReadingSession.post`, and only when the person has just clicked or pressed the key for it (`PostButton`, ⌥⌘P or the button in `PostingPanel`, and on the iPhone `PostReviewButton` or the button in `PostingSheet`) while the setting for it is on. It never tries again by itself. Never post to a real pull request to test it.
+- On the iPhone everything about the bar follows from its height (`BarPose`), and one `Glide` moves that height, so a finger can always catch it. Don't animate a part of it on its own.
 - Colours come from the palette by role, `.palette(\.raised)`. Never a literal colour in a view.
 - Labels in windows are in sentence case. Mac menus are in Title Case.
 

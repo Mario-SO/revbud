@@ -9,5 +9,10 @@ PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID_PREFIX).phone
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
-INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+// The bar and the map are made for a thumb, and need the height.
+INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
 INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.developer-tools
+
+INFOPLIST_FILE = Config/Phone-Info.plist
+INFOPLIST_KEY_NSMicrophoneUsageDescription = revbud listens while you say a comment, and writes it down on this iPhone. It listens only then.
+INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = What you say about the code becomes your comment. It is written down on this iPhone.

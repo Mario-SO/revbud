@@ -1,4 +1,4 @@
-import source from '../../../Apps/Mac/Starting/SamplePullRequest.swift?raw';
+import source from '../../../Core/Sources/PullRequests/Domain/SamplePullRequest.swift?raw';
 import { parseDiff } from '../lib/review/diff';
 import { readSample } from '../lib/swift';
 

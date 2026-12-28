@@ -1,16 +1,13 @@
-import PullRequests
-import Reviews
-
-/// A small pull request that comes with the app, for the tour. It has one real mistake.
-nonisolated enum SamplePullRequest {
-    static let link = PullRequestLink(owner: "acme", repository: "relay", number: 482)
+/// A small pull request that comes with the app, for the tours. It has one real mistake.
+public enum SamplePullRequest {
+    public static let link = PullRequestLink(owner: "acme", repository: "relay", number: 482)
 
     /// The loop that never gives up, which is the mistake.
-    static let loopPath = "src/deliver.ts"
-    static let loop = 9...13
-    static let comment = "This never gives up. Stop after five tries, and wait longer each time."
+    public static let loopPath = "src/deliver.ts"
+    public static let loop = 9...13
+    public static let comment = "This never gives up. Stop after five tries, and wait longer each time."
 
-    static let pullRequest = PullRequest(
+    public static let pullRequest = PullRequest(
         link: link,
         title: "Try failed deliveries again",
         author: "ines",
@@ -71,21 +68,4 @@ nonisolated enum SamplePullRequest {
         +  expect(sent()).toHaveLength(2)
         +})
         """
-}
-
-/// Answers with the sample, and with nothing else.
-struct SampleSource: PullRequestSource {
-    func pullRequest(at link: PullRequestLink) async throws(PullRequestProblem) -> PullRequest { SamplePullRequest.pullRequest }
-
-    func text(of path: String, in pullRequest: PullRequest) async throws(PullRequestProblem) -> String? { nil }
-
-    func conversation(on pullRequest: PullRequest) async throws(PullRequestProblem) -> Conversation { throw .notFound }
-}
-
-/// Keeps nothing, so the tour leaves no trace among the person's own reviews.
-struct ForgetfulLibrary: ReviewLibrary {
-    func reviews() async -> [RecentReview] { [] }
-    func review(_ id: Review.ID) async -> Review? { nil }
-    func save(_ review: Review) async throws {}
-    func remove(_ id: Review.ID) async throws {}
 }
