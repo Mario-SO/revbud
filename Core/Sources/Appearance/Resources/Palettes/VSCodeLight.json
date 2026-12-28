@@ -1,0 +1,28 @@
+{
+  "name": "VS Code Light",
+  "isDark": false,
+  "surface": "#f8f8f8",
+  "background": "#ffffff",
+  "raised": "#e8e8e8",
+  "text": "#3b3b3b",
+  "secondaryText": "#616161",
+  "pen": "#005fb8",
+  "onPen": "#ffffff",
+  "added": "#268337",
+  "removed": "#cb423c",
+  "syntax": {
+    "comment": "#008000",
+    "string": "#a31515",
+    "number": "#098658",
+    "keyword": "#af00db",
+    "operator": "#000000",
+    "type": "#267f99",
+    "function": "#795e26",
+    "macro": "#795e26",
+    "tag": "#800000",
+    "attribute": "#e50000",
+    "property": "#001080",
+    "constant": "#0000ff",
+    "punctuation": "#3b3b3b"
+  }
+}

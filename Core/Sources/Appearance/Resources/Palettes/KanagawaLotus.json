@@ -1,0 +1,28 @@
+{
+  "name": "Kanagawa Lotus",
+  "isDark": false,
+  "surface": "#e7dba0",
+  "background": "#f2ecbc",
+  "raised": "#e4d794",
+  "text": "#545464",
+  "secondaryText": "#5f5c51",
+  "pen": "#624c83",
+  "onPen": "#ffffff",
+  "added": "#52653a",
+  "removed": "#aa3647",
+  "syntax": {
+    "comment": "#6c6a5d",
+    "string": "#5b7040",
+    "number": "#9f516c",
+    "keyword": "#624c83",
+    "operator": "#716b3c",
+    "type": "#51706a",
+    "function": "#4d699b",
+    "macro": "#4d699b",
+    "tag": "#716b3c",
+    "attribute": "#624c83",
+    "property": "#716b3c",
+    "constant": "#a15600",
+    "punctuation": "#3e7082"
+  }
+}

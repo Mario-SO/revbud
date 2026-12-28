@@ -1,0 +1,28 @@
+{
+  "name": "Material Lighter",
+  "isDark": false,
+  "surface": "#f1f3f4",
+  "background": "#fafafa",
+  "raised": "#e7eaec",
+  "text": "#4a5f68",
+  "secondaryText": "#5b6c74",
+  "pen": "#9c3eda",
+  "onPen": "#ffffff",
+  "added": "#5d7639",
+  "removed": "#ce3330",
+  "syntax": {
+    "comment": "#66747c",
+    "string": "#617b3c",
+    "number": "#bc5336",
+    "keyword": "#2a7e84",
+    "operator": "#2a7e84",
+    "type": "#9e6714",
+    "function": "#5674a4",
+    "macro": "#5674a4",
+    "tag": "#d73632",
+    "attribute": "#9c3eda",
+    "property": "#4a5f68",
+    "constant": "#2a7e84",
+    "punctuation": "#2a7e84"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "Alucard",
+  "isDark": false,
+  "surface": "#f3eedb",
+  "background": "#fffbeb",
+  "raised": "#e9e4d0",
+  "text": "#1f1f1f",
+  "secondaryText": "#6c664b",
+  "pen": "#a3144d",
+  "onPen": "#ffffff",
+  "added": "#14710a",
+  "removed": "#c53829",
+  "syntax": {
+    "comment": "#6c664b",
+    "string": "#846e15",
+    "number": "#644ac9",
+    "keyword": "#a3144d",
+    "operator": "#a3144d",
+    "type": "#036a96",
+    "function": "#14710a",
+    "macro": "#a34d14",
+    "tag": "#a3144d",
+    "attribute": "#14710a",
+    "property": "#1f1f1f",
+    "constant": "#644ac9",
+    "punctuation": "#1f1f1f"
+  }
+}

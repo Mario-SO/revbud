@@ -1,0 +1,28 @@
+{
+  "name": "Noctis Lux",
+  "isDark": false,
+  "surface": "#f9f1e1",
+  "background": "#fef8ec",
+  "raised": "#f2edde",
+  "text": "#005661",
+  "secondaryText": "#6e6b60",
+  "pen": "#007e90",
+  "onPen": "#ffffff",
+  "added": "#007f4a",
+  "removed": "#c34318",
+  "syntax": {
+    "comment": "#637676",
+    "string": "#00844d",
+    "number": "#5842ff",
+    "keyword": "#c44370",
+    "operator": "#c44370",
+    "type": "#a56147",
+    "function": "#007d8d",
+    "macro": "#007d8d",
+    "tag": "#d13b00",
+    "attribute": "#007d8d",
+    "property": "#ac5f00",
+    "constant": "#5842ff",
+    "punctuation": "#004d57"
+  }
+}

@@ -10,7 +10,6 @@ const sides = [
   { side: 'light', title: 'Light', start: light, themes: palettes.filter((palette) => !palette.isDark) },
   { side: 'dark', title: 'Dark', start: dark, themes: palettes.filter((palette) => palette.isDark) },
 ];
-const title = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace('Git Hub', 'GitHub');
 ---
 <section class="container section" id="themes">
   <header class="statement">
@@ -23,7 +22,7 @@ const title = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace
       {sides.map(({ side, start }) => (
         <div class="half review" data-half={side} data-swatch={paletteId(start)} aria-hidden="true">
           {files.map((file) => <DiffFile file={file} comment={file.path === sample.path ? { lines: sample.lines, text: sample.comment } : undefined} />)}
-          <span class="shown" data-shown={side}>{title(start.name)}</span>
+          <span class="shown" data-shown={side}>{start.name}</span>
         </div>
       ))}
       <div class="divider" data-divider>
@@ -36,9 +35,9 @@ const title = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1 $2').replace
         <legend>{heading}</legend>
         {themes.map((palette) => (
           <label>
-            <input type="radio" name={side} value={paletteId(palette)} data-name={title(palette.name)} />
+            <input type="radio" name={side} value={paletteId(palette)} data-name={palette.name} />
             <span class="colors" data-swatch={paletteId(palette)} aria-hidden="true"><i></i><i></i><i></i></span>
-            {title(palette.name)}
+            {palette.name}
           </label>
         ))}
       </fieldset>

@@ -1,0 +1,28 @@
+{
+  "name": "Material",
+  "isDark": true,
+  "surface": "#1e272c",
+  "background": "#263238",
+  "raised": "#303c41",
+  "text": "#eeffff",
+  "secondaryText": "#9fb3bc",
+  "pen": "#ffcc00",
+  "onPen": "#263238",
+  "added": "#c3e88d",
+  "removed": "#f07178",
+  "syntax": {
+    "comment": "#899ba3",
+    "string": "#c3e88d",
+    "number": "#f78c6c",
+    "keyword": "#89ddff",
+    "operator": "#89ddff",
+    "type": "#ffcb6b",
+    "function": "#82aaff",
+    "macro": "#82aaff",
+    "tag": "#f07178",
+    "attribute": "#c792ea",
+    "property": "#eeffff",
+    "constant": "#89ddff",
+    "punctuation": "#89ddff"
+  }
+}

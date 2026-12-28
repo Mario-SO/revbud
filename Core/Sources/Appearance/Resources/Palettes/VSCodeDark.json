@@ -1,0 +1,28 @@
+{
+  "name": "VS Code Dark",
+  "isDark": true,
+  "surface": "#181818",
+  "background": "#1f1f1f",
+  "raised": "#313131",
+  "text": "#cccccc",
+  "secondaryText": "#9d9d9d",
+  "pen": "#0078d4",
+  "onPen": "#ffffff",
+  "added": "#2ea043",
+  "removed": "#f85149",
+  "syntax": {
+    "comment": "#6a9955",
+    "string": "#ce9178",
+    "number": "#b5cea8",
+    "keyword": "#c586c0",
+    "operator": "#d4d4d4",
+    "type": "#4ec9b0",
+    "function": "#dcdcaa",
+    "macro": "#dcdcaa",
+    "tag": "#569cd6",
+    "attribute": "#9cdcfe",
+    "property": "#9cdcfe",
+    "constant": "#569cd6",
+    "punctuation": "#cccccc"
+  }
+}

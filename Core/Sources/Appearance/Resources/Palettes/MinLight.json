@@ -1,0 +1,28 @@
+{
+  "name": "Min Light",
+  "isDark": false,
+  "surface": "#f6f6f6",
+  "background": "#ffffff",
+  "raised": "#eeeeee",
+  "text": "#212121",
+  "secondaryText": "#6c6c6c",
+  "pen": "#1976d2",
+  "onPen": "#ffffff",
+  "added": "#218238",
+  "removed": "#d32f2f",
+  "syntax": {
+    "comment": "#747576",
+    "string": "#22863a",
+    "number": "#1976d2",
+    "keyword": "#d32f2f",
+    "operator": "#d32f2f",
+    "type": "#6f42c1",
+    "function": "#6f42c1",
+    "macro": "#6f42c1",
+    "tag": "#22863a",
+    "attribute": "#6f42c1",
+    "property": "#212121",
+    "constant": "#1976d2",
+    "punctuation": "#212121"
+  }
+}

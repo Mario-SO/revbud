@@ -1,0 +1,28 @@
+{
+  "name": "Bluloco Light",
+  "isDark": false,
+  "surface": "#e8e8e8",
+  "background": "#f9f9f9",
+  "raised": "#e0e0e2",
+  "text": "#383a42",
+  "secondaryText": "#60626d",
+  "pen": "#0079b1",
+  "onPen": "#ffffff",
+  "added": "#1c773a",
+  "removed": "#c6244d",
+  "syntax": {
+    "comment": "#727277",
+    "string": "#887022",
+    "number": "#c230b4",
+    "keyword": "#007ab1",
+    "operator": "#656cb5",
+    "type": "#d52753",
+    "function": "#1e8340",
+    "macro": "#1e8340",
+    "tag": "#275fe4",
+    "attribute": "#bb5318",
+    "property": "#a05a48",
+    "constant": "#007ab1",
+    "punctuation": "#656cb5"
+  }
+}
