@@ -132,6 +132,7 @@ struct MessageResponse: Decodable, Sendable {
             id: "\(verdict == nil ? "comment" : "review") \(id)",
             author: user?.name ?? "ghost",
             isBot: user?.isBot ?? false,
+            picture: user?.picture,
             text: body ?? "",
             date: createdAt ?? submittedAt ?? .distantPast,
             url: htmlUrl,
@@ -155,6 +156,8 @@ struct MessageResponse: Decodable, Sendable {
 
 extension PullRequestResponse.User {
     var isBot: Bool { type == "Bot" }
+    /// Small, but sharp on any screen.
+    var picture: URL? { avatarUrl.flatMap(URL.init)?.appending(queryItems: [URLQueryItem(name: "s", value: "64")]) }
     var name: String { login.hasSuffix("[bot]") ? String(login.dropLast(5)) : login }
 }
 

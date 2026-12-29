@@ -349,6 +349,7 @@ extension DiffController: UITableViewDataSource, UITableViewDelegate {
             }
         }
         .environment(\.palette, sight?.palette ?? PaletteCollection.dark)
+        .environment(\.syntaxHighlighter, highlighter ?? EnvironmentValues().syntaxHighlighter)
     }
 
     /// What the author's new commits did to the code of a comment that GitHub's copy is shown for.

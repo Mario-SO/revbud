@@ -17,6 +17,7 @@ struct PullRequestResponse: Decodable {
     struct User: Decodable {
         let login: String
         let type: String?
+        var avatarUrl: String?
     }
 
     let title: String

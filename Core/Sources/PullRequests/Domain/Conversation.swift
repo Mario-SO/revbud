@@ -27,6 +27,8 @@ public struct Message: Hashable, Sendable, Identifiable {
     public let id: String
     public let author: String
     public let isBot: Bool
+    /// Where GitHub has the picture of who wrote it.
+    public let picture: URL?
     /// In Markdown. Empty when someone only approved.
     public let text: String
     public let date: Date
@@ -37,12 +39,13 @@ public struct Message: Hashable, Sendable, Identifiable {
     public let review: Int?
 
     public init(
-        id: String, author: String, isBot: Bool = false, text: String, date: Date, url: URL? = nil,
+        id: String, author: String, isBot: Bool = false, picture: URL? = nil, text: String, date: Date, url: URL? = nil,
         verdict: Verdict? = nil, review: Int? = nil
     ) {
         self.id = id
         self.author = author
         self.isBot = isBot
+        self.picture = picture
         self.text = text
         self.date = date
         self.url = url

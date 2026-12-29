@@ -34,7 +34,7 @@ struct ProseTests {
 
         #expect(prose.blocks.map(\.content).map(describe) == [
             "2# Why", "One line\nand another, see https://example.com/a?b=1.", "0[x] done", "0[ ] not yet", "1• deeper", "01. first",
-            "quoted", "code let a = \"<b>\"", "---", "a|b/1|2",
+            "quoted", "code swift let a = \"<b>\"", "---", "a|b/1|2",
         ])
         #expect(prose.blocks.map(\.isQuoted).filter(\.self).count == 1)
 
@@ -65,6 +65,32 @@ struct ProseTests {
         #expect(prose.blocks.map(\.content).map(describe) == ["3# Hi", "A link,\n<T> and Minor"])
     }
 
+    @Test func readsEntitiesInTheTitleOfAFold() {
+        let prose = Prose("<details><summary>Pull or `replay` (reviewers &amp; agents)</summary>\n\nInside\n</details>")
+        #expect(prose.blocks.map(\.content).map(describe) == ["[Pull or replay (reviewers & agents): Inside]"])
+    }
+
+    @Test func tellsAlertsFromQuotations() {
+        let prose = Prose("""
+            > [!WARNING]
+            > Careful
+            >
+            > - with this
+
+            Between
+
+            > [!NOTE] is how it starts
+
+            > [!tip]
+            >
+            > Later
+            """)
+        #expect(prose.blocks.map(\.content).map(describe) == ["Careful", "0• with this", "Between", "[!NOTE] is how it starts", "Later"])
+        #expect(prose.blocks.map(\.quote?.alert) == [.warning, .warning, nil, nil, .tip])
+        #expect(prose.blocks.map(\.isQuoted) == [true, true, false, true, true])
+        #expect(prose.blocks[0].quote == prose.blocks[1].quote)
+    }
+
     @Test func saysNothingAboutNothing() {
         #expect(Prose("").blocks.isEmpty)
         #expect(Prose("<!-- only a comment -->\n\n").blocks.isEmpty)
@@ -82,7 +108,7 @@ struct ProseTests {
             case .box(let isChecked): "\(depth)[\(isChecked ? "x" : " ")] \(plain(text))"
             case nil: "\(depth) \(plain(text))"
             }
-        case .code(let code): "code \(code)"
+        case .code(let code, let language): "code \(language ?? "-") \(code)"
         case .table(let rows): rows.map { $0.map(plain).joined(separator: "|") }.joined(separator: "/")
         case .rule: "---"
         case .section(let title, let prose): "[\(title): \(prose.blocks.map(\.content).map(describe).joined(separator: ", "))]"

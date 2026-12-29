@@ -29,6 +29,10 @@ struct HighlightJSTests {
         #expect(!roles.contains { $0.text.contains("go") }, "Code in braces is not a string")
     }
 
+    @Test func knowsALanguageByItsName() async {
+        #expect(await roles(in: "const a = 1", of: "code.typescript").contains(Piece("const", .keyword)))
+    }
+
     @Test func readsPython() async {
         let roles = await roles(in: #"def go(n: int = 1): return f"a {n} b" if n else None"#, of: "go.py")
 

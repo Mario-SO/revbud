@@ -1,4 +1,5 @@
 import Accounts
+import Appearance
 import DesignSystem
 import PullRequests
 import Reviews
@@ -153,7 +154,8 @@ struct ConversationPanel: View {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(discussions) { DiscussionRow(discussion: $0) }
                 }
-                .padding(.horizontal, -6)
+                .padding(4)
+                .bordered()
             }
         }
     }
@@ -162,8 +164,8 @@ struct ConversationPanel: View {
     private func messages(_ messages: [Message]) -> some View {
         if !messages.isEmpty {
             section("Comments", count: messages.count) {
-                VStack(alignment: .leading, spacing: 18) {
-                    ForEach(messages) { MessageView(message: $0) }
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(messages) { MessageView(message: $0, isCard: true) }
                 }
             }
         }
@@ -199,16 +201,52 @@ struct ConversationPanel: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func section(_ title: LocalizedStringKey, count: Int? = nil, @ViewBuilder content: () -> some View) -> some View {
+    private func section(_ title: LocalizedStringResource, count: Int? = nil, @ViewBuilder content: () -> some View) -> some View {
+        PanelSection(title: title, count: count, content: content)
+    }
+}
+
+/// A part of the panel, that can be folded away for as long as the review is open.
+private struct PanelSection<Content: View>: View {
+    let title: LocalizedStringResource
+    let count: Int?
+    @ViewBuilder let content: Content
+
+    @Environment(ReadingSession.self) private var session
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @State private var isHovered = false
+
+    private var key: String { "section \(title.key)" }
+    private var isOpen: Bool { !session.toggledMessages.contains(key) }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text(title)
-                if let count { Text(count, format: .number).monospacedDigit().opacity(0.7) }
+            Button { session.toggledMessages.formSymmetricDifference([key]) } label: {
+                HStack(spacing: 6) {
+                    Text(title)
+                    if let count {
+                        Text(count, format: .number)
+                            .monospacedDigit()
+                            .padding(.horizontal, 6)
+                            .background(.palette(\.text).opacity(0.08), in: .capsule)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                        .animation(reducesMotion ? nil : .easeOut(duration: 0.12), value: isOpen)
+                        .opacity(0.7)
+                }
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
             }
-            .font(.system(size: 11.5, weight: .semibold))
-            .foregroundStyle(.palette(\.secondaryText))
+            .buttonStyle(.plain)
+            .focusable(false)
+            .onHover { isHovered = $0 }
+            .accessibilityValue(isOpen ? "Open" : "Folded")
             .accessibilityAddTraits(.isHeader)
-            content()
+            if isOpen { content }
         }
     }
 }
@@ -268,16 +306,7 @@ struct StateLabel: View {
     let state: PullRequest.State
 
     var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: symbol).font(.system(size: 9.5, weight: .bold))
-            Text(state.label)
-        }
-        .font(.system(size: 11.5, weight: .semibold))
-        .foregroundStyle(color)
-        .padding(.horizontal, 7)
-        .frame(height: 20)
-        .background(color.opacity(0.13), in: .capsule)
-        .fixedSize()
+        StateBadge(state.label, symbol: symbol, color: color)
     }
 
     private var symbol: String {
@@ -289,11 +318,11 @@ struct StateLabel: View {
         }
     }
 
-    private var color: PaletteStyle {
+    private var color: KeyPath<Palette, HexColor> & Sendable {
         switch state {
-        case .open: .palette(\.added)
-        case .closed: .palette(\.removed)
-        case .draft, .merged: .palette(\.secondaryText)
+        case .open: \.added
+        case .closed: \.removed
+        case .draft, .merged: \.secondaryText
         }
     }
 }

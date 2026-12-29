@@ -16,108 +16,108 @@ private struct ProseBlocks: View {
     let blocks: ArraySlice<Prose.Block>
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(blocks.indices, id: \.self) { index in
-                view(for: blocks[index].content)
-                    .padding(.leading, blocks[index].isQuoted ? 11 : 0)
-                    .overlay(alignment: .leading) {
-                        if blocks[index].isQuoted { Capsule().fill(.palette(\.text).opacity(0.15)).frame(width: 3) }
-                    }
-                    // Items of one list belong closer together.
-                    .padding(.top, isInSameList(index) ? -4 : 0)
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(blocks.stretches, id: \.startIndex) { stretch in
+                if let quote = stretch.first?.quote {
+                    ProseQuotation(alert: quote.alert) { list(stretch) }
+                } else {
+                    list(stretch)
+                }
             }
         }
+        .lineSpacing(2)
         .textSelection(.enabled)
-        .tint(PaletteStyle.palette(\.text))
+        .tint(PaletteStyle.palette(\.link))
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func isInSameList(_ index: Int) -> Bool {
-        guard index > blocks.startIndex else { return false }
-        if case .item = blocks[index].content, case .item = blocks[index - 1].content { return true }
-        return false
+    private func list(_ blocks: ArraySlice<Prose.Block>) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(blocks.indices, id: \.self) { index in
+                view(for: blocks[index].content)
+                    .padding(.top, index == blocks.startIndex ? 0 : blocks[index].content.space(under: blocks[index - 1].content))
+            }
+        }
     }
 
     @ViewBuilder
     private func view(for content: Prose.Content) -> some View {
         switch content {
         case .paragraph(let words):
-            ProseText(words)
+            ProseText(words, size: 13)
         case .heading(let words, let level):
-            ProseText(words)
-                .font(.system(size: level <= 2 ? 14.5 : 13, weight: .semibold))
-                .padding(.top, 4)
+            ProseText(words, size: level == 1 ? 17 : level == 2 ? 15.5 : 14).fontWeight(.semibold)
         case .item(let words, let marker, let depth):
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                ItemMarker(marker: marker).frame(minWidth: 14, alignment: .trailing)
-                ProseText(words)
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                ItemMarker(marker: marker, depth: depth).frame(minWidth: 14, alignment: .trailing)
+                ProseText(words, size: 13)
             }
-            .padding(.leading, CGFloat(depth) * 16)
-        case .code(let code):
-            ScrollView(.horizontal) {
-                Text(code).font(.system(size: 11.5, design: .monospaced)).fixedSize().padding(9)
-            }
-            .scrollIndicators(.never)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .background(.palette(\.text).opacity(0.05), in: .rect(cornerRadius: 7))
+            .padding(.leading, CGFloat(depth) * 18)
+        case .code(let code, let language):
+            CodeBlock(code: code, language: language)
         case .table(let rows):
-            table(rows)
+            ProseTable(rows, size: 12)
         case .rule:
-            Rectangle().fill(.palette(\.text).opacity(0.1)).frame(height: 1)
+            Rectangle().fill(.palette(\.text).opacity(0.12)).frame(height: 1).padding(.vertical, 4)
         case .section(let title, let prose):
             FoldedSection(title: title, prose: prose)
         }
     }
-
-    private func table(_ rows: [[AttributedString]]) -> some View {
-        ScrollView(.horizontal) {
-            Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 6) {
-                ForEach(rows.indices, id: \.self) { row in
-                    GridRow {
-                        ForEach(rows[row].indices, id: \.self) { column in
-                            ProseText(rows[row][column])
-                                .fontWeight(row == 0 ? .semibold : .regular)
-                                .frame(maxWidth: 260, alignment: .leading)
-                        }
-                    }
-                    if row == 0 { Divider() }
-                }
-            }
-            .font(.system(size: 12))
-        }
-        .scrollIndicators(.never)
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-    }
 }
 
-/// Words with their links and code in the app's own look.
-private struct ProseText: View {
-    private let words: AttributedString
+private struct CodeBlock: View {
+    let code: String
+    let language: String?
 
-    init(_ words: AttributedString) {
-        var words = words
-        for run in words.runs {
-            if run.inlinePresentationIntent?.contains(.code) == true {
-                words[run.range].font = .system(size: 11.5, design: .monospaced)
+    @State private var isCopied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(language ?? "Code").font(.system(size: 11, design: language == nil ? .default : .monospaced))
+                Spacer()
+                QuietButton(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "square.on.square") {
+                    code.copy()
+                    isCopied = true
+                }
+                .focusable(false)
             }
-            if run.link != nil { words[run.range].underlineStyle = .single }
-        }
-        self.words = words
-    }
+            .foregroundStyle(.palette(\.secondaryText))
+            .padding(.leading, 11)
+            .padding(.trailing, 3)
+            .frame(height: 28)
 
-    var body: some View { Text(words).fixedSize(horizontal: false, vertical: true) }
+            ScrollView(.horizontal) {
+                CodeSnippet(code, language: language)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .fixedSize()
+                    .padding(.horizontal, 11)
+                    .padding(.bottom, 10)
+            }
+            .scrollIndicators(.never)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        }
+        .background(.palette(\.text).opacity(0.04))
+        .bordered()
+        .task(id: isCopied) {
+            guard isCopied, (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
+            isCopied = false
+        }
+    }
 }
 
 private struct ItemMarker: View {
     let marker: Prose.Marker?
+    let depth: Int
 
     var body: some View {
         switch marker {
-        case .dot: Text("•")
-        case .number(let number): Text("\(number).").monospacedDigit()
+        case .dot: Text(depth == 0 ? "•" : "◦").foregroundStyle(.palette(\.secondaryText))
+        case .number(let number): Text("\(number).").monospacedDigit().foregroundStyle(.palette(\.secondaryText))
         case .box(let isChecked):
             Image(systemName: isChecked ? "checkmark.square.fill" : "square")
-                .font(.system(size: 11))
+                .font(.system(size: 12))
+                .foregroundStyle(.palette(isChecked ? \.link : \.secondaryText))
                 .accessibilityLabel(isChecked ? "Done" : "Not done")
         case nil: Color.clear.frame(height: 1)
         }
@@ -132,11 +132,18 @@ private struct FoldedSection: View {
     @State private var isOpen = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             FoldButton(title: title, isOpen: isOpen) { isOpen.toggle() }
-            if isOpen { ProseBlocks(blocks: prose.blocks[...]).padding(.leading, 16) }
+                .fontWeight(.medium)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if isOpen { ProseBlocks(blocks: prose.blocks[...]).padding(.leading, 16).padding(.bottom, 12) }
         }
+        .overlay(alignment: .top) { line }
+        .overlay(alignment: .bottom) { line }
     }
+
+    private var line: some View { Rectangle().fill(.palette(\.text).opacity(0.1)).frame(height: 1) }
 }
 
 /// A chevron and a few words that open what is under them.

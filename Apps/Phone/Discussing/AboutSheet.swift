@@ -30,6 +30,7 @@ struct AboutSheet: View {
                 }
                 .raisedRows()
             }
+            .listSectionSpacing(12)
             .onSurface()
             .navigationTitle(review.id.description)
             .navigationBarTitleDisplayMode(.inline)
@@ -54,7 +55,13 @@ struct AboutSheet: View {
                 }
             }
             if !conversation.messages.isEmpty {
-                Section("Conversation") { ForEach(conversation.messages) { MessageView(message: $0).padding(.vertical, 4) } }
+                ForEach(conversation.messages) { message in
+                    Section {
+                        MessageView(message: message, place: .card).listRowInsets(EdgeInsets())
+                    } header: {
+                        if message.id == conversation.messages.first?.id { Text("Conversation") }
+                    }
+                }
             }
         } else if let problem = desk.conversationProblem {
             Section { Text(problem.explanation).foregroundStyle(.palette(\.removed)) }

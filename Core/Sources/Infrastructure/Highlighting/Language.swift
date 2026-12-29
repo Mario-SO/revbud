@@ -10,6 +10,9 @@ enum Language {
         if name.hasSuffix(".blade.php") { return "xml" }
         if let language = file.fileExtension.flatMap({ byExtension[$0] }) { return language }
 
+        // Code in a comment is often named by its language: "typescript" and not "ts".
+        if let language = file.fileExtension, languages.contains(language) { return language }
+
         // Dockerfile.dev, .env.local
         return name.dropFirst().firstIndex(of: ".").flatMap { byName[String(name[..<$0])] }
     }
@@ -31,7 +34,7 @@ enum Language {
 
     private static let byExtension = inverted([
         "awk": "awk",
-        "bash": "sh bash zsh fish ksh bats bashrc zshrc zprofile zshenv bash_profile env envrc",
+        "bash": "sh shell bash zsh fish ksh bats bashrc zshrc zprofile zshenv bash_profile env envrc",
         "c": "c",
         "clojure": "clj cljs cljc edn",
         "cmake": "cmake",
@@ -103,6 +106,8 @@ enum Language {
             """,
         "yaml": "yml yaml",
     ])
+
+    private static let languages = Set(byExtension.values)
 
     private static func inverted(_ names: [String: String]) -> [String: String] {
         let pairs = names.flatMap { language, names in

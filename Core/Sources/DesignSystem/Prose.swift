@@ -8,7 +8,21 @@ import SwiftUI
 public struct Prose: Hashable, Sendable {
     public struct Block: Hashable, Sendable {
         public let content: Content
-        public let isQuoted: Bool
+        /// Blocks with the same one belong to one quotation.
+        public let quote: Quote?
+
+        public var isQuoted: Bool { quote != nil }
+    }
+
+    public struct Quote: Hashable, Sendable {
+        let id: Int
+        /// Set when it is there to be noticed, and quotes nobody.
+        public let alert: Alert?
+    }
+
+    /// What GitHub makes of a quotation that starts with `[!NOTE]`.
+    public enum Alert: String, Hashable, Sendable, CaseIterable {
+        case note, tip, important, warning, caution
     }
 
     public indirect enum Content: Hashable, Sendable {
@@ -16,7 +30,7 @@ public struct Prose: Hashable, Sendable {
         case heading(AttributedString, level: Int)
         /// The marker is nil where an item goes on after its first paragraph.
         case item(AttributedString, marker: Marker?, depth: Int)
-        case code(String)
+        case code(String, language: String?)
         /// The first row is the heading.
         case table([[AttributedString]])
         case rule
@@ -39,7 +53,7 @@ public struct Prose: Hashable, Sendable {
             switch piece {
             case .text(let text): Self.blocks(in: text)
             case .section(let title, let pieces):
-                [Block(content: .section(title: title, Prose(pieces: pieces)), isQuoted: false)]
+                [Block(content: .section(title: title, Prose(pieces: pieces)), quote: nil)]
             }
         }
     }
@@ -98,8 +112,10 @@ private enum Piece {
         var title: [Substring] = []
         lines = rest
         while let line = lines.popFirst(), !line.contains("</summary>") { title.append(line) }
-        let words = title.joined(separator: " ").replacing(/<[^>]+>/, with: "").replacing(/[*_`]+/, with: "")
-        return words.trimmingCharacters(in: .whitespaces)
+        let words = title.joined(separator: " ").replacing(/<[^>]+>/, with: "").trimmingCharacters(in: .whitespaces)
+        // This also turns `&amp;` into what it stands for.
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnly)
+        return (try? AttributedString(markdown: words, options: options)).map { String($0.characters) } ?? words
     }
 }
 
@@ -152,22 +168,28 @@ private extension Prose {
     static func blocks(in markdown: String) -> [Block] {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible)
         guard let text = try? AttributedString(markdown: markdown.withoutHTML, options: options) else {
-            return [Block(content: .paragraph(AttributedString(markdown)), isQuoted: false)]
+            return [Block(content: .paragraph(AttributedString(markdown)), quote: nil)]
         }
 
         var blocks: [Block] = []
         var startedItems = Set<Int>()
+        var quotes: [Int: Quote] = [:]
         var table: (id: Int, rows: [[AttributedString]], row: Int?) = (0, [], nil)
 
         func finishTable() {
-            if !table.rows.isEmpty { blocks.append(Block(content: .table(table.rows), isQuoted: false)) }
+            if !table.rows.isEmpty { blocks.append(Block(content: .table(table.rows), quote: nil)) }
             table = (0, [], nil)
         }
 
         for (intent, range) in text.runs[\.presentationIntent] {
             let components = intent?.components ?? []
-            let words = AttributedString(text[range]).tidied
-            let isQuoted = components.contains { $0.kind == .blockQuote }
+            var words = AttributedString(text[range]).tidied
+            let quote = components.last { $0.kind == .blockQuote }?.identity
+            if let quote, quotes[quote] == nil {
+                let (rest, alert) = words.withoutAlert
+                words = rest
+                quotes[quote] = Quote(id: quote, alert: alert)
+            }
 
             if let cell = components.first, case .tableCell = cell.kind, let row = components.dropFirst().first, let id = components.last?.identity {
                 if table.id != id { finishTable() }
@@ -181,8 +203,8 @@ private extension Prose {
             let content: Content
             if let level = components.lazy.compactMap(\.headingLevel).first {
                 content = .heading(words, level: level)
-            } else if components.contains(where: \.isCode) {
-                content = .code(String(text[range].characters).trimmingCharacters(in: .newlines))
+            } else if let code = components.first(where: \.isCode) {
+                content = .code(String(text[range].characters).trimmingCharacters(in: .newlines), language: code.language)
             } else if components.contains(where: { $0.kind == .thematicBreak }) {
                 content = .rule
             } else if let item = components.first(where: { $0.ordinal != nil }) {
@@ -194,7 +216,7 @@ private extension Prose {
             } else {
                 content = .paragraph(words)
             }
-            if !words.characters.isEmpty || content == .rule { blocks.append(Block(content: content, isQuoted: isQuoted)) }
+            if !words.characters.isEmpty || content == .rule { blocks.append(Block(content: content, quote: quote.flatMap { quotes[$0] })) }
         }
         finishTable()
         return blocks
@@ -205,6 +227,11 @@ private extension PresentationIntent.IntentType {
     var headingLevel: Int? { if case .header(let level) = kind { level } else { nil } }
     var ordinal: Int? { if case .listItem(let ordinal) = kind { ordinal } else { nil } }
     var isCode: Bool { if case .codeBlock = kind { true } else { false } }
+    /// Without what may come after it, as in "```swift title=…".
+    var language: String? {
+        guard case .codeBlock(let hint) = kind else { return nil }
+        return hint?.split { !$0.isLetter && !$0.isNumber && !"+#-_".contains($0) }.first.map { $0.lowercased() }
+    }
 }
 
 private extension AttributedString {
@@ -242,6 +269,15 @@ private extension AttributedString {
         while let first = text.characters.first, first.isWhitespace { text.characters.removeFirst() }
         while let last = text.characters.last, last.isWhitespace { text.characters.removeLast() }
         return text
+    }
+
+    /// `[!NOTE]` says what kind of quotation follows. It has a line to itself.
+    var withoutAlert: (AttributedString, Prose.Alert?) {
+        let text = String(characters)
+        let line = text.prefix { $0 != "\n" }.trimmingCharacters(in: .whitespaces).lowercased()
+        guard let alert = Prose.Alert.allCases.first(where: { line == "[!\($0.rawValue)]" }) else { return (self, nil) }
+        let rest = characters.firstIndex(of: "\n") ?? endIndex
+        return (AttributedString(self[rest...]).trimmed, alert)
     }
 
     /// `[x] Done` is a box that is ticked.
