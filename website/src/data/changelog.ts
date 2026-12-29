@@ -12,6 +12,25 @@ export interface Release {
 /** Every public version, the newest first. The app's version is in Config/Shared.xcconfig. */
 export const releases: Release[] = [
   {
+    version: '0.4.1',
+    date: '2026-12-29',
+    summary: 'Buttons that take the first click, and a clearer conversation.',
+    changes: [
+      {
+        was: 'Icon buttons only took a click right on the icon, though more of them lit up.',
+        now: 'All that lights up can be clicked.',
+      },
+      {
+        was: 'Showing more lines right after scrolling did nothing, and marked a line instead.',
+        now: 'The first click shows them.',
+      },
+      'The conversation starts with the title, the author and the size of the pull request, and then its description.',
+      'Descriptions and comments have larger headings and more room between their lines.',
+      'Checks are one line that says how they stand, until you open it.',
+      'Hide comments from bots, or see the newest first. revbud remembers what you chose.',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-29',
     summary: 'A conversation that is easy to read, and a diff that stays clean.',
