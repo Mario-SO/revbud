@@ -12,7 +12,7 @@ struct ReadingSettings: View {
     @AppStorage(ReadingPreference.hidesWhitespace) private var hidesWhitespace = false
     @AppStorage(ReadingPreference.showsDiscussions) private var showsDiscussions = true
     @AppStorage(ReadingPreference.marksViewed) private var marksViewed = true
-    @HiddenKinds private var hiddenKinds
+    @FileFilterPreference private var filter
 
     var body: some View {
         Form {
@@ -34,10 +34,9 @@ struct ReadingSettings: View {
                     Toggle("Show comments from GitHub", isOn: $showsDiscussions)
                 }
                 Section {
-                    Toggle("Generated files", isOn: $hiddenKinds.shows(.generated))
-                    Toggle("Tests", isOn: $hiddenKinds.shows(.test))
-                    Toggle("Documentation", isOn: $hiddenKinds.shows(.documentation))
-                } header: { Text("Files to show") } footer: { Text("A file you commented on always shows.") }
+                    ForEach(FileKind.allCases, id: \.self) { Toggle($0.label, isOn: $filter.shows($0)) }
+                    Toggle("Viewed files", isOn: $filter.showsViewedFiles)
+                } header: { Text("Files to show") } footer: { Text("A file you commented on always shows. Hold a file on the map to hide it by name.") }
                 Section {
                     Toggle("Mark files as viewed", isOn: $marksViewed)
                 } footer: { Text("A file counts as viewed once you scrolled to its end.") }

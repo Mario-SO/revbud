@@ -13,35 +13,85 @@ struct MapPanel: View {
     let room: CGSize
     let here: String?
 
+    @State private var isSearching = false
+    @State private var query = ""
+    @FocusState private var isTyping: Bool
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("^[\(session.reader.files.count) file](inflect: true)").font(.headline)
-                    Text(standing).font(.caption).foregroundStyle(.palette(\.secondaryText)).contentTransition(.numericText())
-                }
-                Spacer(minLength: 0)
-                ChangeCount(additions: review.pullRequest.additions, deletions: review.pullRequest.deletions)
-                Button("Close", systemImage: "chevron.down") { session.turn(to: .reading) }
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
-                    .buttonStyle(.pressed)
+            HStack(spacing: 0) {
+                if isSearching { field } else { title }
             }
             .padding(.leading, 20)
             .padding(.trailing, 10)
             .frame(height: BrowsingPanel.headerHeight)
 
-            ScrollView {
-                blocks
+            Group {
+                if isSearching, !query.allSatisfy(\.isWhitespace) {
+                    FoundFiles(session: session, review: review, query: query)
+                } else {
+                    ScrollView {
+                        blocks
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollDisabled(map.height <= room.height + 1)
+                }
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollDisabled(map.height <= room.height + 1)
             .frame(width: room.width, height: room.height)
             .clipShape(.rect(cornerRadius: 10, style: .continuous))
         }
         .foregroundStyle(.palette(\.text))
+        // Pulled down or done with, it is the map again the next time.
+        .onChange(of: session.moment) { if session.moment != .map { stopSearching() } }
+    }
+
+    @ViewBuilder
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 8) {
+                Text("^[\(session.reader.files.count) file](inflect: true)").font(.headline)
+                ChangeCount(additions: review.pullRequest.additions, deletions: review.pullRequest.deletions)
+            }
+            Text(standing).font(.caption).foregroundStyle(.palette(\.secondaryText)).contentTransition(.numericText())
+        }
+        .lineLimit(1)
+        Spacer(minLength: 0)
+        button("Find a file", symbol: "magnifyingglass") {
+            isSearching = true
+            isTyping = true
+        }
+        FilterMenu(session: session, review: review)
+        button("Close", symbol: "chevron.down") { session.turn(to: .reading) }
+    }
+
+    @ViewBuilder
+    private var field: some View {
+        Image(systemName: "magnifyingglass").foregroundStyle(.palette(\.secondaryText)).padding(.trailing, 8).accessibilityHidden(true)
+        TextField("Find a file", text: $query)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.go)
+            .focused($isTyping)
+            .tint(PaletteStyle.palette(\.pen))
+            .onSubmit {
+                guard !query.allSatisfy(\.isWhitespace) else { return stopSearching() }
+                FoundFiles.files(in: session.reader.files, matching: query).first.map { session.show($0.path) }
+            }
+            .onAppear { isTyping = true }
+        button("Stop searching", symbol: "xmark", action: stopSearching)
+    }
+
+    private func button(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(title, systemImage: symbol, action: action)
+            .labelStyle(.iconOnly)
+            .font(.system(size: 16, weight: .semibold))
+            .frame(width: 44, height: 44)
+            .contentShape(.rect)
+            .buttonStyle(.pressed)
+    }
+
+    private func stopSearching() {
+        (isSearching, isTyping, query) = (false, false, "")
     }
 
     private var standing: String {
@@ -71,6 +121,7 @@ struct MapPanel: View {
                         file: file, isViewed: review.hasViewed(file), isHere: file.path == here,
                         numbers: (numbers[file.path] ?? []).map(review.number(of:)), size: block.frame.size
                     ) { session.show(file.path) }
+                    .contextMenu { FileMenu(session: session, review: review, file: file) }
                     .offset(x: block.frame.minX, y: block.frame.minY)
                 }
             }
@@ -114,6 +165,7 @@ private struct BlockView: View {
             .clipShape(shape)
         }
         .buttonStyle(.pressed)
+        .contentShape(.contextMenuPreview, shape)
         .accessibilityLabel("\(file.path), \(isViewed ? "viewed" : "not viewed")")
     }
 }

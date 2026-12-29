@@ -30,6 +30,11 @@ struct FileFilterTests {
         #expect(rest(FileFilter(hiddenPatterns: ["src/"]), keeping: ["src/a.ts"]) == ["yarn.lock", "src/a.ts", "docs/a.md"])
     }
 
+    @Test func leavesOutWhatWasReadUnlessItHasComments() {
+        let left = FileFilter().files(in: .fixture(files: files), keeping: ["src/a.ts"], leavingOut: ["src/a.ts", "docs/a.md"])
+        #expect(left.map(\.path) == ["yarn.lock", "src/a.ts", "src/a.test.ts", "src/b.snap"])
+    }
+
     @Test func aBadPatternHidesNothing() {
         #expect(rest(FileFilter(hiddenPatterns: ["", "*", "!x"])) == files)
     }

@@ -24,13 +24,13 @@ public struct FileFilter: Hashable, Codable, Sendable {
 
 extension FileFilter {
     /// The files that are left, in the same order. Files in `kept` always are: they have
-    /// comments, and a comment nobody can find is as good as lost.
-    public func files(in pullRequest: PullRequest, keeping kept: Set<String> = []) -> [ChangedFile] {
+    /// comments, and a comment nobody can find is as good as lost. Those in `done` were read.
+    public func files(in pullRequest: PullRequest, keeping kept: Set<String> = [], leavingOut done: Set<String> = []) -> [ChangedFile] {
         let repository = pullRequest.link.repositoryName
         let patterns = patterns
 
         return pullRequest.files.filter { file in
-            let isHidden = hides(file, by: patterns) || hiddenPaths.reason(for: file.path, in: repository) != nil
+            let isHidden = done.contains(file.path) || hides(file, by: patterns) || hiddenPaths.reason(for: file.path, in: repository) != nil
             return kept.contains(file.path) || !isHidden
         }
     }

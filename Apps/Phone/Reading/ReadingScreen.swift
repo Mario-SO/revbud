@@ -19,7 +19,9 @@ struct ReadingScreen: View {
     @Environment(\.dictation) private var dictation
     @AppStorage(ReadingPreference.hidesWhitespace) private var hidesWhitespace = false
     @AppStorage(ReadingPreference.showsDiscussions) private var showsDiscussions = true
-    @HiddenKinds private var hiddenKinds
+    @FileFilterPreference private var filter
+    /// What was viewed when the review was opened, or when viewed files were to be hidden.
+    @State private var viewedBefore: Set<String> = []
     @State private var session: ReadingSession?
     @State private var sheets = ReadingSheets()
     @State private var covered: CGFloat = 100
@@ -39,6 +41,7 @@ struct ReadingScreen: View {
                         covered: covered + (session.moment == .writing ? keyboard : 0), top: top + 2
                     )
                     .ignoresSafeArea()
+                    if session.reader.files.isEmpty, !review.pullRequest.files.isEmpty { nothingLeft }
                     veil(room.safeAreaInsets.top)
                     ReadingNotices(session: session, review: review)
                         .padding(.horizontal, 14)
@@ -57,7 +60,11 @@ struct ReadingScreen: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
         .onAppear(perform: begin)
         .onChange(of: review.id) { session = nil; begin() }
-        .onChange(of: What(pullRequest: review.pullRequest.head, comments: review.comments, kinds: hiddenKinds)) { read() }
+        .onChange(of: What(pullRequest: review.pullRequest.head, comments: review.comments, filter: filter, showsAll: $filter.isShowingAll(of: review))) { read() }
+        .onChange(of: $filter.hidesViewedFiles) {
+            viewedBefore = review.viewed
+            read()
+        }
         .onChange(of: showsDiscussions) { session?.showsDiscussions = showsDiscussions }
         .onChange(of: hidesWhitespace) { session?.reader.ignoresWhitespace = hidesWhitespace }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
@@ -78,14 +85,16 @@ struct ReadingScreen: View {
     private struct What: Equatable {
         let pullRequest: Branch
         let comments: [Comment]
-        let kinds: Set<FileKind>
+        let filter: FileFilter
+        let showsAll: Bool
     }
 
     private var discussions: [Discussion] { showsDiscussions ? desk.conversation?.discussions ?? [] : [] }
 
     private func begin() {
         guard session == nil else { return }
-        let new = ReadingSession(review, on: desk, files: $hiddenKinds.files(in: review), hearingWith: dictation)
+        viewedBefore = review.viewed
+        let new = ReadingSession(review, on: desk, files: $filter.files(in: review, viewedBefore: review.viewed), hearingWith: dictation)
         new.reader.ignoresWhitespace = hidesWhitespace
         new.showsDiscussions = showsDiscussions
         practice?.follow(new)
@@ -95,7 +104,16 @@ struct ReadingScreen: View {
 
     private func read() {
         let quoted = Dictionary(grouping: review.comments.compactMap(\.passage), by: \.path).mapValues { $0.flatMap(\.lines) }
-        session?.reader.read(review.pullRequest, files: $hiddenKinds.files(in: review), quoted: quoted)
+        session?.reader.read(review.pullRequest, files: $filter.files(in: review, viewedBefore: viewedBefore), quoted: quoted)
+    }
+
+    /// Someone hid every file there is, or viewed them all.
+    private var nothingLeft: some View {
+        VStack(spacing: 14) {
+            Text("Every file is hidden").font(.headline).foregroundStyle(.palette(\.text))
+            Button("Show them for now") { $filter.showAll(true, of: review) }.buttonStyle(.quiet)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// Code goes out of sight before it is under the clock.
