@@ -42,15 +42,15 @@ struct FileRow: View {
     @ViewBuilder
     private var slot: some View {
         if isHovered || isViewed {
-            Button(isViewed ? "Mark as not viewed" : "Mark as viewed", systemImage: isViewed ? "checkmark" : "circle") {
-                session.toggleViewed(file)
+            Button { session.toggleViewed(file) } label: {
+                Label(isViewed ? "Mark as not viewed" : "Mark as viewed", systemImage: isViewed ? "checkmark" : "circle")
+                    .labelStyle(.iconOnly)
+                    .font(.system(size: isViewed ? 10 : 12, weight: isViewed ? .semibold : .regular))
+                    .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
+                    .frame(width: FileRowLayout.slot, height: FileRowLayout.height)
+                    .contentShape(.rect)
             }
-            .labelStyle(.iconOnly)
             .buttonStyle(.plain)
-            .font(.system(size: isViewed ? 10 : 12, weight: isViewed ? .semibold : .regular))
-            .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
-            .frame(width: FileRowLayout.slot, height: FileRowLayout.height)
-            .contentShape(.rect)
             .help(isViewed ? "Mark as not viewed" : "Mark as viewed")
         } else if let letter = file.change.letter {
             Text(letter)

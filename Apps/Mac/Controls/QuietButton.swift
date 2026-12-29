@@ -17,9 +17,8 @@ struct QuietButton: View {
     }
 
     var body: some View {
-        Button(title, systemImage: systemImage, action: action)
+        Button(action: action) { Label(title, systemImage: systemImage).modifier(QuietLook(isHovered: isHovered && isEnabled)) }
             .buttonStyle(.pressed)
-            .modifier(QuietLook(isHovered: isHovered && isEnabled))
             .opacity(isEnabled ? 1 : 0.5)
             .onHover { isHovered = $0 }
             .help(title)
@@ -37,10 +36,16 @@ struct QuietMenuStyle: MenuStyle {
         var body: some View {
             Menu(configuration)
                 .menuIndicator(.hidden)
-                .buttonStyle(.plain)
-                .modifier(QuietLook(isHovered: isHovered))
+                .menuStyle(.button)
+                .buttonStyle(Look(isHovered: isHovered))
                 .onHover { isHovered = $0 }
         }
+    }
+
+    private struct Look: ButtonStyle {
+        let isHovered: Bool
+
+        func makeBody(configuration: Configuration) -> some View { configuration.label.modifier(QuietLook(isHovered: isHovered)) }
     }
 }
 
@@ -48,6 +53,8 @@ extension MenuStyle where Self == QuietMenuStyle {
     static var quiet: QuietMenuStyle { QuietMenuStyle() }
 }
 
+/// Goes on the label and not around the button: only what is in a button can be clicked, whatever
+/// lights up around it.
 private struct QuietLook: ViewModifier {
     let isHovered: Bool
 

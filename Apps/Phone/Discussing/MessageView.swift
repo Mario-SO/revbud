@@ -38,12 +38,14 @@ struct MessageView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         ProseView(prose, limit: isOpen ? nil : most, saysMore: false)
                         if prose.blocks.count > most {
-                            Button(isOpen ? "Show less" : "Show more") { isOpen.toggle() }
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.palette(\.text))
-                                .frame(minHeight: 32)
-                                .contentShape(.rect)
-                                .buttonStyle(.pressed)
+                            Button { isOpen.toggle() } label: {
+                                Text(isOpen ? "Show less" : "Show more")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.palette(\.text))
+                                    .frame(minHeight: 32)
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.pressed)
                         }
                     }
                     .padding(14)

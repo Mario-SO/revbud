@@ -36,7 +36,9 @@ struct StartPage: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom) {
-            Button("Look around first", action: finish).font(.body.weight(.medium)).buttonStyle(.pressed).frame(minHeight: 44).padding(.bottom, 8)
+            Button(action: finish) { Text("Look around first").font(.body.weight(.medium)).frame(minHeight: 44).contentShape(.rect) }
+                .buttonStyle(.pressed)
+                .padding(.bottom, 8)
         }
         .animation(.easeOut(duration: 0.25), value: account.connection)
         .animation(.easeOut(duration: 0.25), value: inbox.list)

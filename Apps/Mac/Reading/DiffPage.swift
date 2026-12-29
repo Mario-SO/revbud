@@ -977,6 +977,8 @@ final class DiffPage: NSView {
             placeRealHeaders()
             let place = superview.map { convert(point, from: $0) } ?? point
             for row in rows(in: visible) where row.row.isGap && row.frame.contains(place) { _ = put(row) }
+            // One that was just made finds nothing under the pointer until it is laid out.
+            for view in overRows.values.map(\.view) + headers.values.map(\.view) where view.frame.contains(place) { view.layoutSubtreeIfNeeded() }
         }
         return super.hitTest(point)
     }

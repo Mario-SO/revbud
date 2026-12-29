@@ -82,12 +82,14 @@ struct MapPanel: View {
     }
 
     private func button(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol, action: action)
-            .labelStyle(.iconOnly)
-            .font(.system(size: 16, weight: .semibold))
-            .frame(width: 44, height: 44)
-            .contentShape(.rect)
-            .buttonStyle(.pressed)
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .font(.system(size: 16, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressed)
     }
 
     private func stopSearching() {

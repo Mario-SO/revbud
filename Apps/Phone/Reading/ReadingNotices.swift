@@ -25,10 +25,16 @@ struct ReadingNotices: View {
                 HStack(spacing: 10) {
                     Text(notice.words).font(.footnote.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
                     if let action = notice.action {
-                        Button(action) { desk.moveOn() }.font(.footnote.weight(.semibold)).buttonStyle(.pressed).frame(minHeight: 32)
+                        Button { desk.moveOn() } label: {
+                            Text(action).font(.footnote.weight(.semibold)).frame(minHeight: 32).contentShape(.rect)
+                        }
+                        .buttonStyle(.pressed)
                     } else if notice.stays {
-                        Button("Close", systemImage: "xmark") { seen.insert(notice.words) }
-                            .labelStyle(.iconOnly).font(.footnote.weight(.semibold)).frame(width: 32, height: 32).buttonStyle(.pressed)
+                        Button { seen.insert(notice.words) } label: {
+                            Label("Close", systemImage: "xmark")
+                                .labelStyle(.iconOnly).font(.footnote.weight(.semibold)).frame(width: 32, height: 32).contentShape(.rect)
+                        }
+                        .buttonStyle(.pressed)
                     }
                 }
                 .foregroundStyle(.palette(\.text))

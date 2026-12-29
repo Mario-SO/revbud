@@ -47,7 +47,10 @@ struct PracticePage: View {
                 .id(step)
                 .transition(reducesMotion ? AnyTransition.opacity : AnyTransition(.blurReplace))
                 Spacer(minLength: 0)
-                if step != .over { Button("Skip", action: goOn).font(.subheadline.weight(.medium)).buttonStyle(.pressed).frame(minWidth: 44, minHeight: 32) }
+                if step != .over {
+                    Button(action: goOn) { Text("Skip").font(.subheadline.weight(.medium)).frame(minWidth: 44, minHeight: 32).contentShape(.rect) }
+                        .buttonStyle(.pressed)
+                }
             }
             if step == .over {
                 TourButton(title: "Continue", action: goOn).transition(.opacity)

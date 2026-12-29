@@ -317,16 +317,18 @@ private struct CloseButton: View {
     @State private var isHovered = false
 
     var body: some View {
-        Button("Close tab", systemImage: "xmark", action: close)
-            .labelStyle(.iconOnly)
-            .buttonStyle(.pressed)
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
-            .frame(width: 18, height: 18)
-            .background(.palette(\.text).opacity(isHovered ? 0.1 : 0), in: .circle)
-            .contentShape(.circle)
-            .onHover { isHovered = $0 }
-            .help("Close tab (\(ReadingCommand.closeTab.menuShortcut?.text ?? ""))")
+        Button(action: close) {
+            Label("Close tab", systemImage: "xmark")
+                .labelStyle(.iconOnly)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
+                .frame(width: 18, height: 18)
+                .background(.palette(\.text).opacity(isHovered ? 0.1 : 0), in: .circle)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressed)
+        .onHover { isHovered = $0 }
+        .help("Close tab (\(ReadingCommand.closeTab.menuShortcut?.text ?? ""))")
     }
 }
 

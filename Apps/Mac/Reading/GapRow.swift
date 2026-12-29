@@ -91,16 +91,20 @@ private struct GapArrow: View {
     @State private var isHovered = false
 
     var body: some View {
-        Button(title, systemImage: symbol, action: action)
-            .labelStyle(.iconOnly)
-            .font(.system(size: 9, weight: .bold))
-            .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
-            .frame(width: GapRow.Arrow.width, height: 20)
-            .background(.palette(\.text).opacity(isHovered ? 0.1 : 0), in: .rect(cornerRadius: 5))
-            .contentShape(.rect)
-            .buttonStyle(.pressed)
-            .focusable(false)
-            .onHover { isHovered = $0 }
-            .help(title)
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
+                .frame(width: GapRow.Arrow.width, height: 20)
+                .background(.palette(\.text).opacity(isHovered ? 0.1 : 0), in: .rect(cornerRadius: 5))
+                // As tall as the row: just above or below the arrow is meant for it too.
+                .frame(height: GapRow.height)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressed)
+        .focusable(false)
+        .onHover { isHovered = $0 }
+        .help(title)
     }
 }
