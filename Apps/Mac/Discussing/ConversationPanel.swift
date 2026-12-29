@@ -16,37 +16,35 @@ struct ConversationPanel: View {
     @Environment(\.openSettings) private var openSettings
     @AppStorage(SettingsPane.key) private var settingsPane = SettingsPane.gitHub
 
+    @AppStorage(ReadingPreference.hidesBots) private var hidesBots = false
+    @AppStorage(ReadingPreference.showsNewestFirst) private var showsNewestFirst = false
+
+    private static let ownPlace = "own comments"
+
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 22) {
-                about
-                if let conversation = desk.conversation {
-                    checks(conversation.checks)
-                    ownComments
+        ScrollViewReader { place in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 24) {
+                    about
+                    if desk.conversation == nil { missing }
+                    if hasOwnComments { ownComments.id(Self.ownPlace) }
                     description
-                    code(conversation.discussions)
-                    messages(conversation.messages)
-                } else {
-                    // Up here, where checks would be, or nobody would notice that they are missing.
-                    if let problem = desk.conversationProblem {
-                        trouble(problem)
-                    } else if account.isKnown, account.connection == nil, !session.wantsConversation {
-                        invitation
-                    } else {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            quiet("Reading checks and comments…")
-                        }
+                    if let conversation = desk.conversation {
+                        checks(conversation.checks)
+                        code(conversation.discussions)
+                        messages(conversation.messages)
                     }
-                    ownComments
-                    description
                 }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 28)
+                .slimScrollBar()
             }
-            .padding(.horizontal, 14)
-            .padding(.bottom, 20)
-            .slimScrollBar()
+            // It may have been scrolled far down by the time someone starts to write.
+            .onChange(of: draft) { before, draft in
+                if before == nil, draft != nil { Task { place.scrollTo(Self.ownPlace) } }
+            }
         }
-        .contentMargins(.top, 10, for: .scrollContent)
+        .contentMargins(.top, 14, for: .scrollContent)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .safeAreaBar(edge: .top, spacing: 0) { header }
         .environment(\.gutter, .none)
@@ -55,13 +53,13 @@ struct ConversationPanel: View {
 
     private var header: some View {
         HStack(spacing: 2) {
-            Text("Conversation").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.palette(\.text))
-            Spacer()
-            QuietButton("Open on GitHub", systemImage: "arrow.up.forward.app") { session.perform(.openOnGitHub) }
+            PageLink(link: review.pullRequest.link, color: review.pullRequest.state?.color ?? \.link) { session.perform(.openOnGitHub) }
+            Spacer(minLength: 8)
+            QuietButton("Comment on the whole pull request (gc)", systemImage: "plus.bubble") { session.perform(.commentOnPullRequest) }
             QuietButton("Close (i)", systemImage: "xmark") { session.hideConversation() }
         }
         .focusable(false)
-        .padding(.leading, 14)
+        .padding(.leading, 18)
         .padding(.trailing, 6)
         .frame(height: WindowLayout.headerHeight)
     }
@@ -69,11 +67,22 @@ struct ConversationPanel: View {
     private var about: some View {
         let pullRequest = review.pullRequest
 
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 11) {
+            Text(pullRequest.title)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.palette(\.text))
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .accessibilityAddTraits(.isHeader)
             HStack(spacing: 7) {
+                Face(name: pullRequest.author, isBot: false, picture: pullRequest.authorPicture, size: 20)
+                Text(pullRequest.author).fontWeight(.semibold).foregroundStyle(.palette(\.text)).lineLimit(1)
                 if let state = pullRequest.state { StateLabel(state: state) }
-                Text(pullRequest.author).fontWeight(.medium).foregroundStyle(.palette(\.text)).lineLimit(1)
+                Spacer(minLength: 8)
+                Text("^[\(pullRequest.changedFileCount) file](inflect: true)").foregroundStyle(.palette(\.secondaryText)).fixedSize()
+                ChangeCount(additions: pullRequest.additions, deletions: pullRequest.deletions, font: .system(size: 12.5)).fixedSize()
             }
+            .font(.system(size: 12.5))
             // The base first, as in "into main from fix".
             Text("\(Text(pullRequest.base.name).monospaced()) ← \(Text(pullRequest.head.name).monospaced())")
                 .font(.system(size: 11.5))
@@ -82,37 +91,67 @@ struct ConversationPanel: View {
                 .truncationMode(.middle)
                 .textSelection(.enabled)
                 .accessibilityLabel("Into \(pullRequest.base.name) from \(pullRequest.head.name)")
+            Rectangle().fill(.palette(\.text).opacity(0.09)).frame(height: 1).padding(.horizontal, -18).padding(.top, 5)
         }
-        .font(.system(size: 12.5))
     }
 
+    /// Up here, or nobody would notice that checks and comments aren't there.
+    @ViewBuilder
+    private var missing: some View {
+        if let problem = desk.conversationProblem {
+            trouble(problem)
+        } else if account.isKnown, account.connection == nil, !session.wantsConversation {
+            invitation
+        } else {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                quiet("Reading checks and comments…")
+            }
+        }
+    }
+
+    /// How they stand is beside the title, so the list can stay folded.
     @ViewBuilder
     private func checks(_ checks: [Check]?) -> some View {
-        if let checks, !checks.isEmpty {
-            section("Checks") { ChecksList(checks: checks).padding(.horizontal, -6) }
+        if let checks, let summary = checks.summary {
+            PanelSection(title: "Checks", startsOpen: false) {
+                ChecksList(checks: checks).padding(.horizontal, -6)
+            } end: {
+                HStack(spacing: 5) {
+                    CheckSymbol(state: summary).accessibilityHidden(true)
+                    Text(checks.announcement).foregroundStyle(.palette([.failed, .needsAction].contains(summary) ? \.removed : \.secondaryText))
+                }
+                .font(.system(size: 12))
+                .lineLimit(1)
+            }
         } else if checks == nil {
-            section("Checks") { quiet("GitHub doesn’t let revbud see the checks of this repository.") }
+            PanelSection(title: "Checks") { quiet("GitHub doesn’t let revbud see the checks of this repository.") }
         }
     }
 
-    @ViewBuilder
     private var description: some View {
-        section("Description") {
+        PanelSection(title: "Description") {
             if let text = review.pullRequest.description, !text.isEmpty {
-                ProseView(text: text).equatable().font(.system(size: 13)).foregroundStyle(.palette(\.text))
+                ProseView(text: text, isRoomy: true).equatable()
             } else {
                 quiet("There is no description.")
             }
         }
     }
 
+    private var draft: Markup.Draft? { markup.draft.flatMap { $0.subject == .pullRequest ? $0 : nil } }
+
+    private var hasOwnComments: Bool {
+        let hidden = session.commentsOnGitHub
+        return draft != nil || review.commentsOnTheWhole.contains { !hidden.contains($0.id) }
+    }
+
     /// Where a comment on everything at once is written and kept.
     private var ownComments: some View {
-        let draft = markup.draft.flatMap { $0.subject == .pullRequest ? $0 : nil }
         let hidden = session.commentsOnGitHub
         let comments = review.commentsOnTheWhole.filter { !hidden.contains($0.id) }
 
-        return section("Your comments") {
+        return PanelSection(title: "Your comments") {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(comments) { comment in
                     if let draft, draft.comment == comment.id {
@@ -121,36 +160,17 @@ struct ConversationPanel: View {
                         CommentNote(comment: comment, number: markup.number(of: comment, in: review), pane: nil)
                     }
                 }
-                if let draft, draft.comment == nil {
-                    Composer(draft: draft)
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) {
-                            commentButton
-                            KeyCaps("gc")
-                        }
-                        commentButton
-                    }
-                    .focusable(false)
-                    .padding(.vertical, comments.isEmpty ? 0 : 8)
-                    .padding(.leading, comments.isEmpty ? -6 : 8)
-                }
+                if let draft, draft.comment == nil { Composer(draft: draft) }
             }
-            .background(.palette(\.raised).opacity(comments.isEmpty && draft == nil ? 0 : 1))
-            .clipShape(.rect(cornerRadius: 8))
+            .background(.palette(\.raised))
+            .bordered()
         }
-    }
-
-    private var commentButton: some View {
-        Button("Comment on the whole pull request") { session.perform(.commentOnPullRequest) }
-            .buttonStyle(WordButtonStyle())
-            .fixedSize()
     }
 
     @ViewBuilder
     private func code(_ discussions: [Discussion]) -> some View {
         if !discussions.isEmpty {
-            section("On the code", count: discussions.count) {
+            PanelSection(title: "On the code", count: discussions.count) {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(discussions) { DiscussionRow(discussion: $0) }
                 }
@@ -163,11 +183,35 @@ struct ConversationPanel: View {
     @ViewBuilder
     private func messages(_ messages: [Message]) -> some View {
         if !messages.isEmpty {
-            section("Comments", count: messages.count) {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(messages) { MessageView(message: $0, isCard: true) }
+            let fromPeople = messages.filter { !$0.isBot }
+            let botCount = messages.count - fromPeople.count
+            let shown = hidesBots ? fromPeople : messages
+
+            PanelSection(title: "Comments", count: messages.count) {
+                if shown.isEmpty {
+                    quiet("^[\(botCount) comment](inflect: true) from bots hidden.")
+                } else {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(showsNewestFirst ? shown.reversed() : shown) { MessageView(message: $0, isCard: true) }
+                    }
                 }
+            } end: {
+                ViewThatFits(in: .horizontal) {
+                    choices(botCount: botCount)
+                    choices(botCount: botCount).labelStyle(.iconOnly)
+                }
+                .padding(.trailing, -6)
             }
+        }
+    }
+
+    private func choices(botCount: Int) -> some View {
+        HStack(spacing: 2) {
+            if botCount > 0 {
+                SmallButton(hidesBots ? "\(botCount) hidden" : "Hide bots", symbol: hidesBots ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease") { hidesBots.toggle() }
+                    .help(hidesBots ? "Show comments from bots" : "Hide comments from bots")
+            }
+            SmallButton(showsNewestFirst ? "Newest first" : "Oldest first", symbol: "arrow.up.arrow.down") { showsNewestFirst.toggle() }
         }
     }
 
@@ -200,54 +244,117 @@ struct ConversationPanel: View {
             .foregroundStyle(.palette(\.secondaryText))
             .fixedSize(horizontal: false, vertical: true)
     }
+}
 
-    private func section(_ title: LocalizedStringResource, count: Int? = nil, @ViewBuilder content: () -> some View) -> some View {
-        PanelSection(title: title, count: count, content: content)
+/// Which pull request this is, and the way to its page.
+private struct PageLink: View {
+    let link: PullRequestLink
+    let color: KeyPath<Palette, HexColor> & Sendable
+    let open: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 5) {
+                Text(link.repositoryName).foregroundStyle(.palette(\.secondaryText)).truncationMode(.head)
+                Text(verbatim: "#\(link.number)").fontWeight(.medium).foregroundStyle(PaletteStyle.palette(color)).fixedSize()
+                Image(systemName: "arrow.up.forward.square").font(.system(size: 11)).foregroundStyle(PaletteStyle.palette(color)).opacity(isHovered ? 1 : 0.7)
+            }
+            .font(.system(size: 12.5))
+            .lineLimit(1)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressed)
+        .onHover { isHovered = $0 }
+        .help("Open on GitHub")
+        .accessibilityLabel("Open \(link.description) on GitHub")
     }
 }
 
-/// A part of the panel, that can be folded away for as long as the review is open.
-private struct PanelSection<Content: View>: View {
+/// A choice about a section, beside its title.
+private struct SmallButton: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    init(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) {
+        self.title = title
+        self.symbol = symbol
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Label { Text(title).monospacedDigit() } icon: { Image(systemName: symbol).font(.system(size: 10, weight: .medium)) }
+            .labelIconToTitleSpacing(4)
+            .font(.system(size: 12))
+            .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
+            .padding(.horizontal, 6)
+            .frame(height: 22)
+            .background(.palette(\.text).opacity(isHovered ? 0.07 : 0), in: .rect(cornerRadius: 6))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressed)
+        .focusable(false)
+        .fixedSize()
+        .onHover { isHovered = $0 }
+    }
+}
+
+/// A part of the panel, that can be folded for as long as the review is open.
+private struct PanelSection<Content: View, End: View>: View {
     let title: LocalizedStringResource
-    let count: Int?
+    var count: Int?
+    var startsOpen = true
     @ViewBuilder let content: Content
+    /// At the other end of the title.
+    @ViewBuilder let end: End
 
     @Environment(ReadingSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var isHovered = false
 
     private var key: String { "section \(title.key)" }
-    private var isOpen: Bool { !session.toggledMessages.contains(key) }
+    private var isOpen: Bool { startsOpen != session.toggledMessages.contains(key) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button { session.toggledMessages.formSymmetricDifference([key]) } label: {
-                HStack(spacing: 6) {
-                    Text(title)
-                    if let count {
-                        Text(count, format: .number)
-                            .monospacedDigit()
-                            .padding(.horizontal, 6)
-                            .background(.palette(\.text).opacity(0.08), in: .capsule)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Button { session.toggledMessages.formSymmetricDifference([key]) } label: {
+                    HStack(spacing: 6) {
+                        Text(title)
+                        if let count { Text("(\(count))").monospacedDigit() }
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .rotationEffect(.degrees(isOpen ? 90 : 0))
+                            .animation(reducesMotion ? nil : .easeOut(duration: 0.12), value: isOpen)
+                            .opacity(0.7)
                     }
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 8.5, weight: .bold))
-                        .rotationEffect(.degrees(isOpen ? 90 : 0))
-                        .animation(reducesMotion ? nil : .easeOut(duration: 0.12), value: isOpen)
-                        .opacity(0.7)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
+                    .fixedSize()
+                    .frame(height: 22)
+                    .contentShape(.rect)
                 }
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(.palette(isHovered ? \.text : \.secondaryText))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
+                .buttonStyle(.plain)
+                .focusable(false)
+                .onHover { isHovered = $0 }
+                .accessibilityValue(isOpen ? "Open" : "Folded")
+                .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                end
             }
-            .buttonStyle(.plain)
-            .focusable(false)
-            .onHover { isHovered = $0 }
-            .accessibilityValue(isOpen ? "Open" : "Folded")
-            .accessibilityAddTraits(.isHeader)
             if isOpen { content }
         }
+    }
+}
+
+extension PanelSection where End == EmptyView {
+    init(title: LocalizedStringResource, count: Int? = nil, startsOpen: Bool = true, @ViewBuilder content: () -> Content) {
+        self.init(title: title, count: count, startsOpen: startsOpen, content: content) {}
     }
 }
 
@@ -306,7 +413,7 @@ struct StateLabel: View {
     let state: PullRequest.State
 
     var body: some View {
-        StateBadge(state.label, symbol: symbol, color: color)
+        StateBadge(state.label, symbol: symbol, color: state.color)
     }
 
     private var symbol: String {
@@ -317,9 +424,11 @@ struct StateLabel: View {
         case .closed: "xmark"
         }
     }
+}
 
-    private var color: KeyPath<Palette, HexColor> & Sendable {
-        switch state {
+private extension PullRequest.State {
+    var color: KeyPath<Palette, HexColor> & Sendable {
+        switch self {
         case .open: \.added
         case .closed: \.removed
         case .draft, .merged: \.secondaryText

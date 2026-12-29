@@ -4,10 +4,12 @@ import SwiftUI
 public struct ChangeCount: View {
     private let additions: Int
     private let deletions: Int
+    private let font: Font
 
-    public init(additions: Int, deletions: Int) {
+    public init(additions: Int, deletions: Int, font: Font = .caption) {
         self.additions = additions
         self.deletions = deletions
+        self.font = font
     }
 
     public var body: some View {
@@ -15,7 +17,7 @@ public struct ChangeCount: View {
             if additions > 0 { Text("+\(additions)").foregroundStyle(.palette(\.added)) }
             if deletions > 0 { Text("−\(deletions)").foregroundStyle(.palette(\.removed)) }
         }
-        .font(.caption.monospacedDigit())
+        .font(font.monospacedDigit())
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityHidden(additions + deletions == 0)

@@ -26,7 +26,7 @@ struct MessageView: View {
                 .background(.palette(\.text).opacity(isCard ? 0.04 : 0))
             if !message.text.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    ProseView(text: message.text, mostBlocks: isOpen ? .max : mostBlocks).equatable()
+                    ProseView(text: message.text, mostBlocks: isOpen ? .max : mostBlocks, isRoomy: isCard).equatable()
                     if isLong {
                         Button(isOpen ? "Show less" : "Show more") { session.toggledMessages.formSymmetricDifference([message.id]) }
                             .buttonStyle(WordButtonStyle())
@@ -45,7 +45,7 @@ struct MessageView: View {
     private var header: some View {
         HStack(spacing: 6) {
             Face(name: message.author, isBot: message.isBot, picture: message.picture, size: 18)
-            Text(message.author).fontWeight(.semibold).lineLimit(1)
+            Text(message.author).fontWeight(.semibold).lineLimit(1).layoutPriority(1)
             if let deed = message.verdict?.deed {
                 let isApproval = message.verdict == .approve
                 StateBadge(deed.prefix(1).uppercased() + deed.dropFirst(), symbol: isApproval ? "checkmark" : "exclamationmark", color: isApproval ? \.added : \.removed)

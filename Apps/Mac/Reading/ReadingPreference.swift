@@ -10,6 +10,8 @@ enum ReadingPreference {
     static let usesTabs = "usesTabs"
     static let isConversationShown = "isConversationShown"
     static let conversationWidth = "conversationWidth"
+    static let hidesBots = "hidesCommentsFromBots"
+    static let showsNewestFirst = "showsNewestCommentsFirst"
 
     static var hidesWhitespace: Bool {
         get { UserDefaults.standard.bool(forKey: hidesWhitespaceKey) }

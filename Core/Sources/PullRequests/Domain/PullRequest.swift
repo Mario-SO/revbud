@@ -1,3 +1,5 @@
+import Foundation
+
 /// A pull request exactly as it stood at one revision.
 ///
 /// It is a snapshot. When the author pushes, a new `PullRequest` is fetched and compared
@@ -85,6 +87,11 @@ extension CodingUserInfoKey {
 }
 
 extension PullRequest {
+    /// Where GitHub has the picture of its author. There is none for a bot.
+    public var authorPicture: URL? {
+        author.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") } ? URL(string: "https://github.com/\(author).png?size=64") : nil
+    }
+
     public var additions: Int { files.reduce(0) { $0 + $1.additions } }
 
     public var deletions: Int { files.reduce(0) { $0 + $1.deletions } }

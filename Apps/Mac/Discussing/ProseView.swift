@@ -6,17 +6,23 @@ struct ProseView: View, Equatable {
     let text: String
     /// Leaves the rest out. `isCut` says whether there is any.
     var mostBlocks = Int.max
+    /// Whether it is there to be read by itself. Between lines of code there is less room.
+    var isRoomy = false
 
     static func isCut(_ text: String, after mostBlocks: Int) -> Bool { Prose(text).blocks.count > mostBlocks }
 
-    var body: some View { ProseBlocks(blocks: Prose(text).blocks.prefix(mostBlocks)) }
+    var body: some View { ProseBlocks(blocks: Prose(text).blocks.prefix(mostBlocks), isRoomy: isRoomy) }
 }
 
 private struct ProseBlocks: View {
     let blocks: ArraySlice<Prose.Block>
+    let isRoomy: Bool
+
+    private var size: CGFloat { isRoomy ? 13.5 : 13 }
+    private var gap: CGFloat { isRoomy ? 12 : 9 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: gap) {
             ForEach(blocks.stretches, id: \.startIndex) { stretch in
                 if let quote = stretch.first?.quote {
                     ProseQuotation(alert: quote.alert) { list(stretch) }
@@ -25,17 +31,19 @@ private struct ProseBlocks: View {
                 }
             }
         }
-        .lineSpacing(2)
+        .lineSpacing(isRoomy ? 4.5 : 2)
+        // Softer than the headings, which people look for first.
+        .foregroundStyle(.palette(\.text).opacity(0.86))
         .textSelection(.enabled)
         .tint(PaletteStyle.palette(\.link))
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func list(_ blocks: ArraySlice<Prose.Block>) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: gap) {
             ForEach(blocks.indices, id: \.self) { index in
                 view(for: blocks[index].content)
-                    .padding(.top, index == blocks.startIndex ? 0 : blocks[index].content.space(under: blocks[index - 1].content))
+                    .padding(.top, index == blocks.startIndex ? 0 : blocks[index].content.space(under: blocks[index - 1].content, gap: gap))
             }
         }
     }
@@ -44,13 +52,15 @@ private struct ProseBlocks: View {
     private func view(for content: Prose.Content) -> some View {
         switch content {
         case .paragraph(let words):
-            ProseText(words, size: 13)
+            ProseText(words, size: size)
         case .heading(let words, let level):
-            ProseText(words, size: level == 1 ? 17 : level == 2 ? 15.5 : 14).fontWeight(.semibold)
+            ProseText(words, size: size + (level == 1 ? 5.5 : level == 2 ? 3.5 : 1.5))
+                .fontWeight(.bold)
+                .foregroundStyle(.palette(\.text))
         case .item(let words, let marker, let depth):
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 ItemMarker(marker: marker, depth: depth).frame(minWidth: 14, alignment: .trailing)
-                ProseText(words, size: 13)
+                ProseText(words, size: size)
             }
             .padding(.leading, CGFloat(depth) * 18)
         case .code(let code, let language):
@@ -60,7 +70,7 @@ private struct ProseBlocks: View {
         case .rule:
             Rectangle().fill(.palette(\.text).opacity(0.12)).frame(height: 1).padding(.vertical, 4)
         case .section(let title, let prose):
-            FoldedSection(title: title, prose: prose)
+            FoldedSection(title: title, prose: prose, isRoomy: isRoomy)
         }
     }
 }
@@ -112,7 +122,7 @@ private struct ItemMarker: View {
 
     var body: some View {
         switch marker {
-        case .dot: Text(depth == 0 ? "•" : "◦").foregroundStyle(.palette(\.secondaryText))
+        case .dot: Text(depth == 0 ? "•" : "◦").fontWeight(.heavy)
         case .number(let number): Text("\(number).").monospacedDigit().foregroundStyle(.palette(\.secondaryText))
         case .box(let isChecked):
             Image(systemName: isChecked ? "checkmark.square.fill" : "square")
@@ -128,6 +138,7 @@ private struct ItemMarker: View {
 private struct FoldedSection: View {
     let title: String
     let prose: Prose
+    let isRoomy: Bool
 
     @State private var isOpen = false
 
@@ -137,7 +148,7 @@ private struct FoldedSection: View {
                 .fontWeight(.medium)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if isOpen { ProseBlocks(blocks: prose.blocks[...]).padding(.leading, 16).padding(.bottom, 12) }
+            if isOpen { ProseBlocks(blocks: prose.blocks[...], isRoomy: isRoomy).padding(.leading, 16).padding(.bottom, 12) }
         }
         .overlay(alignment: .top) { line }
         .overlay(alignment: .bottom) { line }

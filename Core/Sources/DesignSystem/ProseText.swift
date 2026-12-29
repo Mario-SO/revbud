@@ -15,15 +15,15 @@ extension ArraySlice<Prose.Block> {
 }
 
 extension Prose.Content {
-    /// On top of what is between any two blocks. Items of one list belong closer together, and a
+    /// On top of the gap between any two blocks. Items of one list belong closer together, and a
     /// heading to what is under it.
-    public func space(under above: Prose.Content) -> CGFloat {
+    public func space(under above: Prose.Content, gap: CGFloat) -> CGFloat {
         switch (above, self) {
-        case (.item, .item): -5
+        case (.item, .item): -4
         case (.heading, _): -3
-        case (_, .heading): 8
+        case (_, .heading): 13
         // Their lines meet.
-        case (.section, .section): -11
+        case (.section, .section): -gap - 1
         default: 0
         }
     }
@@ -46,9 +46,9 @@ public struct ProseText: View {
                 return Text("\(text)\(Text(part).customAttribute(CodeChip()))")
             }
             // Room for the margins of the code on either side.
-            if index + 1 < runs.count, isCode(runs[index + 1]) { part[part.characters.index(before: part.endIndex)..<part.endIndex].kern = 2.5 }
+            if index + 1 < runs.count, isCode(runs[index + 1]) { part[part.characters.index(before: part.endIndex)..<part.endIndex].kern = 3.5 }
             if index > 0, isCode(runs[index - 1]), part.characters.first == " " {
-                part[part.startIndex..<part.characters.index(after: part.startIndex)].kern = 2.5
+                part[part.startIndex..<part.characters.index(after: part.startIndex)].kern = 2
             }
             return Text("\(text)\(Text(part))")
         }
@@ -70,7 +70,8 @@ private struct ChipRenderer: TextRenderer {
             var chip: CGRect?
             func finish() {
                 guard let rect = chip else { return }
-                context.fill(Path(roundedRect: rect.insetBy(dx: -2.5, dy: -0.5), cornerRadius: 4), with: .style(.palette(\.text).opacity(0.09)))
+                // Less on the right, where there may be a full stop.
+                context.fill(Path(roundedRect: CGRect(x: rect.minX - 3.5, y: rect.minY - 1, width: rect.width + 5.5, height: rect.height + 2), cornerRadius: 4), with: .style(.palette(\.text).opacity(0.09)))
                 chip = nil
             }
             for run in line {

@@ -6,6 +6,8 @@ struct ProseView: View {
     private let blocks: ArraySlice<Prose.Block>
     private let isCut: Bool
 
+    private static let gap: CGFloat = 11
+
     @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 15
 
     /// - Parameters:
@@ -17,7 +19,7 @@ struct ProseView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: Self.gap) {
             ForEach(blocks.stretches, id: \.startIndex) { stretch in
                 if let quote = stretch.first?.quote {
                     ProseQuotation(alert: quote.alert) { list(stretch) }
@@ -35,10 +37,10 @@ struct ProseView: View {
     }
 
     private func list(_ blocks: ArraySlice<Prose.Block>) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: Self.gap) {
             ForEach(blocks.indices, id: \.self) { index in
                 view(of: blocks[index].content)
-                    .padding(.top, index == blocks.startIndex ? 0 : blocks[index].content.space(under: blocks[index - 1].content))
+                    .padding(.top, index == blocks.startIndex ? 0 : blocks[index].content.space(under: blocks[index - 1].content, gap: Self.gap))
             }
         }
     }
@@ -87,14 +89,16 @@ private struct CodeBlock: View {
             HStack {
                 Text(language ?? "Code").font(.caption)
                 Spacer()
-                Button(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "square.on.square") {
+                Button {
                     UIPasteboard.general.string = code
                     isCopied = true
+                } label: {
+                    Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "square.on.square")
+                        .labelStyle(.iconOnly)
+                        .font(.footnote.weight(.medium))
+                        .frame(width: 44, height: 36)
+                        .contentShape(.rect)
                 }
-                .labelStyle(.iconOnly)
-                .font(.footnote.weight(.medium))
-                .frame(width: 44, height: 36)
-                .contentShape(.rect)
                 .buttonStyle(.pressed)
                 .sensoryFeedback(.success, trigger: isCopied) { _, isCopied in isCopied }
             }
