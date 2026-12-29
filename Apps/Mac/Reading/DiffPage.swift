@@ -583,8 +583,10 @@ final class DiffPage: NSView {
             let strip = spareStrips.popLast() ?? add(below: true)
             strip.frame = frame
             strip.paint = { [weak self] context in
+                guard let self else { return }
                 context.translateBy(x: 0, y: -frame.minY)
-                self?.paint(frame, in: context)
+                // As wide as the page is by then. Whatever isn't cleared shows what was painted there before.
+                paint(CGRect(x: 0, y: frame.minY, width: bounds.width, height: height), in: context)
             }
             strip.needsDisplay = true
             strips[place] = strip
