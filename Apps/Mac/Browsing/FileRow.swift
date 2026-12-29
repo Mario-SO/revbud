@@ -16,7 +16,7 @@ struct FileRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 6) {
-                FileIcon(file).opacity(isViewed ? 0.5 : 1)
+                FileIcon(path: file.path).opacity(isViewed ? 0.5 : 1)
                 FileRowText(
                     name: file.name, truncation: .middle, numbers: numbers,
                     additions: file.additions, deletions: file.deletions

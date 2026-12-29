@@ -198,16 +198,13 @@ extension ReadingSession {
         reader.fold(paths, isViewed)
     }
 
-    /// Returns `false` for the last pane, which stays. A comment being written there stays too: it
-    /// moves on to the pane that is left.
-    @discardableResult
-    func close(_ pane: ReadingPane) -> Bool {
-        guard reader.close(pane) else { return false }
+    /// A draft moves to the pane that is left.
+    func close(_ pane: ReadingPane) {
+        guard reader.close(pane) else { return }
         if writingPane == pane.id, let draft = markup.draft {
             writingPane = reader.focusedPane.id
             showDraft(draft, at: .middle)
         }
-        return true
     }
 
     /// Asks first when a comment is being written in one of them.
@@ -327,6 +324,10 @@ extension ReadingSession {
         sent = Sent(count: review.comments.count)
 
         Task {
+            guard PostingPreference.isOn else {
+                sent = nil
+                return
+            }
             let page = try? await desk.post(review)
             if page == nil { sent = nil } else { sent?.page = page }
             finish(page)

@@ -18,7 +18,7 @@ import Keys from '../ui/Keys.astro';
       <section>
         <h3>{name}</h3>
         <dl>{bindings.map(({ keys, title }) => (
-          <div data-words={`${keys} ${title}`.toLowerCase()} data-exact={keys}><dt><Keys keys={keystrokes(keys)} /></dt><dd>{title}</dd></div>
+          <div data-words={`${keys} ${title}`.toLowerCase()}><dt><Keys keys={keystrokes(keys)} /></dt><dd>{title}</dd></div>
         ))}</dl>
       </section>
     ))}

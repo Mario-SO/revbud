@@ -91,9 +91,9 @@ struct CommentList: View {
     }
 
     private func select(by step: Int) {
-        let comments = comments.map(\.element)
-        let index = comments.firstIndex { $0.id == selected } ?? 0
-        if !comments.isEmpty { selected = comments[min(max(index + step, 0), comments.count - 1)].id }
+        guard !comments.isEmpty else { return }
+        let index = comments.firstIndex { $0.element.id == selected } ?? 0
+        selected = comments[min(max(index + step, 0), comments.count - 1)].element.id
     }
 
     /// The next comment takes its place, so several can go one after the other.

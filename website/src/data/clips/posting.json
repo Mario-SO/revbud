@@ -1,14 +1,9 @@
 {
-  "length": 9.15,
   "cues": [
     {
       "at": 0.66,
-      "keys": [
-        "⌥",
-        "⌘",
-        "P"
-      ],
-      "text": "Post it to GitHub instead"
+      "keys": [],
+      "text": "Choose Review → Approve or Request Changes…"
     },
     {
       "at": 2.24,
@@ -21,7 +16,7 @@
         "⌘",
         "↩"
       ],
-      "text": "Nothing is sent before this"
+      "text": "Post the review to GitHub"
     }
   ]
 }

@@ -86,7 +86,8 @@ struct WhitespaceTests {
     }
 
     @Test func knowsEveryKindOfWhitespace() {
-        let file = ChangedFile(patch: "@@ -1,2 +1,2 @@\n-\ta\u{A0}é\n-\tb\n+a é\n+b\u{0C}\n c")
+        let file = ChangedFile(patch: "@@ -1,3 +1,3 @@\n-\ta\u{A0}é\n-\tb\n+a é\n+b\u{0C}\n c")
+        #expect(file.hunks.count == 1)
         #expect(file.ignoringWhitespace().content == .hunks([]))
     }
 
@@ -109,11 +110,13 @@ struct WhitespaceTests {
 
 private extension ChangedFile {
     init(patch: String, change: Change = .modified) {
-        let lines = UnifiedPatch.hunks(in: patch)?.flatMap(\.lines) ?? []
+        let hunks = UnifiedPatch.hunks(in: patch) ?? []
+        if hunks.isEmpty { Issue.record("Invalid test patch") }
+        let lines = hunks.flatMap(\.lines)
         self.init(
             path: "a.txt", change: change,
             additions: lines.count { $0.kind == .added }, deletions: lines.count { $0.kind == .removed },
-            content: .hunks(UnifiedPatch.hunks(in: patch) ?? [])
+            content: .hunks(hunks)
         )
     }
 }

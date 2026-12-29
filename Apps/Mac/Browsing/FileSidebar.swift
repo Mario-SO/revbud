@@ -22,7 +22,7 @@ struct FileSidebar: View {
             ReviewProgress(review: review)
                 .padding(.horizontal, WindowLayout.margin + FileRowLayout.inset)
                 .padding(.bottom, 8)
-            ConversationButton(review: review)
+            ConversationButton()
                 .padding(.horizontal, WindowLayout.margin)
                 .padding(.bottom, 8)
 

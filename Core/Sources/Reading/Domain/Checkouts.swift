@@ -1,5 +1,4 @@
 import Foundation
-import PullRequests
 
 /// Where each project is on this computer.
 public struct Checkouts: Hashable, Sendable {

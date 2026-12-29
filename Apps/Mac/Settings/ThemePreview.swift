@@ -5,6 +5,7 @@ import SwiftUI
 /// revbud in miniature: the sidebar on the window's surface, and a pane with a change and a
 /// comment on it. It is drawn in whatever palette is in the environment.
 struct ThemePreview: View {
+    @Environment(\.palette) private var palette
     private let lineHeight: CGFloat = 11
     private let gutter: CGFloat = 13
 
@@ -53,7 +54,8 @@ struct ThemePreview: View {
     ) -> some View {
         HStack(spacing: 0) {
             ForEach(pieces.indices, id: \.self) { index in
-                Piece(text: pieces[index].0, role: pieces[index].1)
+                let (text, role) = pieces[index]
+                Text(verbatim: text).foregroundStyle(Color(role.map(palette.color(for:)) ?? palette.text))
             }
         }
         .font(.system(size: 7.5, weight: .medium, design: .monospaced))
@@ -93,16 +95,5 @@ struct ThemePreview: View {
             path.addLine(to: CGPoint(x: gutter, y: bottom))
         }
         .stroke(.palette(\.pen), lineWidth: 1.5)
-    }
-}
-
-private struct Piece: View {
-    let text: String
-    let role: SyntaxRole?
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        Text(verbatim: text).foregroundStyle(Color(role.map(palette.color(for:)) ?? palette.text))
     }
 }

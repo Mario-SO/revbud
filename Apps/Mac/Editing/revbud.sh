@@ -15,7 +15,6 @@ usage() {
     exit 0
 }
 
-# Everything but letters, digits and a few signs, as %XX.
 encoded() {
     printf %s "$1" | LC_ALL=C od -An -v -tx1 | tr -d ' \n' | sed 's/../%&/g'
 }

@@ -5,12 +5,10 @@ const reach = { eyes: { x: 44, y: 36 }, smile: { x: 22, y: 18 } };
 
 interface Face { root: SVGElement; eyes: SVGElement; smile: SVGElement; x: Spring; y: Spring }
 
-let isLooking = false;
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) startLooking();
 
 /** Every face on the page looks at the pointer, or at the last tap. With less motion they look ahead. */
-export function startLooking() {
-  if (isLooking || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  isLooking = true;
+function startLooking() {
   const faces: Face[] = [...document.querySelectorAll<SVGElement>('[data-buddy]')].map((root) => ({
     root, eyes: root.querySelector('.eyes')!, smile: root.querySelector('.smile')!,
     x: { value: 0, speed: 0 }, y: { value: 0, speed: 0 },

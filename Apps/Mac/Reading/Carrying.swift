@@ -102,16 +102,6 @@ extension ReadingSession {
     }
 }
 
-private extension Carried {
-    /// The file it is, which a pane isn't.
-    var path: String? {
-        switch self {
-        case .file(let path), .tab(let path, _): path
-        case .pane: nil
-        }
-    }
-}
-
 /// What is being carried, small, beside the pointer.
 struct CarriedLabel: View {
     @Environment(ReadingSession.self) private var session

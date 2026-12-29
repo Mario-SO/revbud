@@ -94,14 +94,6 @@ extension [ChangedFile] {
     }
 }
 
-private extension String {
-    func hasInOrder(_ letters: String) -> Bool {
-        var rest = letters[...]
-        for character in self where character == rest.first { rest.removeFirst() }
-        return rest.isEmpty
-    }
-}
-
 // MARK: - Building
 
 private indirect enum Node: Hashable, Sendable {
@@ -138,7 +130,6 @@ private final class Branch {
 
     func add(_ file: ChangedFile) {
         var branch = self
-        branch.files.append(file)
         for name in file.path.split(separator: "/").dropLast() {
             branch = branch.folder(named: name)
             branch.files.append(file)

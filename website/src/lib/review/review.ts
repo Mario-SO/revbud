@@ -64,8 +64,6 @@ export class Review {
     if (this.files[file]) this.go({ file, line: 0 });
   }
 
-  unmark() { this.anchorIndex = null; }
-
   write() { this.draft ??= { ...this.passage, text: '' }; }
 
   edit(id: number) {

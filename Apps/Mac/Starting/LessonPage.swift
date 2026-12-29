@@ -57,20 +57,20 @@ private extension LessonPage {
     var steps: [LessonStep] {
         switch page {
         case .moving: [
-            LessonStep(.lines, "Line by line", keys: ["j", "k"]),
-            LessonStep(.changes, "Change by change", keys: ["]c", "[c"]),
-            LessonStep(.files, "File by file", keys: ["]f", "[f"]),
+            LessonStep(step: .lines, title: "Line by line", keys: ["j", "k"]),
+            LessonStep(step: .changes, title: "Change by change", keys: ["]c", "[c"]),
+            LessonStep(step: .files, title: "File by file", keys: ["]f", "[f"]),
         ]
         case .marking: [
-            LessonStep(.sweeping, "Hold Shift and move", keys: ["J", "K"]),
-            LessonStep(.marking, "Or start, then move", keys: ["V", "j"]),
-            LessonStep(.dragging, "Or drag across them", symbol: "cursorarrow.motionlines"),
+            LessonStep(step: .sweeping, title: "Hold Shift and move", keys: ["J", "K"]),
+            LessonStep(step: .marking, title: "Or start, then move", keys: ["V", "j"]),
+            LessonStep(step: .dragging, title: "Or drag across them", symbol: "cursorarrow.motionlines"),
         ]
         case .commenting: [
-            LessonStep(.commenting, "Comment on what is marked", keys: ["c"]),
-            LessonStep(.saving, "Write, then save it", keys: ["⌘↩"]),
+            LessonStep(step: .commenting, title: "Comment on what is marked", keys: ["c"]),
+            LessonStep(step: .saving, title: "Write, then save it", keys: ["⌘↩"]),
         ]
-        default: [LessonStep(.copying, "Copy the prompt", keys: [WindowCommand.copyPrompt.keys])]
+        default: [LessonStep(step: .copying, title: "Copy the prompt", keys: [WindowCommand.copyPrompt.keys])]
         }
     }
 
@@ -91,13 +91,6 @@ struct LessonStep {
     var keys: [String] = []
     /// For what is done with the pointer.
     var symbol: String?
-
-    init(_ step: Practice.Step, _ title: LocalizedStringKey, keys: [String] = [], symbol: String? = nil) {
-        self.step = step
-        self.title = title
-        self.keys = keys
-        self.symbol = symbol
-    }
 }
 
 private struct LessonRow: View {

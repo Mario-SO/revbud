@@ -81,7 +81,7 @@ private extension FuzzyPattern {
     /// Tries every way to place the letters, because the first is often not the best: `test` in
     /// `latest/test.ts` is the whole word, not the end of the folder.
     static func match(_ word: [Character], in text: FuzzyText) -> FuzzyMatch? {
-        guard contains(word, in: text) else { return nil }
+        guard text.characters.hasInOrder(word) else { return nil }
 
         let none = Int.min / 2
         var steps: [[Step]] = []
@@ -123,11 +123,15 @@ private extension FuzzyPattern {
         }
         return FuzzyMatch(score: last[end].score, offsets: offsets)
     }
+}
 
-    /// Rules out most texts before the slower search.
-    static func contains(_ word: [Character], in text: FuzzyText) -> Bool {
-        var rest = word[...]
-        for character in text.characters where character == rest.first { rest = rest.dropFirst() }
+extension Sequence where Element == Character {
+    func hasInOrder(_ letters: some Collection<Character>) -> Bool {
+        var rest = letters[...]
+        for character in self where character == rest.first {
+            rest = rest.dropFirst()
+            if rest.isEmpty { return true }
+        }
         return rest.isEmpty
     }
 }

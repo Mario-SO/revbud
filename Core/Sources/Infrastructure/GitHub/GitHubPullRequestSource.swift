@@ -48,13 +48,13 @@ public struct GitHubPullRequestSource: PullRequestSource {
         guard await api.isSignedIn else { return nil }
         do throws(PullRequestProblem) {
             return try await api.ask(PullRequestAnswer.self, """
-                query($owner: String!, $name: String!, $number: Int!) {
-                  repository(owner: $owner, name: $name) { visibility pullRequest(number: $number) {
+                query($owner: String!, $repository: String!, $number: Int!) {
+                  repository(owner: $owner, name: $repository) { visibility pullRequest(number: $number) {
                     title body state isDraft changedFiles additions deletions author { __typename login }
                     baseRefName baseRefOid headRefName headRefOid
                   } }
                 }
-                """, about: ["owner": link.owner, "name": link.repository, "number": link.number], isAllNeeded: true).response
+                """, about: link, isAllNeeded: true).response
         } catch .signInExpired {
             throw .signInExpired
         } catch .offline {

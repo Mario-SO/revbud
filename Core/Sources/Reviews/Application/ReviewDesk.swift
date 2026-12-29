@@ -61,26 +61,29 @@ public final class ReviewDesk {
 extension ReviewDesk {
     /// Puts the review from last time back on the desk.
     public func resume() async {
-        await load()
+        await readLibrary()
         guard review == nil, activity == .idle, let latest = recentReviews.first else { return }
         let saved = await saved(latest.id)
         // The person may have opened something else in the meantime.
         if review == nil, activity == .idle, let saved { show(saved) }
     }
 
-    /// Finds out what was read before, and opens none of it.
-    public func readLibrary() async { await load() }
-
     /// Opens a pull request, carrying on with the saved review if there is one.
     public func open(_ link: PullRequestLink) async {
         // Before the library has answered, a saved review would look like a new one, and its
         // comments would be written over.
         activity = .opening(link)
-        await load()
+        await readLibrary()
         guard activity == .opening(link) else { return }
 
-        if recentReviews.contains(where: { $0.id == link }), let saved = await saved(link) {
+        if recentReviews.contains(where: { $0.id == link }) {
+            let saved = await saved(link)
             guard activity == .opening(link) else { return }
+            activity = .idle
+            guard let saved else {
+                problem = Problem(link: link, reason: .unexpected("Couldn’t read the saved review. Your notes haven’t been changed."))
+                return
+            }
             show(saved)
             return await lookAgain()
         }
@@ -100,7 +103,7 @@ extension ReviewDesk {
     }
 
     /// Reads the library once, whoever asks first. After that the desk knows what is in it.
-    private func load() async {
+    public func readLibrary() async {
         let loading = loading ?? Task { recentReviews = await library.reviews() }
         self.loading = loading
         await loading.value
@@ -169,31 +172,39 @@ extension ReviewDesk {
 extension ReviewDesk {
     /// Checks whether the author pushed since the review, and what that did to each comment.
     public func lookAgain() async {
-        guard let link = review?.id else { return }
+        guard let link = review?.id, activity == .idle else { return }
         guard let latest = await fetch(link, as: .lookingAgain(link)), let review, review.id == link else { return }
 
-        change { $0.refresh(from: latest) }
+        secondPass = nil
         wholeFiles = nil
-        secondPass = SecondPass(over: review, at: latest)
-        await lookCloser()
-    }
+        guard let pass = SecondPass(over: review, at: latest) else {
+            return change { $0.refresh(from: latest) }
+        }
 
-    /// Where the diff shows too little to tell what became of a comment, the whole file does.
-    private func lookCloser() async {
-        guard let review, let pass = secondPass else { return }
-        var files = pass.pullRequest.files
-
-        for path in pass.pathsToRead(for: review) {
-            guard
-                let index = files.firstIndex(where: { $0.path == path }),
-                let text = try? await source.text(of: path, in: pass.pullRequest),
-                let leftOut = files[index].linesLeftOut(of: text)
-            else { continue }
+        // Moving on before these files arrive would discard comments outside the diff.
+        let paths = pass.pathsToRead(for: review)
+        guard !paths.isEmpty else { return secondPass = pass }
+        activity = .lookingAgain(link)
+        var files = latest.files
+        for path in paths {
+            let text = try? await source.text(of: path, in: latest)
+            guard activity == .lookingAgain(link), self.review?.openedAt == review.openedAt else { return }
+            guard let text, let index = files.firstIndex(where: { $0.path == path }),
+                  let leftOut = files[index].linesLeftOut(of: text) else { continue }
             files[index] = files[index].showingEverything(leftOut)
         }
-        guard files != pass.pullRequest.files, self.review?.id == review.id, secondPass == pass else { return }
-        wholeFiles = pass.pullRequest.showing(files)
-        secondPass = SecondPass(over: self.review ?? review, at: pass.pullRequest, reading: wholeFiles)
+        activity = .idle
+        wholeFiles = latest.showing(files)
+        secondPass = checkedPass(at: latest)
+    }
+
+    private func checkedPass(at latest: PullRequest) -> SecondPass? {
+        guard let review, let pass = SecondPass(over: review, at: latest, reading: wholeFiles) else { return nil }
+        guard pass.pathsToRead(for: review).isEmpty else {
+            problem = Problem(link: review.id, reason: .unexpected("Couldn’t check every commented line. Check for new commits again before moving on."))
+            return nil
+        }
+        return pass
     }
 
     /// Continues the review on the new revision.
@@ -202,9 +213,8 @@ extension ReviewDesk {
             secondPass = nil
             wholeFiles = nil
         }
-        // Looks once more, at the comments written since the first look.
-        guard let review, let secondPass else { return }
-        guard let latest = SecondPass(over: review, at: secondPass.pullRequest, reading: wholeFiles) else { return }
+        // Check comments written since the first look as well.
+        guard let secondPass, let latest = checkedPass(at: secondPass.pullRequest) else { return }
         change { $0.moveOn(from: latest) }
         // Their code may be gone.
         removedComments = []
@@ -295,7 +305,13 @@ extension ReviewDesk {
     /// The person may have gone on to another review while GitHub was answering.
     private func keep(_ posted: PostedReview, of review: ReviewToPost) async {
         guard var saved = await saved(review.link) else { return }
-        if self.review?.id == review.link { return change { $0.markAsPosted(review.comments, with: posted.id) } }
+        if self.review?.id == review.link {
+            // Undo can bring back a comment edited and then removed while posting.
+            let sent = review.comments.filter { sent in
+                !removedComments.contains { $0.id == sent.id && $0.text != sent.text }
+            }
+            return change { $0.markAsPosted(sent, with: posted.id) }
+        }
         saved.markAsPosted(review.comments, with: posted.id)
         save(saved)
     }

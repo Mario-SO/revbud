@@ -33,7 +33,6 @@ struct ReadingBar: View {
     @State private var snaps = 0
     /// While the panel is drawn for the first time, too faint to see. What has no opacity isn't drawn.
     @State private var isWarmingUp = false
-    @Environment(\.palette) private var palette
 
     var body: some View {
         let pose = BarPose(height: glide.value, pillWidth: pillWidth.value, in: screen.width)

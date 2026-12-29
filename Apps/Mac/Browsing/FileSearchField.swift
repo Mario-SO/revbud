@@ -56,14 +56,8 @@ struct FileSearchField: View {
     }
 
     private func openFirst() {
-        guard let file = FileTree(reader.files.found(by: text)).rows().firstFile else { return }
+        guard let file = reader.files.found(by: text).first else { return }
         reader.show(file.path)
         reader.isInFileList = false
-    }
-}
-
-private extension [FileTree.Row] {
-    var firstFile: ChangedFile? {
-        lazy.compactMap { if case .file(let file, _) = $0 { file } else { nil } }.first
     }
 }

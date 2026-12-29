@@ -13,6 +13,7 @@ struct PostingPanel: View {
     @Environment(ReadingSession.self) private var session
     @Environment(Account.self) private var account
     @Environment(\.openURL) private var openURL
+    @AppStorage(PostingPreference.isOnKey) private var postsReviews = PostingPreference.startsOn
     @State private var page: URL?
     @FocusState private var focus: Focus?
 
@@ -31,6 +32,8 @@ struct PostingPanel: View {
                 Group {
                     if let page {
                         posted(page)
+                    } else if !postsReviews {
+                        Text("Posting is off. Turn it on in Settings.")
                     } else if let connection = account.connection {
                         form(as: connection)
                     } else {
@@ -210,7 +213,7 @@ struct PostingPanel: View {
     private func verdict(of connection: Connection) -> Verdict { isOwn(connection) ? .comment : session.verdict }
 
     private func post() {
-        guard let connection = account.connection else { return }
+        guard postsReviews, let connection = account.connection else { return }
         let toPost = ReviewToPost(review, verdict: verdict(of: connection), words: session.words)
         guard toPost.saysSomething else { return }
 

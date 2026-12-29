@@ -32,7 +32,8 @@ public struct SecondPass: Hashable, Sendable {
     /// The files whose diffs don't show enough to tell. Seeing all of their lines settles it.
     public func pathsToRead(for review: Review) -> Set<String> {
         Set(comments(in: review) { $0 == .unclear }.compactMap { comment in
-            comment.passage.flatMap { pullRequest.file(knownAs: $0.path)?.path }
+            guard let passage = comment.passage, let file = pullRequest.file(knownAs: passage.path), file.canShowWholeFile else { return nil }
+            return file.path
         })
     }
 

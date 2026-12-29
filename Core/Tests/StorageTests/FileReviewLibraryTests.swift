@@ -19,6 +19,27 @@ struct FileReviewLibraryTests {
         #expect(await library.reviews() == [RecentReview(review)])
     }
 
+    @MainActor @Test(arguments: [true, false])
+    func openingADamagedReviewPreservesItsNotes(notesAreNewer: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var review = Review(of: SamplePullRequest.pullRequest)
+        review.comment(on: .pullRequest, saying: "Keep this")
+        try await library.save(review)
+        let notes = try Data(contentsOf: notesFile())
+        try Data("damaged".utf8).write(to: wholeFile())
+        try age(notesAreNewer ? wholeFile() : notesFile())
+
+        let desk = ReviewDesk(source: SampleSource(), library: library)
+        await desk.open(review.id)
+        await desk.finishSaving()
+
+        #expect(desk.review == nil)
+        #expect(desk.activity == .idle)
+        #expect(desk.problem?.link == review.id)
+        #expect(try Data(contentsOf: notesFile()) == notes)
+        #expect(try Data(contentsOf: wholeFile()) == Data("damaged".utf8))
+    }
+
     @Test func removesAReview() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let review = reviewWithComment("Why?")
@@ -170,7 +191,7 @@ struct FileReviewLibraryTests {
         review.comment(on: .file("src/retry.rs"), saying: "Only in the new one")
         review.rewrite(review.comments[0].id, as: "One, in other words")
         review.mark(["src/retry.rs"], asViewed: true)
-        review.markAsPosted([review.comments[0]])
+        review.markAsPosted([review.comments[0]], with: 7)
         try await library.save(review)
 
         before.comment(on: .pullRequest, saying: "Only in the old one")
@@ -178,10 +199,16 @@ struct FileReviewLibraryTests {
         try await saveAsBefore(before)
 
         #expect(await self.library.reviews().first?.commentCount == 4)
-        let both = try #require(await self.library.review(review.id))
+        var both = try #require(await self.library.review(review.id))
         #expect(Set(both.comments.map(\.text)) == ["One", "One, in other words", "Only in the new one", "Only in the old one"])
         #expect(both.viewed == ["src/retry.rs", "src/worker.rs"])
-        #expect(both.posted == review.posted)
+        #expect(both.comments.filter { both.posted.contains($0.id) }.map(\.text) == ["One, in other words"])
+        #expect(Set(both.unpostedComments.map(\.text)) == ["One", "Only in the new one", "Only in the old one"])
+
+        let reply = Message(id: "1", author: "ann", text: "Edited on GitHub", date: .distantPast, review: 7)
+        let thread = try #require(Discussion(path: "src/worker.rs", position: .new(12), messages: [reply]))
+        both.recognize(in: Conversation(discussions: [thread]))
+        #expect(both.comment(startingWith: thread)?.text == "One, in other words")
     }
 
     // MARK: What is on disk
@@ -213,12 +240,5 @@ struct FileReviewLibraryTests {
 
     private func age(_ file: URL) throws {
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -60)], ofItemAtPath: file.path(percentEncoded: false))
-    }
-}
-
-private extension PullRequest {
-    static func fixture(at link: PullRequestLink) -> PullRequest {
-        let relay = fixture()
-        return PullRequest(link: link, title: relay.title, author: relay.author, base: relay.base, head: relay.head, files: relay.files)
     }
 }

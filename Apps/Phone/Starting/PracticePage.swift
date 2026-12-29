@@ -19,7 +19,7 @@ struct PracticePage: View {
     /// The first one that isn't done. Whoever goes ahead is never held back.
     private var step: Step {
         if !practice.done.contains(.commented) { return practice.done.contains(.marked) ? .commenting : .marking }
-        return practice.done.contains(.pulledUp) || practice.done.contains(.openedMap) ? .over : .pulling
+        return practice.done.contains(.pulledUp) ? .over : .pulling
     }
 
     var body: some View {

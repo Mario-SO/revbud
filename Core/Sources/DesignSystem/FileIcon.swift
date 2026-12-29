@@ -1,5 +1,3 @@
-import PullRequests
-
 /// Which picture stands for a file or a folder. The pictures are in each app; here is only what
 /// they are called, such as `file/swift` and `folder/tests`.
 public enum FileIconName {

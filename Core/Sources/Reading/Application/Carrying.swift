@@ -3,6 +3,13 @@ public enum Carried: Hashable, Sendable {
     case file(String)
     case pane(PaneLayout.PaneID)
     case tab(String, in: PaneLayout.PaneID)
+
+    public var path: String? {
+        switch self {
+        case .file(let path), .tab(let path, _): path
+        case .pane: nil
+        }
+    }
 }
 
 /// Dragging files, tabs and panes. Everything makes room for what is carried before it is let go, so
@@ -22,12 +29,7 @@ extension Reader {
     }
 
     /// The file being carried, alone or in its tab.
-    public var carriedPath: String? {
-        switch carried {
-        case .file(let path), .tab(let path, _): path
-        case .pane, nil: nil
-        }
-    }
+    public var carriedPath: String? { carried?.path }
 
     public func carry(_ carried: Carried, to landing: PaneLayout.Landing?) {
         isZoomed = false

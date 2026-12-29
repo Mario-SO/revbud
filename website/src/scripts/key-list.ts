@@ -7,8 +7,8 @@ export function startKeyList(dialog: HTMLDialogElement) {
   const bindings = [...dialog.querySelectorAll<HTMLElement>('[data-words]')];
 
   function find(words: string) {
-    const isShown = ({ dataset }: HTMLElement) => dataset.exact!.startsWith(words) || dataset.words!.includes(words.toLowerCase());
-    bindings.forEach((binding) => { binding.hidden = !isShown(binding); });
+    const term = words.toLowerCase();
+    bindings.forEach((binding) => { binding.hidden = !binding.dataset.words!.includes(term); });
     list.querySelectorAll('section').forEach((group) => { group.hidden = !group.querySelector('[data-words]:not([hidden])'); });
     list.querySelector<HTMLElement>('[data-no-key]')!.hidden = bindings.some((binding) => !binding.hidden);
     list.scrollTop = 0;

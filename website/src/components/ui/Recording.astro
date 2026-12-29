@@ -9,7 +9,7 @@ const { clip, eager = false, loop = true } = Astro.props;
 const sizes = '(max-width: 1160px) 94vw, 1100px';
 const pictures = ({ poster, smallPoster }: Take) => `${smallPoster} 900w, ${poster} 1760w`;
 ---
-<figure class="recording" data-recording style={`--length:${clip.length}s`}>
+<figure class="recording" data-recording>
   <div class="window">
     <picture>
       <source srcset={pictures(clip.dark)} sizes={sizes} media="(prefers-color-scheme: dark)" data-dark-picture />
@@ -31,8 +31,7 @@ const pictures = ({ poster, smallPoster }: Take) => `${smallPoster} 900w, ${post
 </figure>
 
 <script>
-  import { startRecordings } from '../../scripts/recordings';
-  startRecordings();
+  import '../../scripts/recordings';
 </script>
 
 <style>

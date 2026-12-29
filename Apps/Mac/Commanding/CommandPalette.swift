@@ -14,19 +14,15 @@ struct CommandPalette: View {
     @AvailableCommands private var commands
 
     var body: some View {
-        let shown = Set(reader.files.map(\.path))
-        let files = review.pullRequest.files.map {
-            PaletteFile(file: $0, isViewed: review.hasViewed($0), isHidden: !shown.contains($0.path))
+        if startsWith == .files {
+            let shown = Set(reader.files.map(\.path))
+            let files = review.pullRequest.files.map {
+                PaletteFile(file: $0, isViewed: review.hasViewed($0), isHidden: !shown.contains($0.path))
+            }
+            OpenPalette(isAboutFiles: true, search: PaletteSearch(files, currentPath: reader.currentFile?.path))
+        } else {
+            OpenPalette(isAboutFiles: false, search: PaletteSearch(commands))
         }
-
-        OpenPalette(
-            isAboutFiles: startsWith == .files,
-            search: startsWith == .files
-                ? PaletteSearch(files, currentPath: reader.currentFile?.path)
-                : PaletteSearch(commands)
-        )
-        // Files and commands each start with an empty field and their own list.
-        .id(startsWith)
     }
 }
 

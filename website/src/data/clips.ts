@@ -13,7 +13,7 @@ export interface Cue { at: number; keys: string[]; text: string }
 /** What one take is made of. There is one in a light theme and one in a dark, on the same clock. */
 export interface Take { video: string; poster: string; smallPoster: string }
 
-export interface Clip { light: Take; dark: Take; length: number; cues: Cue[]; alt: string }
+export interface Clip { light: Take; dark: Take; cues: Cue[]; alt: string }
 
 /** The address carries a hash of the file, so a new take needs no new name. */
 function address(file: string): string {
@@ -25,7 +25,7 @@ const take = (name: string): Take => ({
   video: address(`${name}.mp4`), poster: address(`${name}.webp`), smallPoster: address(`${name}-900.webp`),
 });
 
-const clip = (name: string, timing: { length: number; cues: Cue[] }, alt: string): Clip => ({
+const clip = (name: string, timing: { cues: Cue[] }, alt: string): Clip => ({
   ...timing, alt, light: take(`${name}-light`), dark: take(`${name}-dark`),
 });
 

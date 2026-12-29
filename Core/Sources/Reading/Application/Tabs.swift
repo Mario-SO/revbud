@@ -103,6 +103,7 @@ extension Reader {
     }
 
     private func change(_ edit: (inout FileTabs) -> Void) {
+        guard usesTabs else { return }
         var tabs = focusedPane.tabs
         edit(&tabs)
         turn(focusedPane, to: tabs)

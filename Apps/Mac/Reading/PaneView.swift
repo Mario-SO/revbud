@@ -9,7 +9,6 @@ struct PaneView: View {
     let review: Review
     let pane: ReadingPane
 
-    @Environment(ReadingSession.self) private var session
     @Environment(Reader.self) private var reader
     @State private var frame = CGRect.zero
 

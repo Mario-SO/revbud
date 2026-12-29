@@ -1,13 +1,11 @@
 import Appearance
 import DesignSystem
 import Reading
-import Reviews
 import SwiftUI
 
 /// The files open in one pane, in a row above it on the window's surface. The tabs share the
 /// room, and the one that shows is lifted off the others.
 struct TabStrip: View {
-    let review: Review
     let pane: ReadingPane
 
     @Environment(ReadingSession.self) private var session
@@ -35,8 +33,7 @@ struct TabStrip: View {
 
         return ScrollView(.horizontal) {
             ZStack(alignment: .leading) {
-                ForEach(tabs.paths, id: \.self) { path in
-                    let index = tabs.paths.firstIndex(of: path) ?? 0
+                ForEach(tabs.paths.enumerated(), id: \.element) { index, path in
                     let isCarriedHere = path == reader.carriedPath && isLandingHere
 
                     FileTab(

@@ -18,7 +18,6 @@ final class DiffPage: NSView {
         let tabWidth: Int
     }
 
-    /// Everything there is to see.
     struct Sight: Equatable {
         let page: DiffRuler.Page
         let paper: Paper
@@ -112,7 +111,6 @@ final class DiffPage: NSView {
     /// Scrolling that nobody did by hand says nothing about what is being read.
     private var isScrolledByHand = true
     private var lastTop: CGFloat = 0
-    /// Where the button went down.
     private var dragStart = CGPoint.zero
 
     var scale: CGFloat { window?.backingScaleFactor ?? 2 }
@@ -352,12 +350,7 @@ final class DiffPage: NSView {
 
     /// The first part that ends below a height.
     func firstPart(below y: CGFloat) -> Int {
-        var (low, high) = (0, parts.count)
-        while low < high {
-            let middle = (low + high) / 2
-            if parts[middle].bottom > y { high = middle } else { low = middle + 1 }
-        }
-        return low
+        parts.partitionPoint { $0.bottom > y }
     }
 
     private func part(at path: String) -> Part? { parts.first { $0.file.path == path } }
@@ -366,7 +359,7 @@ final class DiffPage: NSView {
         var rows: [PlacedRow] = []
         for part in parts[firstPart(below: rect.minY)...] {
             guard part.top < rect.maxY else { break }
-            for index in max(0, part.edges.partition { $0 > rect.minY - part.top } - 1)..<max(part.rows.count, 0) {
+            for index in max(0, part.edges.partitionPoint { $0 > rect.minY - part.top } - 1)..<part.rows.count {
                 let row = placed(index, in: part)
                 guard row.frame.minY < rect.maxY else { break }
                 rows.append(row)

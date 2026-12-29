@@ -78,14 +78,18 @@ extension FileReviewLibrary {
         if file.notes.isAsNew(as: file), let notes = SavedReview(in: file.notes, with: []) {
             return RecentReview(notes.review)
         }
-        guard let saved = file.notes.exists ? read(file) : SavedReview(in: file, with: []) else { return nil }
+        guard let saved = file.notes.exists ? read(file) : SavedReview(in: file, with: []) else {
+            // Keep a damaged review listed so opening its link can't replace it with a new one.
+            return (SavedReview(in: file.notes, with: []) ?? SavedReview(in: file, with: [])).map { RecentReview($0.review) }
+        }
         try? writeNotes(saved, beside: file)
         return RecentReview(saved.review)
     }
 
     private func read(_ file: URL) -> SavedReview? {
         guard let whole = SavedReview(in: file) else { return nil }
-        guard let notes = SavedReview(in: file.notes, with: whole.review.pullRequest.files) else { return whole }
+        guard file.notes.exists else { return whole }
+        guard let notes = SavedReview(in: file.notes, with: whole.review.pullRequest.files) else { return nil }
         let areAsNew = file.notes.isAsNew(as: file)
 
         if notes.filesID == whole.filesID, areAsNew || whole.filesID != nil { return notes }
@@ -134,24 +138,6 @@ private struct SavedReview: Codable {
         try review.encode(to: encoder)
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encodeIfPresent(filesID, forKey: .filesID)
-    }
-}
-
-private extension Review {
-    /// Everything in either of them. Where one comment has two texts, both stay: a comment too many
-    /// is easily removed, and one that is gone can't be written again.
-    func adding(_ other: Review) -> Review {
-        var review = self
-        for comment in other.comments {
-            switch comments.first(where: { $0.id == comment.id }) {
-            case nil: review.putBack(comment)
-            case let known? where known.text != comment.text: review.comment(on: comment.subject, saying: comment.text)
-            default: break
-            }
-        }
-        review.mark(other.viewed, asViewed: true)
-        review.markAsPosted(other.comments.filter { other.posted.contains($0.id) })
-        return review
     }
 }
 

@@ -78,10 +78,43 @@ extension Review {
         sortComments()
     }
 
+    private var commentTexts: [Comment.ID: String] {
+        Dictionary(comments.map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// - Parameter review: GitHub's number of the review they went with.
     public mutating func markAsPosted(_ comments: [Comment], with review: Int? = nil) {
-        posted.formUnion(comments.map(\.id))
-        for comment in comments { postedWith[comment.id] = review }
+        let current = commentTexts
+        for comment in comments {
+            if let text = current[comment.id], text != comment.text { continue }
+            posted.insert(comment.id)
+            postedWith[comment.id] = review
+        }
+    }
+
+    /// An older app may have changed the same comment. Keep both texts, each with its own posting history.
+    package func adding(_ other: Review) -> Review {
+        var review = self
+        let known = commentTexts
+        for comment in other.comments {
+            let id: Comment.ID
+            if let text = known[comment.id], text != comment.text {
+                let copy = Comment(on: comment.subject, text: comment.text)
+                review.comments.append(copy)
+                id = copy.id
+            } else {
+                if known[comment.id] == nil { review.comments.append(comment) }
+                id = comment.id
+            }
+            if other.posted.contains(comment.id) {
+                review.posted.insert(id)
+                if let number = other.postedWith[comment.id] { review.postedWith[id] = number }
+                if let copy = other.copies[comment.id] { review.copies[id] = copy }
+            }
+        }
+        review.sortComments()
+        review.viewed.formUnion(other.viewed)
+        return review
     }
 
     /// Finds the posted comments in what GitHub has, and remembers which is which. So they are

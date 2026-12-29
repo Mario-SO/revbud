@@ -126,7 +126,7 @@ extension DiffPage {
             guard part.top < dirty.maxY else { break }
             color(part)
             let coloring = coloring[part.file.path].flatMap { $0.file == part.file ? $0 : nil }
-            let first = max(0, (part.edges.partition { $0 > dirty.minY - part.top }) - 1)
+            let first = max(0, (part.edges.partitionPoint { $0 > dirty.minY - part.top }) - 1)
             guard first < part.rows.count else {
                 if part.rows.isEmpty, !part.isFolded { explain(part, with: colors, in: context) }
                 continue
@@ -289,9 +289,9 @@ private extension CTLine {
     }
 }
 
-extension [CGFloat] {
-    /// The first index past a point, in numbers that only go up.
-    func partition(_ isPast: (CGFloat) -> Bool) -> Int {
+extension Array {
+    /// The first index where a sorted sequence passes the given point.
+    func partitionPoint(_ isPast: (Element) -> Bool) -> Int {
         var (low, high) = (0, count)
         while low < high {
             let middle = (low + high) / 2

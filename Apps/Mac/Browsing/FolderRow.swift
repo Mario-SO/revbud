@@ -20,7 +20,7 @@ struct FolderRow: View {
                     .foregroundStyle(.palette(\.secondaryText))
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .frame(width: FileRowLayout.chevron, alignment: .leading)
-                FolderIcon(folder.name).opacity(isViewed ? 0.5 : 1)
+                FolderIcon(name: folder.name).opacity(isViewed ? 0.5 : 1)
                 FileRowText(
                     name: folder.name, truncation: .head, numbers: numbers,
                     additions: isOpen ? 0 : folder.additions, deletions: isOpen ? 0 : folder.deletions

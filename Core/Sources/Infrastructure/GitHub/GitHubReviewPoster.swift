@@ -109,15 +109,11 @@ private struct Posted: Decodable {
 
 /// GitHub explains itself in `errors`, sometimes with words and sometimes with objects.
 private struct Refusal: Decodable {
-    enum Reason: Decodable {
-        case text(String?)
+    struct Reason: Decodable {
+        let text: String?
 
         init(from decoder: any Decoder) throws {
-            if let text = try? decoder.singleValueContainer().decode(String.self) {
-                self = .text(text)
-            } else {
-                self = .text((try? Detail(from: decoder))?.message)
-            }
+            text = (try? decoder.singleValueContainer().decode(String.self)) ?? (try? Detail(from: decoder))?.message
         }
     }
 
@@ -128,7 +124,7 @@ private struct Refusal: Decodable {
 
     static func reason(in data: Data) -> String? {
         guard let refusal = try? JSONDecoder().decode(Refusal.self, from: data) else { return nil }
-        let reasons = refusal.errors?.compactMap { reason -> String? in if case .text(let text?) = reason { text } else { nil } } ?? []
+        let reasons = refusal.errors?.compactMap(\.text) ?? []
         return reasons.isEmpty ? refusal.message : reasons.joined(separator: " ")
     }
 }

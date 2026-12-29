@@ -35,18 +35,18 @@ struct FileFilterPreference: DynamicProperty {
 extension FileFilterPreference {
     /// The files to show, in the diff and in the list.
     func files(in review: Review) -> [ChangedFile] {
-        isShowingAll(of: review) ? review.pullRequest.files : unhiddenFiles(in: review)
+        isShowingAll(of: review) ? review.pullRequest.files : filesOfInterest(in: review, hidingViewed: hidesViewedFiles)
     }
 
     /// The files that count towards the progress: all that aren't hidden for what they are, and
     /// the viewed ones even when those are out of sight.
     func filesToView(in review: Review) -> [ChangedFile] {
-        isShowingAll(of: review) ? review.pullRequest.files : filesOfInterest(in: review)
+        isShowingAll(of: review) ? review.pullRequest.files : filesOfInterest(in: review, hidingViewed: false)
     }
 
     /// How many files the filter is about, whether or not they are shown for now.
     func hiddenFileCount(in review: Review) -> Int {
-        review.pullRequest.files.count - unhiddenFiles(in: review).count
+        review.pullRequest.files.count - filesOfInterest(in: review, hidingViewed: hidesViewedFiles).count
     }
 
     func isShowingAll(of review: Review) -> Bool { reviewShowingAll == review.id.description }
@@ -55,9 +55,11 @@ extension FileFilterPreference {
         reviewShowingAll = isShowingAll ? review.id.description : nil
     }
 
-    private func filesOfInterest(in review: Review) -> [ChangedFile] {
+    private func filesOfInterest(in review: Review, hidingViewed: Bool) -> [ChangedFile] {
         let (shown, kept) = (shownPaths(in: review), review.pathsWithComments)
-        return review.pullRequest.files.filter { shown.contains($0.path) || kept.contains($0.path) }
+        return review.pullRequest.files.filter {
+            kept.contains($0.path) || (shown.contains($0.path) && !(hidingViewed && review.hasViewed($0)))
+        }
     }
 
     /// The diff, the list and the lines around it all ask this after every change, and finding out
@@ -78,14 +80,6 @@ extension FileFilterPreference {
     }
 
     private static var known: (question: Question, paths: Set<String>)?
-
-    private func unhiddenFiles(in review: Review) -> [ChangedFile] {
-        let files = filesOfInterest(in: review)
-        guard hidesViewedFiles else { return files }
-
-        let kept = review.pathsWithComments
-        return files.filter { !review.hasViewed($0) || kept.contains($0.path) }
-    }
 }
 
 // MARK: - Switches

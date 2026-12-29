@@ -24,8 +24,7 @@ struct OutlineTests {
             let entries = Outline(of: file).entries
             #expect(entries.flatMap(\.lines) == file.hunks.flatMap(\.lines))
         }
-        #expect(Outline(of: SamplePullRequest.pullRequest.files[2]).entries.map(\.title) == ["Line 9", "tries again after a failure"]
-            || Outline(of: SamplePullRequest.pullRequest.files[2]).entries.last?.title == "tries again after a failure")
+        #expect(Outline(of: SamplePullRequest.pullRequest.files[2]).entries.last?.title == "tries again after a failure")
     }
 
     @Test(arguments: [

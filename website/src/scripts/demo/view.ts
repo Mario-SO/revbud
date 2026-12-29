@@ -27,8 +27,7 @@ export class ReviewView {
     this.drawFiles();
     this.drawPrompt();
     this.find('[data-bar]').hidden = review.draft !== null;
-    const { file, first, last } = review.passage;
-    this.find('[data-place]').textContent = lineLabel(review.files, { file, first, last });
+    this.find('[data-place]').textContent = lineLabel(review.files, review.passage);
   }
 
   /** Keeps the cursor in view, with some lines around it and clear of the bar. */
@@ -115,7 +114,6 @@ export class ReviewView {
     const text = fixPrompt(this.pullRequest, this.review.comments);
     const prompt = this.find('[data-prompt]');
     if (prompt.textContent !== text) this.write(text, prompt);
-    prompt.hidden = !text;
     this.find('[data-copy]').hidden = !text;
     this.find('[data-reset]').hidden = !text;
     this.find('[data-empty]').hidden = Boolean(text);

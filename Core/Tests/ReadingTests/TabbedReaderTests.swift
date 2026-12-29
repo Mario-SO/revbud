@@ -30,6 +30,18 @@ struct TabbedReaderTests {
         #expect(reader.folded == [worker])
     }
 
+    @Test func tabCommandsLeaveTheContinuousDiffAlone() {
+        reader.useTabs(false)
+        let cursor = DiffCursor(path: retry, position: .new(2))
+        reader.show(cursor)
+        reader.turnTab(by: 1)
+        reader.turnTab(by: -1)
+        reader.goToTab(1)
+        #expect(pane.content == .everything)
+        #expect(pane.path == retry)
+        #expect(pane.cursor == cursor)
+    }
+
     @Test func leavingTabsUnfoldsTheFileBeingRead() {
         reader.fold([worker], true)
         #expect(!reader.isFolded(worker, in: pane))

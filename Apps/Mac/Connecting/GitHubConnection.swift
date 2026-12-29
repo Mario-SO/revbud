@@ -28,9 +28,6 @@ struct GitHubConnection: View {
                         Button("Use a token…") { isUsingToken = true }
                     }
                 }
-                if let problem = account.problem {
-                    Text(problem.explanation).foregroundStyle(.palette(\.removed))
-                }
             case .starting:
                 ProgressView().controlSize(.small)
             case .waiting(let code):
@@ -43,9 +40,9 @@ struct GitHubConnection: View {
                     Button("Disconnect") { Task { await account.disconnect() } }
                 }
                 if isReplacing { TokenEntry(owner: owner) }
-                if let problem = account.problem {
-                    Text(problem.explanation).foregroundStyle(.palette(\.removed))
-                }
+            }
+            if let problem = account.problem {
+                Text(problem.explanation).foregroundStyle(.palette(\.removed))
             }
         }
         .onChange(of: account.connection) { isUsingToken = false }
@@ -67,8 +64,7 @@ private struct CodeEntry: View {
             .accessibilityLabel(code.text.map(String.init).joined(separator: " "))
         HStack {
             Button("Copy code and open GitHub") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(code.text, forType: .string)
+                code.text.copy()
                 openURL(code.page)
             }
             Button("Cancel") { account.cancel() }

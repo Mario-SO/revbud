@@ -34,13 +34,13 @@ struct DiffView: View {
 
     private var sight: DiffPage.Sight {
         let (reader, markup) = (session.reader, session.markup)
+        let hidden = session.commentsOnGitHub
         let page = DiffRuler.Page(
-            of: review, in: pane, session: session, showsDiscussions: showsDiscussions,
+            of: review, in: pane, session: session, leavingOut: hidden, showsDiscussions: showsDiscussions,
             style: codeStyle, width: width, isNarrow: isPaneNarrow, bottomInset: bottomInset
         )
         // Few files have any, and the others needn't be looked through.
         let marked = Set(review.comments.compactMap(\.subject.path) + [markup.selection?.path, markup.draft?.subject.path].compactMap(\.self))
-        let hidden = session.commentsOnGitHub
         let outcomes = session.desk.secondPass?.outcomes
 
         return DiffPage.Sight(

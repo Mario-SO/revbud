@@ -103,14 +103,34 @@ extension Verdict {
     }
 }
 
+extension Check.State {
+    public var symbol: String {
+        switch self {
+        case .failed: "xmark.circle.fill"
+        case .needsAction: "exclamationmark.circle.fill"
+        case .running: "circle.dotted"
+        case .passed: "checkmark.circle.fill"
+        case .skipped: "minus.circle"
+        }
+    }
+
+    public var label: String {
+        switch self {
+        case .failed: "Failed"
+        case .needsAction: "Waiting for someone"
+        case .running: "Running"
+        case .passed: "Passed"
+        case .skipped: "Skipped"
+        }
+    }
+}
+
 extension [Check] {
     /// "2 failed, 14 passed", with what matters most first.
     public var announcement: String {
-        let words: [Check.State: String] = [
-            .failed: "failed", .needsAction: "waiting for someone", .running: "running", .passed: "passed", .skipped: "skipped",
-        ]
         let parts = Check.State.allCases.compactMap { state in
-            count(state) > 0 ? "\(count(state)) \(words[state] ?? "")" : nil
+            let total = count(state)
+            return total > 0 ? "\(total) \(state.label.lowercased())" : nil
         }
         return parts.isEmpty ? "No checks" : parts.prefix(2).joined(separator: ", ")
     }

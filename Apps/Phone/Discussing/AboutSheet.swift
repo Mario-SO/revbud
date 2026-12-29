@@ -81,17 +81,7 @@ struct CheckSymbol: View {
     let state: Check.State
 
     var body: some View {
-        Image(systemName: symbol).foregroundStyle(color).accessibilityLabel(state.word)
-    }
-
-    private var symbol: String {
-        switch state {
-        case .failed: "xmark.circle.fill"
-        case .needsAction: "exclamationmark.circle.fill"
-        case .running: "circle.dotted"
-        case .passed: "checkmark.circle.fill"
-        case .skipped: "minus.circle"
-        }
+        Image(systemName: state.symbol).foregroundStyle(color).accessibilityLabel(state.label)
     }
 
     private var color: PaletteStyle {
@@ -99,18 +89,6 @@ struct CheckSymbol: View {
         case .failed: .palette(\.removed)
         case .passed: .palette(\.added)
         case .needsAction, .running, .skipped: .palette(\.secondaryText)
-        }
-    }
-}
-
-private extension Check.State {
-    var word: String {
-        switch self {
-        case .failed: "Failed"
-        case .needsAction: "Waiting for someone"
-        case .running: "Running"
-        case .passed: "Passed"
-        case .skipped: "Skipped"
         }
     }
 }

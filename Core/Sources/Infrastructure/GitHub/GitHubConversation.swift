@@ -60,14 +60,13 @@ extension GitHubPullRequestSource {
     /// The list of messages doesn't say which discussions are over. Only this does, and it takes
     /// an account.
     private func resolvedDiscussions(on link: PullRequestLink) async -> Set<Int> {
-        guard await api.isSignedIn else { return [] }
         let answer = try? await api.ask(DiscussionsResponse.self, """
-            query($owner: String!, $name: String!, $number: Int!) {
-              repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+            query($owner: String!, $repository: String!, $number: Int!) {
+              repository(owner: $owner, name: $repository) { pullRequest(number: $number) {
                 reviewThreads(last: 100) { nodes { isResolved comments(first: 1) { nodes { databaseId } } } }
               } }
             }
-            """, about: ["owner": link.owner, "name": link.repository, "number": link.number])
+            """, about: link)
         let threads = answer?.repository?.pullRequest?.reviewThreads.nodes ?? []
         return Set(threads.filter(\.isResolved).flatMap { $0.comments.nodes.map(\.databaseId) })
     }
@@ -76,12 +75,10 @@ extension GitHubPullRequestSource {
 
     private func checks(on revision: Revision, in repository: String) async -> [Check]? {
         let commit = "\(repository)/commits/\(revision.sha)"
-        async let statuses = result { () async throws(PullRequestProblem) in
-            try await api.get(StatusesResponse.self, at: "\(commit)/status", query: ["per_page": "100"]).statuses.map(\.check)
-        }
-        async let runs = checkRuns(at: commit, or: "\(repository)/actions/runs", revision: revision)
+        async let statuses = try? api.get(StatusesResponse.self, at: "\(commit)/status", query: ["per_page": "100"]).statuses.map(\.check)
+        async let runs = try? checkRuns(at: commit, or: "\(repository)/actions/runs", revision: revision)
 
-        let found = await [runs, statuses].compactMap { try? $0.get() }
+        let found = await [runs, statuses].compactMap(\.self)
         guard !found.isEmpty else { return nil }
 
         return found.flatMap(\.self).sorted {
@@ -91,19 +88,13 @@ extension GitHubPullRequestSource {
 
     /// A token someone made themselves may not read checks. It may read the workflows, which are
     /// what most checks come from.
-    private func checkRuns(
-        at commit: String, or workflows: String, revision: Revision
-    ) async -> Result<[Check], PullRequestProblem> {
-        let runs = await result { () async throws(PullRequestProblem) in
-            try await api.get(CheckRunsResponse.self, at: "\(commit)/check-runs", query: ["per_page": "100"]).checkRuns
+    private func checkRuns(at commit: String, or workflows: String, revision: Revision) async throws(PullRequestProblem) -> [Check] {
+        do throws(PullRequestProblem) {
+            return try await api.get(CheckRunsResponse.self, at: "\(commit)/check-runs", query: ["per_page": "100"]).checkRuns.map(\.check)
+        } catch .forbidden, .notFound {
+            return try await api.get(WorkflowRunsResponse.self, at: workflows, query: ["head_sha": revision.sha, "per_page": "100"])
+                .workflowRuns.map(\.check)
         }
-        if case .failure(let problem) = runs, problem == .forbidden || problem == .notFound {
-            return await result { () async throws(PullRequestProblem) in
-                try await api.get(WorkflowRunsResponse.self, at: workflows, query: ["head_sha": revision.sha, "per_page": "100"])
-                    .workflowRuns.map(\.check)
-            }
-        }
-        return runs.map { $0.map(\.check) }
     }
 
     private func result<Success: Sendable>(

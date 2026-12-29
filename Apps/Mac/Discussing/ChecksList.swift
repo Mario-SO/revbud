@@ -9,8 +9,9 @@ struct ChecksList: View {
     @State private var showsAll = false
 
     var body: some View {
-        let open = checks.filter { [.failed, .needsAction, .running].contains($0.state) }
-        let settled = checks.filter { !open.contains($0) }
+        let settledStates: Set<Check.State> = [.passed, .skipped]
+        let open = checks.filter { !settledStates.contains($0.state) }
+        let settled = checks.filter { settledStates.contains($0.state) }
 
         VStack(alignment: .leading, spacing: 2) {
             ForEach(open.indices, id: \.self) { CheckRow(check: open[$0]) }
@@ -70,21 +71,11 @@ struct CheckSymbol: View {
     let state: Check.State
 
     var body: some View {
-        Image(systemName: symbol)
+        Image(systemName: state.symbol)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(color)
             .frame(width: 13)
-            .accessibilityLabel(label)
-    }
-
-    private var symbol: String {
-        switch state {
-        case .failed: "xmark.circle.fill"
-        case .needsAction: "exclamationmark.circle.fill"
-        case .running: "circle.dotted"
-        case .passed: "checkmark.circle.fill"
-        case .skipped: "minus.circle"
-        }
+            .accessibilityLabel(state.label)
     }
 
     private var color: PaletteStyle {
@@ -92,16 +83,6 @@ struct CheckSymbol: View {
         case .failed, .needsAction: .palette(\.removed)
         case .passed: .palette(\.added)
         case .running, .skipped: .palette(\.secondaryText)
-        }
-    }
-
-    private var label: String {
-        switch state {
-        case .failed: "Failed"
-        case .needsAction: "Waiting for someone"
-        case .running: "Running"
-        case .passed: "Passed"
-        case .skipped: "Skipped"
         }
     }
 }

@@ -5,7 +5,7 @@ import UIKit
 
 /// What code is set on: the type, the colours, and how wide everything is. All lines share one, and
 /// there is a new one when any of it changes.
-struct CodePaper: Equatable {
+struct CodePaper {
     let palette: Palette
     let style: CodeStyle
     let width: CGFloat
@@ -33,10 +33,6 @@ struct CodePaper: Equatable {
         numberFont = .monospacedDigitSystemFont(ofSize: (style.size * 0.84).rounded(), weight: .regular)
         let number = ("0" as NSString).size(withAttributes: [.font: numberFont]).width
         gutter = (number * CGFloat(self.digits) + 23).rounded(.up)
-    }
-
-    static func == (one: Self, other: Self) -> Bool {
-        one.palette == other.palette && one.style == other.style && one.width == other.width && one.digits == other.digits
     }
 
     var codeWidth: CGFloat { max(width - gutter - Self.trailing, 60) }

@@ -28,7 +28,7 @@ final class ReadingSession {
     }
 
     /// What the tour waits for.
-    enum Deed: Hashable { case pulledUp, openedMap, marked, commented }
+    enum Deed: Hashable { case pulledUp, marked, commented }
 
     let desk: ReviewDesk
     let reader: Reader
@@ -88,11 +88,7 @@ extension ReadingSession {
     func turn(to moment: Moment) {
         guard self.moment != moment else { return }
         self.moment = moment
-        switch moment {
-        case .outline: hasDone(.pulledUp)
-        case .map: hasDone(.openedMap)
-        default: break
-        }
+        if moment == .outline || moment == .map { hasDone(.pulledUp) }
     }
 
     /// The code moves under the thumb, so the bar makes room, or comes back.
@@ -329,7 +325,8 @@ extension ReadingSession {
 extension ReadingSession {
     /// Only ever called when the person has just pressed the button for it. Returns where it can be read.
     func post(_ review: ReviewToPost) async -> URL? {
-        guard let page = try? await desk.post(review) else { return nil }
+        guard UserDefaults.standard.object(forKey: PostingPreference.isOn) as? Bool ?? true,
+              let page = try? await desk.post(review) else { return nil }
         words = ""
         verdict = .comment
         postedPage = page

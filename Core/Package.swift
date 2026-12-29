@@ -48,7 +48,7 @@ let package = Package(
         .target(name: "Listening", dependencies: ["Reviews"], path: "Sources/Infrastructure/Listening"),
 
         // Interface vocabulary, shared by the three apps
-        .target(name: "DesignSystem", dependencies: ["Accounts", "Appearance", "PullRequests", "Reading", "Reviews"]),
+        .target(name: "DesignSystem", dependencies: ["Accounts", "Appearance", "PullRequests", "Reviews"]),
 
         // Tests
         .target(name: "Fixtures", dependencies: ["PullRequests", "Reviews"], path: "Tests/Fixtures"),

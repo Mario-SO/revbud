@@ -181,12 +181,11 @@ extension DiffRow {
 extension DiffRuler.Page {
     /// Everything a pane shows of a review.
     init(
-        of review: Review, in pane: ReadingPane, session: ReadingSession, showsDiscussions: Bool,
+        of review: Review, in pane: ReadingPane, session: ReadingSession, leavingOut hidden: Set<Comment.ID>, showsDiscussions: Bool,
         style: CodeStyle, width: CGFloat, isNarrow: Bool, bottomInset: CGFloat
     ) {
         let reader = session.reader
         let files = reader.files(in: pane)
-        let hidden = session.commentsOnGitHub
         self.init(
             files: files,
             folded: Set(files.map(\.path).filter { reader.isFolded($0, in: pane) }),

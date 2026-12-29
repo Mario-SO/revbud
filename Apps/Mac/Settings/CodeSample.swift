@@ -54,7 +54,7 @@ struct CodeSample: View {
 
     private enum Row: Hashable, Identifiable {
         case line(DiffLine)
-        case pair(DiffLine?, DiffLine?)
+        case pair(DiffLine?, DiffLine)
         case gap(String)
         case comment, discussion
 
@@ -122,23 +122,19 @@ struct CodeSample: View {
             .overlay(alignment: .bottom) { Divider() }
     }
 
-    private func halves(_ old: DiffLine?, _ new: DiffLine?) -> some View {
-        HStack(spacing: 0) {
-            half(old, mark: old.flatMap(mark) ?? new.flatMap(mark), isOld: true)
+    private func halves(_ old: DiffLine?, _ new: DiffLine) -> some View {
+        let lineMark = old.flatMap(mark) ?? mark(on: new)
+        return HStack(spacing: 0) {
+            if let old {
+                SampleLine(line: old, mark: lineMark, isOld: true).clipped()
+            } else {
+                SampleLine(line: Sample.top, mark: nil).hidden()
+                    .background(.palette(\.text).opacity(0.03))
+                    .overlay { LineBackground(.unchanged, mark: lineMark) }
+                    .clipped()
+            }
             Divider()
-            half(new, mark: nil, isOld: false)
-        }
-    }
-
-    @ViewBuilder
-    private func half(_ line: DiffLine?, mark: LineMark?, isOld: Bool) -> some View {
-        if let line {
-            SampleLine(line: line, mark: mark, isOld: isOld).clipped()
-        } else {
-            SampleLine(line: Sample.top, mark: nil).hidden()
-                .background(.palette(\.text).opacity(0.03))
-                .overlay { LineBackground(.unchanged, mark: mark) }
-                .clipped()
+            SampleLine(line: new, mark: nil).clipped()
         }
     }
 

@@ -478,7 +478,7 @@ extension DiffController {
         guard sight?.marksViewed == true, let review else { return }
         let isAtEnd = table.contentOffset.y >= end - 1
         let bottom = table.contentOffset.y + table.bounds.height * (isAtEnd ? 1 : 0.5), top = table.contentOffset.y + table.contentInset.top
-        let ended = Set(table.indexPathsForVisibleRows ?? []).filter { place in
+        let ended = (table.indexPathsForVisibleRows ?? []).filter { place in
             guard place.row == parts[place.section].rows.count - 1 else { return false }
             let edge = table.rectForRow(at: place).maxY
             return edge <= bottom && edge > top
@@ -547,7 +547,7 @@ extension DiffController {
         guard start.minY < top || end.maxY > bottom else { return }
         let toEnd = end.maxY - (table.bounds.height - sight.covered - 14), toStart = start.minY - table.contentInset.top - 8
         // If it doesn't fit, the end shows: that is where the words go.
-        scroll(to: end.maxY > bottom ? toEnd : min(toStart, max(toEnd, toStart)))
+        scroll(to: end.maxY > bottom ? toEnd : toStart)
     }
 }
 

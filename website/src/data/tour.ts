@@ -15,6 +15,6 @@ export const chapters = [
   },
   {
     id: 'posting', title: 'Or post it to GitHub', clip: clips.posting,
-    text: 'One click puts your comments under the lines they are about, and you read on. Approve or ask for changes when you are done. Nothing is sent before you press the button, and you can turn posting off so that revbud only reads.',
+    text: 'Post comments as you read. ⌥⌘P can send them to GitHub immediately, without confirmation. To approve or request changes, open the Review menu. You can turn posting off in Settings.',
   },
 ];

@@ -4,12 +4,13 @@ import Reviews
 extension PullRequest {
     /// "Retry failed webhook deliveries", small enough to read in a test.
     public static func fixture(
+        at link: PullRequestLink = PullRequestLink(owner: "acme", repository: "relay", number: 482),
         revision: String = "7d1f0ac0000000000000000000000000000000aa",
         worker: String = workerPatch,
         retry: String = retryPatch
     ) -> PullRequest {
         PullRequest(
-            link: PullRequestLink(owner: "acme", repository: "relay", number: 482),
+            link: link,
             title: "Retry failed webhook deliveries with backoff",
             author: "ines",
             base: Branch(name: "main", revision: Revision("1111111")),

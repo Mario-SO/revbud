@@ -1,16 +1,9 @@
 import { shownSide, onPaletteChange } from './theme';
 
 const reducesMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const started = new WeakSet<HTMLElement>();
 
 /** Plays each recording while it is in view, until someone pauses it, in the light or the dark take. */
-export function startRecordings() {
-  document.querySelectorAll<HTMLElement>('[data-recording]').forEach((root) => {
-    if (started.has(root)) return;
-    started.add(root);
-    follow(root);
-  });
-}
+document.querySelectorAll<HTMLElement>('[data-recording]').forEach(follow);
 
 function follow(root: HTMLElement) {
   const [light, dark] = root.querySelectorAll('video');

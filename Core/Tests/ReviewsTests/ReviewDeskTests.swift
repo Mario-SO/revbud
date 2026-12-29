@@ -10,7 +10,7 @@ struct ReviewDeskTests {
 
     @Test func opensAPullRequestAndRemembersIt() async {
         let library = LibraryInMemory()
-        let desk = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
+        let desk = ReviewDesk(source: SourceInMemory(answer: .success(.fixture())), library: library)
 
         await desk.open(link)
         await desk.finishSaving()
@@ -21,7 +21,7 @@ struct ReviewDeskTests {
     }
 
     @Test func explainsWhatWentWrong() async {
-        let desk = ReviewDesk(source: SourceInMemory(.failure(.notFound)), library: LibraryInMemory())
+        let desk = ReviewDesk(source: SourceInMemory(answer: .failure(.notFound)), library: LibraryInMemory())
 
         await desk.open(link)
 
@@ -30,27 +30,26 @@ struct ReviewDeskTests {
         #expect(desk.problem?.reason == .notFound)
     }
 
-    @Test func carriesOnFromLastTime() async {
+    private func savedReview() async -> LibraryInMemory {
         let library = LibraryInMemory()
-        let first = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
+        let first = ReviewDesk(source: SourceInMemory(answer: .success(.fixture())), library: library)
         await first.open(link)
         first.comment(on: .lines(first.review!.passage("src/retry.rs", .new(2))), saying: "No jitter")
         await first.finishSaving()
+        return library
+    }
 
-        let second = ReviewDesk(source: SourceInMemory(.failure(.offline)), library: library)
+    @Test func carriesOnFromLastTime() async {
+        let library = await savedReview()
+        let second = ReviewDesk(source: SourceInMemory(answer: .failure(.offline)), library: library)
         await second.resume()
 
         #expect(second.review?.comments.map(\.text) == ["No jitter"])
     }
 
     @Test func reopeningASavedReviewLooksForNewCommits() async {
-        let library = LibraryInMemory()
-        let first = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
-        await first.open(link)
-        first.comment(on: .lines(first.review!.passage("src/retry.rs", .new(2))), saying: "No jitter")
-        await first.finishSaving()
-
-        let second = ReviewDesk(source: SourceInMemory(.success(.fixture(revision: "c41e9b2"))), library: library)
+        let library = await savedReview()
+        let second = ReviewDesk(source: SourceInMemory(answer: .success(.fixture(revision: "c41e9b2"))), library: library)
         await second.resume()
         await second.open(link)
 
@@ -65,11 +64,11 @@ struct ReviewDeskTests {
 
     @Test func keepsACommentWrittenAfterLookingAgain() async {
         let library = LibraryInMemory()
-        let first = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
+        let first = ReviewDesk(source: SourceInMemory(answer: .success(.fixture())), library: library)
         await first.open(link)
         await first.finishSaving()
 
-        let second = ReviewDesk(source: SourceInMemory(.success(.fixture(revision: "c41e9b2"))), library: library)
+        let second = ReviewDesk(source: SourceInMemory(answer: .success(.fixture(revision: "c41e9b2"))), library: library)
         await second.open(link)
         #expect(second.secondPass != nil)
         second.comment(on: .lines(second.review!.passage("src/retry.rs", .new(2))), saying: "No jitter")
@@ -80,7 +79,7 @@ struct ReviewDeskTests {
     }
 
     @Test func putsBackRemovedComments() async {
-        let desk = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: LibraryInMemory())
+        let desk = ReviewDesk(source: SourceInMemory(answer: .success(.fixture())), library: LibraryInMemory())
         await desk.open(link)
         desk.comment(on: .lines(desk.review!.passage("src/worker.rs", .new(11))), saying: "One")
         desk.comment(on: .lines(desk.review!.passage("src/retry.rs", .new(2))), saying: "Two")
@@ -96,7 +95,7 @@ struct ReviewDeskTests {
 
     @Test func findsASavedReviewHoweverTheLinkIsTyped() async {
         let library = LibraryInMemory()
-        let desk = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
+        let desk = ReviewDesk(source: SourceInMemory(answer: .success(.fixture())), library: library)
         await desk.open(link)
         desk.comment(on: .lines(desk.review!.passage("src/retry.rs", .new(2))), saying: "No jitter")
         desk.close()
@@ -123,13 +122,8 @@ struct ReviewDeskTests {
 
     /// The library is still being read when the first link is opened, as when revbud starts.
     @Test func waitsForTheLibraryBeforeOpening() async {
-        let library = LibraryInMemory()
-        let first = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
-        await first.open(link)
-        first.comment(on: .lines(first.review!.passage("src/retry.rs", .new(2))), saying: "No jitter")
-        await first.finishSaving()
-
-        let second = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
+        let library = await savedReview()
+        let second = ReviewDesk(source: SourceInMemory(answer: .success(.fixture())), library: library)
         async let resuming: Void = second.resume()
         async let opening: Void = second.open(link)
         _ = await (resuming, opening)
@@ -140,7 +134,7 @@ struct ReviewDeskTests {
     /// The desk no longer has a review that was closed, and its last change may still be on its way.
     @Test func reopensAReviewWithItsLastChange() async {
         let library = LibraryInMemory(isSlow: true)
-        let desk = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
+        let desk = ReviewDesk(source: SourceInMemory(answer: .success(.fixture())), library: library)
         await desk.open(link)
 
         for text in ["One", "Two", "Three"] {
@@ -154,7 +148,7 @@ struct ReviewDeskTests {
 
     @Test func keepsAReviewThatCouldNotBeSaved() async {
         let library = LibraryInMemory()
-        let desk = ReviewDesk(source: SourceInMemory(.success(.fixture())), library: library)
+        let desk = ReviewDesk(source: SourceInMemory(answer: .success(.fixture())), library: library)
         await desk.open(link)
         await desk.finishSaving()
         await library.fill()
@@ -180,24 +174,6 @@ struct PostingFromTheDeskTests {
         }
     }
 
-    /// Holds back GitHub's answer, and counts how often it was asked.
-    private actor Gate {
-        private(set) var asked = 0
-        private var isOpen = false
-        private var waiting: [CheckedContinuation<Void, Never>] = []
-
-        func pass() async {
-            asked += 1
-            if !isOpen { await withCheckedContinuation { waiting.append($0) } }
-        }
-
-        func open() {
-            isOpen = true
-            waiting.forEach { $0.resume() }
-            waiting = []
-        }
-    }
-
     private static let posted = PostedReview(id: 7, page: PullRequest.fixture().link.url)
 
     private func desk(
@@ -205,7 +181,7 @@ struct PostingFromTheDeskTests {
         library: LibraryInMemory = LibraryInMemory(), conversation: Conversation? = nil
     ) async -> ReviewDesk {
         let desk = ReviewDesk(
-            source: SourceInMemory(.success(.fixture()), conversation: conversation), library: library,
+            source: SourceInMemory(answer: .success(.fixture()), conversation: conversation), library: library,
             poster: Poster(answer: answer, gate: gate)
         )
         await desk.open(PullRequest.fixture().link)
@@ -246,22 +222,27 @@ struct PostingFromTheDeskTests {
         #expect(desk.review?.unpostedComments.count == 1)
     }
 
-    @Test func postsOnceHoweverOftenItIsAsked() async throws {
+    @Test(arguments: [true, false])
+    func postsOnceHoweverOftenItIsAsked(putBack: Bool) async throws {
         let gate = Gate()
         let desk = await desk(answering: .success(Self.posted), gate: gate)
         let toPost = ReviewToPost(try #require(desk.review), verdict: .comment, words: "")
 
         async let first = desk.post(toPost)
         async let second = desk.post(toPost)
-        while await gate.asked == 0 { await Task.yield() }
+        await gate.waitUntilAsked()
         #expect(desk.isPosting)
+        let id = toPost.comments[0].id
+        desk.rewrite(id, as: "Rewritten meanwhile")
+        if putBack { desk.remove(id) }
         desk.comment(on: .pullRequest, saying: "Written meanwhile")
         await gate.open()
 
         _ = try await (first, second)
+        if putBack { desk.putBackComment() }
         #expect(await gate.asked == 1)
         #expect(!desk.isPosting)
-        #expect(desk.review?.unpostedComments.map(\.text) == ["Written meanwhile"])
+        #expect(desk.review?.unpostedComments.map(\.text) == ["Written meanwhile", "Rewritten meanwhile"])
     }
 
     @Test func remembersWhatWasPostedAfterTheReviewWasPutAway() async throws {
@@ -270,7 +251,7 @@ struct PostingFromTheDeskTests {
         let toPost = ReviewToPost(try #require(desk.review), verdict: .comment, words: "")
 
         async let page = desk.post(toPost)
-        while await gate.asked == 0 { await Task.yield() }
+        await gate.waitUntilAsked()
         desk.close()
         async let saved: Void = desk.finishSaving()
         await gate.open()
@@ -303,21 +284,37 @@ struct PostingFromTheDeskTests {
 @MainActor
 struct LookingCloserTests {
     /// The comment is on a line that the new diff leaves out. Only the whole file can tell.
-    @Test(arguments: [("ok", true), ("gone", false)])
-    func findsACommentOutsideTheDiff(line: String, isThere: Bool) async {
+    @Test(arguments: ["ok", "gone", nil])
+    func findsACommentOutsideTheDiff(line: String?) async throws {
         let old = PullRequest.fixture(worker: "@@ -1,3 +1,3 @@\n ok\n-a\n+b\n c")
         let new = PullRequest.fixture(revision: "new", worker: "@@ -9 +9 @@\n-x\n+y")
-        let text = [line] + (2...8).map { "line \($0)" } + ["y"]
+        let rest = (2...8).map { "line \($0)" } + ["y", ""]
         let library = LibraryInMemory()
         var review = Review(of: old)
         let id = review.comment(on: review.passage("src/worker.rs", .new(1)), saying: "Hm")!
-        try? await library.save(review)
+        try await library.save(review)
 
-        let desk = ReviewDesk(
-            source: SourceInMemory(.success(new), texts: ["src/worker.rs": text.joined(separator: "\n") + "\n"]), library: library
-        )
-        await desk.open(old.link)
+        let gate = Gate()
+        let texts = line.map { ["src/worker.rs": ([$0] + rest).joined(separator: "\n")] } ?? [:]
+        let source = SourceInMemory(answer: .success(new), texts: texts, gate: gate)
+        let desk = ReviewDesk(source: source, library: library)
+        async let opening: Void = desk.open(old.link)
+        await gate.waitUntilAsked()
+        #expect(desk.secondPass == nil)
+        desk.moveOn()
+        #expect(desk.review?.pullRequest == old)
+        await gate.open()
+        await opening
 
+        guard let line else {
+            #expect(desk.problem?.link == old.link)
+            #expect(desk.secondPass == nil)
+            desk.moveOn()
+            #expect(desk.review?.comments == review.comments)
+            #expect(desk.review?.pullRequest == old)
+            return
+        }
+        let isThere = line == "ok"
         if isThere {
             guard case .untouched = desk.secondPass?.outcomes[id] else { Issue.record("Not found"); return }
         } else {
@@ -329,26 +326,47 @@ struct LookingCloserTests {
     }
 }
 
+/// Holds back GitHub's answer, and counts how often it was asked.
+private actor Gate {
+    private(set) var asked = 0
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func waitUntilAsked() async {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while asked == 0, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(asked > 0)
+    }
+
+    func pass() async {
+        asked += 1
+        if !isOpen { await withCheckedContinuation { waiting.append($0) } }
+    }
+
+    func open() {
+        isOpen = true
+        waiting.forEach { $0.resume() }
+        waiting = []
+    }
+}
+
 private struct SourceInMemory: PullRequestSource {
     let answer: Result<PullRequest, PullRequestProblem>
     var texts: [String: String] = [:]
     var conversation: Conversation?
-
-    init(_ answer: Result<PullRequest, PullRequestProblem>, texts: [String: String] = [:], conversation: Conversation? = nil) {
-        self.answer = answer
-        self.texts = texts
-        self.conversation = conversation
-    }
+    var gate: Gate?
 
     func pullRequest(at link: PullRequestLink) async throws(PullRequestProblem) -> PullRequest {
         try answer.get()
     }
 
-    func text(of path: String, in _: PullRequest) async throws(PullRequestProblem) -> String? { texts[path] }
+    func text(of path: String, in _: PullRequest) async throws(PullRequestProblem) -> String? {
+        await gate?.pass()
+        return texts[path]
+    }
 
     func conversation(on _: PullRequest) async throws(PullRequestProblem) -> Conversation {
-        _ = try answer.get()
-        return conversation ?? Conversation(messages: [Message(id: "1", author: "ines", text: "Ready", date: .distantPast)])
+        conversation ?? Conversation()
     }
 }
 

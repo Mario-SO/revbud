@@ -1,10 +1,13 @@
 /// A diff leaves out most of a file. These find what it left out, and put it back.
 
 extension ChangedFile {
+    package var canShowWholeFile: Bool {
+        change != .removed && (content != .unavailable || (change == .renamed && additions + deletions == 0))
+    }
+
     /// The unchanged lines that the diff left out, or `nil` when it doesn't belong to this text.
     public func linesLeftOut(of text: String) -> [DiffLine]? {
-        let isOnlyRenamed = content == .unavailable && change == .renamed && additions + deletions == 0
-        guard change != .removed, content != .unavailable || isOnlyRenamed else { return nil }
+        guard canShowWholeFile else { return nil }
 
         var lines = Array(UnifiedPatch.lines(of: text))
         if lines.last == "" { lines.removeLast() }

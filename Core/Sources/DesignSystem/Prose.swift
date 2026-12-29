@@ -171,7 +171,7 @@ private extension Prose {
 
             if let cell = components.first, case .tableCell = cell.kind, let row = components.dropFirst().first, let id = components.last?.identity {
                 if table.id != id { finishTable() }
-                if table.row != row.identity || table.id != id { table.rows.append([]) }
+                if table.row != row.identity { table.rows.append([]) }
                 table = (id, table.rows, row.identity)
                 table.rows[table.rows.count - 1].append(words)
                 continue

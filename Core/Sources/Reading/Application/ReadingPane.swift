@@ -1,5 +1,4 @@
 import Observation
-import PullRequests
 
 /// One pane: what it shows, and where the reader is in it.
 @MainActor
@@ -63,11 +62,9 @@ public final class ReadingPane: Identifiable {
     @ObservationIgnored public var topOnScreen: @MainActor () -> Sight? = { nil }
     @ObservationIgnored var places: [String: Place] = [:]
 
-    init(id: PaneLayout.PaneID, content: Content, cursor: DiffCursor? = nil) {
+    init(id: PaneLayout.PaneID, content: Content) {
         self.id = id
         self.content = content
-        self.cursor = cursor
-        path = cursor?.path
     }
 
     func go(to cursor: DiffCursor, placement: Jump.Placement) {

@@ -74,13 +74,13 @@ struct GitHubAPI: Sendable {
 
     /// Asks for several things at once, which only works with an account. What it isn't allowed to
     /// see comes back as nothing, or as a problem when `isAllNeeded`.
-    func ask<Answer: Decodable>(
-        _: Answer.Type, _ question: String, about values: [String: any Encodable & Sendable] = [:], isAllNeeded: Bool = false
+    func ask<Answer: Decodable, Variables: Encodable & Sendable>(
+        _: Answer.Type, _ question: String, about values: Variables = [String: String](), isAllNeeded: Bool = false
     ) async throws(PullRequestProblem) -> Answer {
         guard let token = await account?.token() else { throw .signInExpired }
         var request = request(for: "graphql", query: [:])
         request.httpMethod = "POST"
-        request.httpBody = try? JSONEncoder().encode(Question(query: question, variables: values.mapValues(AnyEncodable.init)))
+        request.httpBody = try? JSONEncoder().encode(Question(query: question, variables: values))
 
         let data = try await send(request, token: token)
         guard let answer = try? Self.decoder.decode(Envelope<Answer>.self, from: data), !isAllNeeded || answer.errors == nil else {
@@ -89,15 +89,9 @@ struct GitHubAPI: Sendable {
         return answer.data
     }
 
-    private struct Question: Encodable {
+    private struct Question<Variables: Encodable>: Encodable {
         let query: String
-        let variables: [String: AnyEncodable]
-    }
-
-    private struct AnyEncodable: Encodable {
-        let value: any Encodable
-        init(_ value: any Encodable) { self.value = value }
-        func encode(to encoder: any Encoder) throws { try value.encode(to: encoder) }
+        let variables: Variables
     }
 
     private struct Envelope<Answer: Decodable>: Decodable {

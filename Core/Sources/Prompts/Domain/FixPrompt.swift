@@ -15,8 +15,8 @@ public struct FixPrompt: Hashable, Sendable {
 
         let guidance = guidance.trimmingCharacters(in: .whitespacesAndNewlines)
         let sections = [Self.opening(for: review), Self.rules(for: review), guidance]
-            + review.comments.map { Self.section(for: $0, number: review.number(of: $0)) }
-            + [Self.closing(for: review)]
+            + review.comments.enumerated().map { Self.section(for: $1, number: $0 + 1) }
+            + [Self.closing]
 
         text = sections.filter { !$0.isEmpty }.joined(separator: "\n\n") + "\n"
     }
@@ -54,13 +54,11 @@ extension FixPrompt {
         """
     }
 
-    private static func closing(for review: Review) -> String {
-        """
+    private static let closing = """
         When you finish, run the tests that cover these files. \
         Then report each comment by number as fixed, already fixed or not fixed, with the reason. \
         Do not commit or push.
         """
-    }
 }
 
 private extension Comment.Subject {

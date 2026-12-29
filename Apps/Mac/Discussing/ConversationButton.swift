@@ -5,8 +5,6 @@ import SwiftUI
 
 /// The state of things in one line of the sidebar. It opens the rest beside the diff.
 struct ConversationButton: View {
-    let review: Review
-
     @Environment(ReviewDesk.self) private var desk
     @Environment(ReadingSession.self) private var session
     @AppStorage(ReadingPreference.isConversationShown) private var isShown = false

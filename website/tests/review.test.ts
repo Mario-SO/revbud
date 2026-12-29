@@ -17,7 +17,7 @@ describe('what is read from the app', () => {
   test('the sample has its files and its mistake', () => {
     expect(files.map((file) => file.path)).toEqual(['src/deliver.ts', 'src/wait.ts', 'test/deliver.test.ts']);
     expect(files[0].lines[rowOf(sample.lines[0])].text).toBe('  while (true) {');
-    expect(files[1].isNew).toBe(true);
+    expect(files[1].lines.map((line) => line.kind)).toEqual(['added', 'added', 'added', 'added']);
     expect(sample.comment).toStartWith('This never gives up.');
   });
 
