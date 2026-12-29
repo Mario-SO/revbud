@@ -12,6 +12,33 @@ export interface Release {
 /** Every public version, the newest first. The app's version is in Config/Shared.xcconfig. */
 export const releases: Release[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-29',
+    summary: 'A conversation that is easy to read, and a diff that stays clean.',
+    changes: [
+      'Comments from GitHub are cards, with the picture of who wrote them and whether they approved.',
+      'Code in a comment has its colours, its language and a button to copy it.',
+      'Notes, tips and warnings stand out as they do on GitHub.',
+      'Fold any section of the conversation with a click on its title.',
+      {
+        was: 'When a pane got wider, leftovers of other lines could stay at its right edge.',
+        now: 'All of the diff is painted again, and nothing stays behind.',
+      },
+      {
+        was: 'Long words in a table made its rows lie over each other.',
+        now: 'Rows are as tall as they need, and a wide table scrolls sideways.',
+      },
+      {
+        was: 'Moving on to new commits could lose a comment on lines outside the diff.',
+        now: 'revbud reads the whole file first, and says so when it can’t.',
+      },
+      {
+        was: 'A comment you edited while it was being posted counted as posted.',
+        now: 'Your edit stays, ready to post.',
+      },
+    ],
+  },
+  {
     version: '0.3.2',
     date: '2026-12-28',
     summary: 'More of the themes people know, and many more light ones.',
